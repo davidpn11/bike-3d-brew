@@ -32,7 +32,7 @@ const page = `<!doctype html><html><body style="margin:0">
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-window.render = (meshes, poses, w, h, hFov) => {
+window.render = (meshes, poses, w, h, hFov, textured) => {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(w, h);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -50,7 +50,17 @@ window.render = (meshes, poses, w, h, hFov) => {
     g.setAttribute('position', new THREE.Float32BufferAttribute(m.position, 3));
     g.setIndex(m.index);
     g.computeVertexNormals();
-    scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...m.color, THREE.SRGBColorSpace), roughness: 0.55, side: THREE.DoubleSide })));
+    const material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...m.color, THREE.SRGBColorSpace), roughness: 0.55, side: THREE.DoubleSide });
+    if (textured) material.onBeforeCompile = (shader) => {
+      shader.vertexShader = 'varying vec3 fixturePoint;\\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\\nfixturePoint = position;');
+      shader.fragmentShader = 'varying vec3 fixturePoint;\\n' + shader.fragmentShader
+        .replace('#include <color_fragment>', \`#include <color_fragment>
+          vec3 cell = floor(fixturePoint * 74.0);
+          float speckle = fract(sin(dot(cell, vec3(12.9898, 78.233, 34.728))) * 43758.5453);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(speckle, 0.35 + 0.3 * speckle, 1.0 - speckle), 0.65);\`);
+    };
+    scene.add(new THREE.Mesh(g, material));
   }
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0xa7abb3, roughness: 0.9 }));
   floor.rotation.x = -Math.PI / 2;
@@ -69,6 +79,7 @@ window.render = (meshes, poses, w, h, hFov) => {
     camera.matrixWorld.copy(camera.matrix);
     camera.matrixWorldInverse.copy(camera.matrix).invert();
     renderer.render(scene, camera);
+    if (textured) return renderer.domElement.toDataURL('image/jpeg', 0.91);
     ctx.drawImage(renderer.domElement, 0, 0);
     ctx.fillStyle = 'rgba(0,0,0,.55)';
     ctx.fillRect(10, h - 40, 150, 30);
@@ -85,7 +96,7 @@ window.ready = true;
  * Renders the fixture bike once per pose. Returns `{ file, data }` JPEGs in pose order.
  * `executablePath` lets callers use a preinstalled Chromium (PW_CHROMIUM_PATH).
  */
-export async function renderPhotos(poses, { executablePath } = {}) {
+export async function renderPhotos(poses, { executablePath, textured = false } = {}) {
   const { chromium } = playwright();
   const browser = await chromium.launch({ executablePath: executablePath || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
@@ -99,7 +110,8 @@ export async function renderPhotos(poses, { executablePath } = {}) {
     await tab.waitForFunction(() => window.ready);
     // The same bike, at the same off-origin spot, as the photo bundle's model.usdz.
     const meshes = createFixtureBike(MODEL_ORIGIN).children.map(({ geometry: g }) => ({ color: [...g.attributes.color.array.slice(0, 3)], position: [...g.attributes.position.array], index: [...g.index.array] }));
-    const shots = await tab.evaluate(([meshes, poses, w, h, fov]) => window.render(meshes, poses, w, h, fov), [meshes, poses, W, H, H_FOV]);
+    const shots = await tab.evaluate(([meshes, poses, w, h, fov, textured]) => window.render(meshes, poses, w, h, fov, textured),
+      [meshes, poses, textured ? 1280 : W, textured ? 960 : H, H_FOV, textured]);
     return shots.map((url, i) => ({ file: poses[i].file, data: new Uint8Array(Buffer.from(url.split(',')[1], 'base64')) }));
   } finally {
     await browser.close();

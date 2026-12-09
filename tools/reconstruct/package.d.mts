@@ -8,6 +8,9 @@ export interface PackageInput {
   poses?: { schema: string; samples: { sample: number; file?: string; transform: number[] }[] } | null;
   images: { name: string; data: Uint8Array }[];
   createdAt?: string;
+  photos?: PackageInput['images'];
+  original?: Record<string, unknown>;
+  detail?: string;
 }
 export function packageCapture(opts: PackageInput): Uint8Array;
 export function readImageDir(dir: string): { name: string; data: Uint8Array }[];

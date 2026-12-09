@@ -171,6 +171,43 @@ node tools/reconstruct/cli.mjs poses --colmap work/sparse/0 -o work/poses.json
 For a dense textured mesh use OpenMVS (`InterfaceCOLMAP` → `DensifyPointCloud` → `ReconstructMesh`
 → `RefineMesh` → `TextureMesh`) from its Docker image, or COLMAP's dense steps on a CUDA machine.
 
+## One-command rebuild
+
+Run this from the repo after installing dependencies. You need Node 22.18 or later and a Mac
+that supports Apple Object Capture, running macOS 14 or later with Xcode selected. Video input also requires `ffmpeg`
+and `ffprobe`.
+
+```sh
+bun run rebuild -- capture.bikecapture.zip -o capture-full.bikecapture.zip
+# Video or photo folders work too.
+node tools/reconstruct/cli.mjs build orbit.mov -o orbit.bikecapture.zip --target 150
+```
+
+The command stages the original photos or selects sharp video frames, then runs RealityKit at
+`full` detail. Choose `--detail reduced` for a smaller bundle, or `--detail raw` for offline
+processing or archiving. Use `--name` to set the viewer title, `--sensitivity high` for
+low-feature photos, or `--no-masking` to let background features contribute.
+
+For an iPhone bundle, the rebuild keeps its name, device, capture mode, checklist, original
+photos, and browser JPEGs. It gives the new bundle its own timestamp so the viewer opens
+it as a fresh scene.
+The Mac model has its own coordinate frame. The rebuilt `poses.json` uses the Mac camera
+transforms and matches them to the original JPEGs by filename. For photos without a browser
+copy, the command makes an upright JPEG at up to 2048 pixels on the long edge.
+
+The report at `<out>.report.json` includes the viewer's bundle-reading check, mesh triangle
+and vertex counts, X/Y/Z bounds in meters, and the number of packed textures bound to the mesh.
+It also gives the input and pose counts, Object Capture warnings, and estimated azimuth
+coverage. Texture inspection checks the asset bindings. Open the bundle to check the
+texture appearance and the completeness of thin parts such as spokes. A **usable with
+warnings** verdict still writes the bundle. **Failed** exits nonzero.
+
+Use `--work <dir>` to retain staged photos and checkpoints. To resume an interrupted run,
+repeat the command with the same inputs and settings, pointing `--work` at the path printed
+when the run started. Resume uses the staged copies. Choose a new work directory for changed
+inputs or concurrent runs. By default, the command cleans up its temporary work directory
+after success. `--keep-work` retains it.
+
 ## Object Capture on the Mac
 
 Use macOS 14 or later on a Mac that supports Object Capture, with Xcode 15 or later selected for

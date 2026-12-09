@@ -5,7 +5,7 @@ From the iPhone app to the web viewer, step by step. It takes about an hour the 
 
 **How capture works.** The app does not record a video. Apple's Object Capture takes photos **automatically**
 while you walk slowly around the bike, and the phone builds the 3D model itself. Nothing is processed on a
-server. Turning an ordinary video from any phone into 3D is not built yet; see
+server. If you have a video, rebuild it on the Mac with the command in
 [the last section](#if-you-only-have-a-video).
 
 **First time on a real device.** The app has only been compiled by CI so far. If a step fails, copy the exact
@@ -88,10 +88,28 @@ With a free Apple ID the app stops opening after **7 days**. Plug the phone in a
 **Never commit the capture to this repo**, not even your own bike (AGENTS.md: generated fixtures only). Keep
 it in Downloads or another folder outside the repo.
 
-## 4. Let Claude or Codex check it (optional)
+## 4. Rebuild at full detail on the Mac
 
-The model is already built on the phone, so there is nothing to process. An agent can sanity-check the bundle
-and open it for you. In Claude Code (or Codex) in this repo, say:
+On a Mac that supports Object Capture (macOS 14 or later with Xcode), run this from the
+repo after installing dependencies. Replace `my-bike` with your capture's filename.
+
+```sh
+bun run rebuild -- ~/Downloads/my-bike.bikecapture.zip -o ~/Downloads/my-bike-full.bikecapture.zip
+```
+
+Open the new bundle in the viewer. The adjacent `.report.json` records the mesh size, textures,
+and how many photos Object Capture used. **Ready** means the automated checks passed.
+**Usable with warnings** means the bundle opens, but check the reported issues in the viewer.
+**Failed** means the run hit a hard error and left the work directory available for a retry.
+
+Use the default `full` for the viewer. Choose `--detail raw` to archive the largest mesh
+or to process it offline. See [One-command rebuild](RECONSTRUCTION.md#one-command-rebuild)
+for video input and checkpoint options.
+
+### Let Claude or Codex check it (optional)
+
+An agent can open either bundle and check how it looks. Give Claude Code or Codex this
+request from the repo.
 
 > Check `~/Downloads/<name>.bikecapture.zip`: list its contents and manifest, start the viewer locally, open the
 > bundle and tell me if anything looks wrong (orientation, size, missing textures, close-up photos). Do not copy
@@ -136,13 +154,11 @@ with your capture.
 
 ## If you only have a video
 
-Turning an ordinary video (any phone, no LiDAR) into a model is planned but **not built yet**
-([ROADMAP](../ROADMAP.md), Milestone 1.5: `ingest` and `reconstruct --backend object-capture`). On an Apple
-silicon Mac like this one, the shortest path is:
+On a Mac with Object Capture, install `ffmpeg` and run the same command with the video as input.
 
-1. Extract sharp frames with `ffmpeg`.
-2. Run Apple's `PhotogrammetrySession` on the Mac.
-3. Package the result with `tools/reconstruct/cli.mjs package` into the same `.bikecapture.zip`.
+```sh
+bun run rebuild -- ~/Downloads/orbit.mov -o ~/Downloads/orbit.bikecapture.zip
+```
 
-Ask the architect to build it ("build the video → 3D path on the Mac"). Until then, the iPhone app is the way to
-get a real bike into the viewer.
+The command picks sharp frames and packages the rebuilt model with posed JPEGs. See the
+[video capture protocol](RECONSTRUCTION.md#capture-protocol-video) before filming.
