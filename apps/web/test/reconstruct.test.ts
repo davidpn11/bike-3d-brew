@@ -18,6 +18,43 @@ import { imageForSample, rankPhotos } from '../src/scene/photos';
 const CLI = fileURLToPath(new URL('../../../tools/reconstruct/cli.mjs', import.meta.url));
 const CAM = { width: 1920, height: 1440, f: 1500, cx: 960, cy: 720 };
 
+describe('Object Capture CLI', () => {
+  it('builds with SwiftPM, forwards options and preserves the tool exit status', () => {
+    // Stub the toolchain in the child process so the same CLI test runs on Linux and macOS.
+    const stub = `
+      import childProcess from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      childProcess.spawnSync = (command, args, { stdio }) => {
+        console.log(JSON.stringify({ command, args, stdio }));
+        return { status: command === 'swift' ? 0 : 7 };
+      };
+      syncBuiltinESMExports();
+    `;
+    const args = [
+      '--backend', 'object-capture', '--images', 'Bike Photos', '-o', 'build/bike.usdz',
+      '--detail', 'reduced', '--ordering', 'sequential', '--sensitivity', 'high', '--no-masking',
+      '--poses-out', 'build/poses.json', '--checkpoint', 'Bike Checkpoint', '--json',
+    ];
+    const result = spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(stub)}`, CLI, 'reconstruct', ...args],
+      { encoding: 'utf8' });
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(7);
+    const [build, run] = result.stdout.trim().split('\n').map((line) => JSON.parse(line));
+    const macosPackage = fileURLToPath(new URL('../../../tools/reconstruct/macos/', import.meta.url));
+    expect(build).toEqual({
+      command: 'swift',
+      args: ['build', '-c', 'release', '--package-path', macosPackage],
+      stdio: ['inherit', 2, 2],
+    });
+    expect(run).toEqual({
+      command: join(macosPackage, '.build', 'release', 'bike-reconstruct'),
+      args: ['Bike Photos', '-o', 'build/bike.usdz', ...args.slice(6)],
+      stdio: 'inherit',
+    });
+  });
+});
+
 type Mat3 = number[][];
 
 /** Shepperd's method: rotation matrix (row-major) → unit quaternion (w, x, y, z). */

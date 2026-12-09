@@ -2,7 +2,9 @@
 // tools/reconstruct: photos / video → bike-capture/1. See docs/RECONSTRUCTION.md.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { basename, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readColmapDir } from './colmap.mjs';
 import { ingest } from './ingest.mjs';
@@ -16,6 +18,18 @@ Commands:
            --target <n>        frames per video (default: 150, clamped to 80–250)
            --min-sharpness <x> minimum video Laplacian variance (default: 20)
            --keep-photos       retain exact duplicates in loose photo folders
+
+  reconstruct  photos → USDZ with Apple Object Capture (macOS 14+)
+           --images <dir>             HEIC or JPEG input folder
+           -o, --out <file>            model.usdz to write
+           --backend object-capture   optional, the default backend
+           --detail preview|reduced|medium|full|raw  (default: full)
+           --ordering unordered|sequential          (default: unordered)
+           --sensitivity normal|high                (default: normal)
+           --no-masking               disable object masking
+           --poses-out <poses.json>   export bike-poses/1 camera poses
+           --checkpoint <dir>         save or reuse checkpoints
+           --json                     emit JSON Lines on stdout
 
   poses    COLMAP model → bike-poses/1
            --colmap <dir>    folder with cameras.txt/images.txt or cameras.bin/images.bin
@@ -35,6 +49,16 @@ Commands:
   -h, --help               this help
 `;
 
+const captureOptions = {
+  detail: { type: 'string' },
+  ordering: { type: 'string' },
+  sensitivity: { type: 'string' },
+  'no-masking': { type: 'boolean' },
+  'poses-out': { type: 'string' },
+  checkpoint: { type: 'string' },
+  json: { type: 'boolean' },
+};
+
 const options = {
   colmap: { type: 'string' },
   out: { type: 'string', short: 'o' },
@@ -48,6 +72,7 @@ const options = {
   backend: { type: 'string' },
   name: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
+  ...captureOptions,
 };
 
 function need(values, ...keys) {
@@ -74,6 +99,33 @@ async function main(argv) {
       for (const warning of input.warnings) console.error(`warning: ${warning}`);
     }
     console.error(`wrote ${values.out} (Mac backend: --ordering ${report.ordering})`);
+    return;
+  }
+
+  if (command === 'reconstruct') {
+    if (values.backend !== undefined && values.backend !== 'object-capture') {
+      throw new Error('reconstruct supports --backend object-capture');
+    }
+    if (process.platform !== 'darwin') throw new Error('Apple Object Capture requires macOS 14 or later');
+    need(values, 'images', 'out');
+    if (positionals.length > 1) throw new Error('unexpected positional arguments (see --help)');
+    const packagePath = fileURLToPath(new URL('./macos/', import.meta.url));
+    // SwiftPM builds on first use and incrementally checks for source changes thereafter.
+    const build = spawnSync('swift', ['build', '-c', 'release', '--package-path', packagePath], { stdio: ['inherit', 2, 2] });
+    if (build.error) throw new Error(`could not run Swift to build bike-reconstruct: ${build.error.message}`);
+    if (build.status !== 0) throw new Error(`could not build bike-reconstruct (Swift exited with ${build.signal ?? build.status})`);
+
+    const args = [values.images, '-o', values.out];
+    for (const flag of Object.keys(captureOptions)) {
+      const value = values[flag];
+      if (value === undefined) continue;
+      args.push(`--${flag}`);
+      if (typeof value === 'string') args.push(value);
+    }
+    const run = spawnSync(resolve(packagePath, '.build/release/bike-reconstruct'), args, { stdio: 'inherit' });
+    if (run.error) throw new Error(`could not run bike-reconstruct: ${run.error.message}`);
+    if (run.signal) throw new Error(`bike-reconstruct stopped with ${run.signal}`);
+    process.exitCode = run.status ?? 1;
     return;
   }
 
