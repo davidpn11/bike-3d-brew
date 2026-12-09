@@ -4,15 +4,25 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readColmapDir } from './colmap.mjs';
 import { ingest } from './ingest.mjs';
+import { macReconstructor } from './mac.mjs';
 import { packageCapture, readImageDir } from './package.mjs';
 
 const HELP = `Usage: node tools/reconstruct/cli.mjs <command> [options]
 
 Commands:
+  build    capture bundle, photo folders or video → validated *.bikecapture.zip (macOS 14+)
+           build <inputs...> -o <out.bikecapture.zip>
+           --detail full|raw|medium|reduced|preview  (default: full)
+           --work <dir>        keep or resume a named work directory
+           --keep-work         retain the automatic work directory after success
+           --name <bike>       override the capture name
+           --sensitivity normal|high  (default: normal)
+           --no-masking        disable object masking
+           --target <n>        frames per video (default: 150, clamped to 80–250)
+
   ingest   videos (.mov/.mp4), HEIC/JPEG folders or *.bikecapture.zip → images/ and ingest.json
            ingest <inputs...> -o <dir>
            --target <n>        frames per video (default: 150, clamped to 80–250)
@@ -71,6 +81,8 @@ const options = {
   source: { type: 'string' },
   backend: { type: 'string' },
   name: { type: 'string' },
+  work: { type: 'string' },
+  'keep-work': { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   ...captureOptions,
 };
@@ -84,6 +96,12 @@ async function main(argv) {
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true });
   const [command, ...inputs] = positionals;
   if (values.help || !command) return void process.stdout.write(HELP);
+
+  if (command === 'build') {
+    const { buildCapture } = await import('./build.mjs');
+    await buildCapture(inputs, values);
+    return;
+  }
 
   if (command === 'ingest') {
     need(values, 'out');
@@ -109,11 +127,7 @@ async function main(argv) {
     if (process.platform !== 'darwin') throw new Error('Apple Object Capture requires macOS 14 or later');
     need(values, 'images', 'out');
     if (positionals.length > 1) throw new Error('unexpected positional arguments (see --help)');
-    const packagePath = fileURLToPath(new URL('./macos/', import.meta.url));
-    // SwiftPM builds on first use and incrementally checks for source changes thereafter.
-    const build = spawnSync('swift', ['build', '-c', 'release', '--package-path', packagePath], { stdio: ['inherit', 2, 2] });
-    if (build.error) throw new Error(`could not run Swift to build bike-reconstruct: ${build.error.message}`);
-    if (build.status !== 0) throw new Error(`could not build bike-reconstruct (Swift exited with ${build.signal ?? build.status})`);
+    const executable = macReconstructor();
 
     const args = [values.images, '-o', values.out];
     for (const flag of Object.keys(captureOptions)) {
@@ -122,7 +136,7 @@ async function main(argv) {
       args.push(`--${flag}`);
       if (typeof value === 'string') args.push(value);
     }
-    const run = spawnSync(resolve(packagePath, '.build/release/bike-reconstruct'), args, { stdio: 'inherit' });
+    const run = spawnSync(executable, args, { stdio: 'inherit' });
     if (run.error) throw new Error(`could not run bike-reconstruct: ${run.error.message}`);
     if (run.signal) throw new Error(`bike-reconstruct stopped with ${run.signal}`);
     process.exitCode = run.status ?? 1;

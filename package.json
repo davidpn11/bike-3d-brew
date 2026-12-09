@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite --config apps/web/vite.config.ts",
+    "rebuild": "node tools/reconstruct/cli.mjs build",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
     "preview": "vite preview --config apps/web/vite.config.ts",
     "typecheck": "tsc --noEmit",

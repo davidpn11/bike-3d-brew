@@ -298,6 +298,10 @@ enum BikeReconstruct {
             return
         }
         do {
+            if args.count == 2, args.first == "--write-browser-photos" {
+                try BrowserPhotos.write(URL(fileURLWithPath: args[1]))
+                return
+            }
             let options = try Options(args)
             if await !reconstruct(options) { exit(EXIT_FAILURE) }
         } catch {

@@ -222,7 +222,7 @@ export function angularCoverage(poses) {
 const safeComponent = (part) => part && part !== '.' && part !== '..' && !/[\\:\x00-\x1f]/.test(part);
 const safePath = (path) => typeof path === 'string' && path.split('/').every(safeComponent);
 
-async function ingestBundle(input, writePhoto, stage, metadataDir) {
+async function ingestBundle(input, writePhoto, stage, metadataDir, copyBrowserPhotos) {
   const { readZipEntry, readZipIndex } = await import('../../apps/web/src/scene/zipIndex.ts');
   const blob = await openAsBlob(input);
   const entries = await readZipIndex(blob);
@@ -267,10 +267,23 @@ async function ingestBundle(input, writePhoto, stage, metadataDir) {
   } else if (manifest.poses) {
     report.warnings.push('The capture manifest names a missing poses file.');
   }
+  if (copyBrowserPhotos && typeof manifest.photos === 'string') {
+    const folder = manifest.photos.replace(/\/$/, '');
+    if (!safePath(folder)) throw new Error('invalid photos path in capture manifest');
+    const photoPrefix = `${root}${folder}/`;
+    metadata.photos = join(metadataDir, 'browser');
+    mkdirSync(join(stage, metadata.photos));
+    for (const path of entries.keys()) {
+      if (!path.startsWith(photoPrefix)) continue;
+      const name = path.slice(photoPrefix.length);
+      if (!/\.jpe?g$/i.test(name) || name.includes('/') || !safeComponent(name)) continue;
+      writeFileSync(join(stage, metadata.photos, name), await read(path, 64 << 20), { flag: 'wx' });
+    }
+  }
   return report;
 }
 
-export async function ingest(inputs, { out, target, minSharpness = 20, keepPhotos = false }) {
+export async function ingest(inputs, { out, target, minSharpness = 20, keepPhotos = false, copyBrowserPhotos = false }) {
   if (!inputs.length) throw new Error('give at least one video, photo folder or .bikecapture.zip');
   target = clampTarget(target);
   if (!Number.isFinite(minSharpness) || minSharpness < 0) throw new Error('--min-sharpness must be a finite nonnegative number');
@@ -303,12 +316,12 @@ export async function ingest(inputs, { out, target, minSharpness = 20, keepPhoto
     for (const [index, { path, kind }] of files.entries()) {
       if (kind === 'video') continue;
       const result = kind === 'bundle'
-        ? await ingestBundle(path, writePhoto, stage, bundles === 1 ? '.' : `inputs/${index + 1}`)
+        ? await ingestBundle(path, writePhoto, stage, bundles === 1 ? '.' : `inputs/${index + 1}`, copyBrowserPhotos)
         : ingestFolder(path, writePhoto, hashes);
       reports[index] = { input: path, ...result };
     }
     const ordering = files.every(({ kind }) => kind === 'video') ? 'sequential' : 'unordered';
-    const report = { ordering, target, minSharpness, inputs: reports };
+    const report = { ordering, target, minSharpness, ...(copyBrowserPhotos && { copiedBrowserPhotos: true }), inputs: reports };
     writeFileSync(join(stage, 'ingest.json'), `${JSON.stringify(report, null, 2)}\n`);
     // A rename publishes the whole run together and refuses to replace a nonempty destination.
     renameSync(stage, destination);

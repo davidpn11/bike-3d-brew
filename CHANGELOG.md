@@ -6,6 +6,7 @@ merges the stack to `main`, the Unreleased block becomes a dated release.
 ## Unreleased
 
 ### Added
+- One-command rebuild: `bun run rebuild -- <capture.bikecapture.zip | video | photos> -o bike.bikecapture.zip` rebuilds the model at full detail on the Mac and checks it (opens in the viewer’s reader, triangles, textures, size in meters, photos used, close-ups) before you open it. (#46)
 - `ingest`: `node tools/reconstruct/cli.mjs ingest <video|folder|bundle…> -o <dir>` picks sharp, distinct frames from video (blurry and near-duplicate frames dropped), keeps iPhone HEICs byte-for-byte, and writes an `ingest.json` report. (#45)
 - Mac reconstruction: `node tools/reconstruct/cli.mjs reconstruct --images <dir> -o model.usdz` runs Apple Object Capture (PhotogrammetrySession) on the Mac at preview…raw detail, reading iPhone HEICs with their LiDAR depth, and can write the camera poses as `bike-poses/1`. (#44)
 - iOS capture rework from the owner's feedback: you tick every checklist box yourself (passes and close-ups, with a "✓ Pass done" shortcut); Object Capture only suggests ("thinks this pass is complete"); spoken cues for feedback, next steps and stall hints, with a mute toggle in the top bar; the three passes follow a horseshoe path around a bike anchored at the rear wheel. Adds the first iOS unit-test target (`BikeCaptureTests`, run with `xcodebuild test` on a Simulator). (#43)

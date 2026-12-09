@@ -45,7 +45,7 @@ interface PhotoFrame {
 
 type ReportEntry = InputReport & (
   | { kind: 'photos'; frames: PhotoFrame[] }
-  | { kind: 'bundle'; frames: PhotoFrame[]; metadata: { manifest: string; poses: string | null }; angularCoverage: Coverage | null }
+  | { kind: 'bundle'; frames: PhotoFrame[]; metadata: { manifest: string; poses: string | null; photos?: string }; angularCoverage: Coverage | null }
   | {
     kind: 'video';
     video: { duration: number | null; fps: number | null; rotation: number; width: number; height: number };
@@ -66,4 +66,5 @@ export function angularCoverage(poses: unknown): Coverage | null;
 export function ingest(inputs: string[], options: Omit<SelectionOptions, 'minDifference'> & {
   out: string;
   keepPhotos?: boolean;
-}): Promise<{ ordering: 'sequential' | 'unordered'; inputs: ReportEntry[]; target: number; minSharpness: number }>;
+  copyBrowserPhotos?: boolean;
+}): Promise<{ ordering: 'sequential' | 'unordered'; inputs: ReportEntry[]; target: number; minSharpness: number; copiedBrowserPhotos?: boolean }>;
