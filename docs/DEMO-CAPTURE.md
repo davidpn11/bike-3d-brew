@@ -54,7 +54,8 @@ With a free Apple ID the app stops opening after **7 days**. Plug the phone in a
 ## 2. Capture the bike
 
 **Before you start:**
-- Put the bike on its kickstand or a work stand, in the middle of a space you can walk all the way around.
+- A trainer or stand can anchor the rear wheel. Leave room to walk around both sides and the front.
+  Expect less coverage behind the bike.
 - Use a matte floor, with no mirrors or glass behind the bike.
 - Use soft, even light: overcast outdoors, or a bright room with no hard shadows.
 - Shiny paint and chrome come out poorly. A polarizing filter and diffuse light help; use a dulling spray only
@@ -65,14 +66,16 @@ With a free Apple ID the app stops opening after **7 days**. Plug the phone in a
 1. Tap **+** and give the bike a name.
 2. Choose **Object mode**, which removes the background automatically. Use **Area mode** only if the app
    cannot find the bike; you then crop it later in the viewer.
-3. Fit the box around the whole bike, including the wheels and the bars, then tap **Start capture**.
-4. Walk **slowly** all the way around, holding the phone steady. Tap **Checklist** to see the plan:
-   - **Three orbits**: one at hub height, one at saddle height, one from above. Each ticks itself when the pass
-     completes and shows its shot count; tap **Mark orbit done** when automatic completion does not
-     arrive. **Finish** is available during capture; finishing below 20 shots requires confirmation.
-   - **Close-ups**: fork crown, dropouts, rear derailleur and cockpit. Tick these yourself.
-5. Follow the on-screen hints ("move slower", "move closer"). A good capture has about **100–200 shots** in
-   **10–15 minutes**.
+3. In Object mode, fit the box around the whole bike, including the wheels and bars. Keep the stand
+   outside the box, or crop it out later. Tap **Start capture**.
+4. Make three horseshoe passes at hub height, at saddle height, and from above. For each one, start
+   beside the rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on
+   the other side. Tap **✓ Pass … done** or check the corresponding **Checklist** row to record its
+   shot count. Tap a checked row to undo it. Check off your close-ups of the fork crown, dropouts,
+   rear derailleur, and cockpit in the same list.
+5. Listen for directions and feedback such as “Slow down” or “Move closer to the bike.” Tap the
+   speaker icon to mute or unmute the cues. Aim for **100–200 shots** in **10–15 minutes**.
+   **Finish** stays available during capture and asks for confirmation below 20 shots.
 6. Tap **Finish**, then **Build 3D model**. Keep the app open and in the foreground; it takes a few minutes.
 7. Check the result with **View in 3D / AR**.
 
@@ -121,7 +124,7 @@ with your capture.
 ## 6. Record the demo
 
 - **The capture, on the iPhone:** Control Center → **Screen Recording**. Record steps 2.3–2.7: the box, the
-  orbits, the checklist and the 3D preview.
+  horseshoe passes, the checklist and the 3D preview.
 - **The viewer, on the Mac:** press **⌘⇧5** → Record Selected Portion around the browser window.
 - **A 2-minute script:**
   1. The capture: a 20-second time-lapse of walking around the bike.
