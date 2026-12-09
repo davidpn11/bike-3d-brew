@@ -98,6 +98,40 @@ Notes:
 - The `ingest` step extracts frames, keeps the sharpest frame per short time window (variance of the
   Laplacian) and only adds a frame when the view has changed enough, aiming for 80–200 frames.
 
+## Ingest
+
+```sh
+node tools/reconstruct/cli.mjs ingest bike.mov -o work/bike --target 150
+node tools/reconstruct/cli.mjs ingest bike.bikecapture.zip extra-photos/ -o work/photos
+```
+
+Use Node 22.18 or later. Video input needs `ffmpeg` and `ffprobe` on PATH. Choose a new or
+empty output directory. The CLI writes frames to `<out>/images/` and the report to
+`<out>/ingest.json`.
+
+- **MOV or MP4.** Ingest samples up to 8 frames per second at low resolution. It splits the
+  clip into even time windows and keeps the sharpest candidate in each window that clears
+  the Laplacian variance threshold and looks different from the last kept frame.
+  `--target` is the maximum per video (150 by default, clamped to 80–250).
+  `--min-sharpness` adjusts the cutoff (default 20). Ingest saves the selected frames as
+  full-resolution, upright JPEGs named `frame_00001.jpg` and up.
+- **Photo folder.** Ingest copies HEIC, HEIF and JPEG files as supplied. It skips byte-identical
+  repeats across photo folders by default. `--keep-photos` includes those repeats.
+- **iOS capture ZIP.** Ingest copies the original `images/` files byte for byte, preserving any
+  depth and gravity data in the HEICs. It copies `manifest.json` and any `poses.json` to the
+  output root for one bundle or to `inputs/<input number>/` for several bundles.
+
+The report lists candidate and kept counts per input, drops by reason, and the minimum,
+maximum and mean candidate sharpness for video. It records each selected video's sample time
+and shows the filename mapping if input photo names overlap. Bundle poses also give an
+estimated horizontal angle span based on camera headings, with the widest gap between headings.
+For the Mac backend, use the report's `ordering` value with `--ordering`. Use `sequential`
+for video-only runs and `unordered` for runs with photos or bundles.
+
+Record at 4K and 30 fps with exposure locked if possible. Walk a slow horseshoe around
+the bike and keep it in frame. Cover the remaining side with another slow pass so adjacent views
+overlap. If ingest reports too few sharp frames, walk slower or record a longer clip.
+
 ## Pipeline (`tools/reconstruct/`)
 
 ```
