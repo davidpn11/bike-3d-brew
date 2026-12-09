@@ -4,8 +4,8 @@
 > videos of a bike, it's not useful." (owner)
 
 Goal: **any photo set or video of a bike (any camera) → a `bike-capture/1` bundle the viewer
-opens**: a model (GLB preferred), `poses.json`, `images/` and `manifest.json`. Today the only
-producer is the iOS Object Capture app.
+opens**: a model (GLB preferred), `poses.json`, `images/` and `manifest.json`. The iOS app exports
+bundles directly. The command-line tools can reconstruct photos on a Mac and package finished models.
 
 **Status of the facts below (2026-10-27).** This first pass comes from the author's own knowledge
 of these tools. It was **not** re-checked against vendor pages in this session because the budget
@@ -109,6 +109,7 @@ package     → bike-capture/1 zip: model.glb (or .usdz), poses.json (viewer con
 
 **Built so far** (`node tools/reconstruct/cli.mjs --help`):
 
+- `reconstruct --images <dir> -o <model.usdz>` runs [Object Capture on the Mac](#object-capture-on-the-mac).
 - `poses --colmap <sparse_model> [-o poses.json]` (`colmap.mjs`): reads COLMAP's TXT or binary model directly (TXT wins when both are present; no `model_converter` step needed) and writes
   `bike-poses/1`. Samples are ordered by image name, `file` is the image basename, and each sample
   keeps the real intrinsics as `camera` (pixels; `SIMPLE_*`/`RADIAL*` models give fx = fy = f;
@@ -135,6 +136,51 @@ node tools/reconstruct/cli.mjs poses --colmap work/sparse/0 -o work/poses.json
 
 For a dense textured mesh use OpenMVS (`InterfaceCOLMAP` → `DensifyPointCloud` → `ReconstructMesh`
 → `RefineMesh` → `TextureMesh`) from its Docker image, or COLMAP's dense steps on a CUDA machine.
+
+## Object Capture on the Mac
+
+Use macOS 14 or later on a Mac that supports Object Capture, with Xcode 15 or later selected for
+command-line builds. Point the tool at the extracted `images/` directory from the iPhone capture.
+Keep the original HEIC files so RealityKit can use their embedded depth and gravity metadata.
+A folder of JPEGs from another camera or an ordered set of video frames also works.
+
+```sh
+node tools/reconstruct/cli.mjs reconstruct --images capture/images -o rebuilt/model.usdz \
+  --poses-out rebuilt/poses.json --checkpoint rebuilt/checkpoint
+```
+
+The wrapper builds the Swift executable on first use. Use new output paths when you run it again.
+Pass `--help` to see the same options on the standalone `bike-reconstruct` executable.
+
+| Option | Effect |
+| --- | --- |
+| `--images <dir>` | Folder of source photos for the Node wrapper. Pass this as the first positional argument when running `bike-reconstruct` directly. |
+| `-o <model.usdz>` | Where to write the textured USDZ. The wrapper also accepts `--out`. |
+| `--backend object-capture` | Selects the wrapper's default reconstruction backend. |
+| `--detail preview\|reduced\|medium\|full\|raw` | Defaults to `full`. Use `preview` for a quick check, `full` as the web source before GLB conversion and optimization, and `raw` only for archiving. |
+| `--ordering unordered\|sequential` | Defaults to `unordered`. Use `sequential` for video frames with filenames in capture order. |
+| `--sensitivity normal\|high` | Defaults to `normal`. Try `high` when photos have few distinct features. |
+| `--no-masking` | Disables automatic object masking and lets background features contribute to the reconstruction. |
+| `--poses-out <poses.json>` | Writes `bike-poses/1` camera-to-model transforms and image basenames. RealityKit's pose result exposes transforms and URLs. |
+| `--checkpoint <dir>` | Stores RealityKit checkpoints. Reuse the directory with the same input photos and settings to try another detail level. |
+| `--json` | Writes one event per line to stdout, followed by a summary. Progress and diagnostics go to stderr. |
+
+In the summary, `images` counts source files and `skipped` counts unique IDs in invalid or skipped
+sample events. With `--poses-out`, `used` counts recovered poses. Otherwise a successful run estimates
+`used` as `images - skipped`. The stitching warning can indicate additional photos without poses.
+
+An M4 Pro Mac with 24 GB RAM, macOS 26.7.3 and Xcode 27.2 reconstructed 72 rendered bike photos
+at 1600 × 1200 with masking and pose export enabled. Preview and reduced used JPEGs. For the
+full-detail run, six of the same views were encoded as HEIC.
+
+| Detail | Reconstruction | Peak process memory | USDZ size | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `preview` | 21.7 s | 1.30 GB | 1.73 MB | 0 |
+| `reduced` | 22.7 s | 1.31 GB | 9.02 MB | 0 |
+| `full` | 22.1 s | 1.42 GB | 17.83 MB | 0 |
+
+Peak process memory comes from `/usr/bin/time -l`. Full-resolution iPhone sets can take longer
+and use more memory, especially at `full` or `raw`. See [Apple's detail-level reference](https://developer.apple.com/documentation/realitykit/photogrammetrysession/request/detail).
 
 ## Owner decisions
 

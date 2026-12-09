@@ -5,6 +5,7 @@ dist/
 # iOS
 apps/ios/*.xcodeproj/
 apps/ios/build/
+tools/reconstruct/macos/.build/
 xcuserdata/
 DerivedData/
 # Captures are private: extract exports here, never commit them
