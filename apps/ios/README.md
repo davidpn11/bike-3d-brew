@@ -2,6 +2,8 @@
 
 SwiftUI app that captures a bike with Apple Object Capture and reconstructs it on device.
 
+For a full-detail rebuild from the original HEIC photos, see [Object Capture on the Mac](../../docs/RECONSTRUCTION.md#object-capture-on-the-mac).
+
 Requirements: iPhone/iPad **with LiDAR** (Pro models), iOS 18+, and the newest Xcode (16 is the floor; new iPhones need the current release). Command-line setup is [below](#command-line-setup).
 
 ```sh
