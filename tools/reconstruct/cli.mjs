@@ -5,11 +5,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readColmapDir } from './colmap.mjs';
+import { ingest } from './ingest.mjs';
 import { packageCapture, readImageDir } from './package.mjs';
 
 const HELP = `Usage: node tools/reconstruct/cli.mjs <command> [options]
 
 Commands:
+  ingest   videos (.mov/.mp4), HEIC/JPEG folders or *.bikecapture.zip → images/ and ingest.json
+           ingest <inputs...> -o <dir>
+           --target <n>        frames per video (default: 150, clamped to 80–250)
+           --min-sharpness <x> minimum video Laplacian variance (default: 20)
+           --keep-photos       retain exact duplicates in loose photo folders
+
   poses    COLMAP model → bike-poses/1
            --colmap <dir>    folder with cameras.txt/images.txt or cameras.bin/images.bin
                              (TXT is preferred when both are present; points3D is optional)
@@ -31,6 +38,9 @@ Commands:
 const options = {
   colmap: { type: 'string' },
   out: { type: 'string', short: 'o' },
+  target: { type: 'string' },
+  'min-sharpness': { type: 'string' },
+  'keep-photos': { type: 'boolean' },
   model: { type: 'string' },
   images: { type: 'string' },
   poses: { type: 'string' },
@@ -45,10 +55,27 @@ function need(values, ...keys) {
   if (missing.length) throw new Error(`missing ${missing.map((k) => `--${k}`).join(', ')} (see --help)`);
 }
 
-function main(argv) {
+async function main(argv) {
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true });
-  const [command] = positionals;
+  const [command, ...inputs] = positionals;
   if (values.help || !command) return void process.stdout.write(HELP);
+
+  if (command === 'ingest') {
+    need(values, 'out');
+    const numberOption = (key) => values[key] === undefined ? undefined : values[key].trim() ? Number(values[key]) : NaN;
+    const report = await ingest(inputs, {
+      out: values.out,
+      target: numberOption('target'),
+      minSharpness: numberOption('min-sharpness'),
+      keepPhotos: values['keep-photos'],
+    });
+    for (const input of report.inputs) {
+      console.error(`${input.input}: kept ${input.kept}/${input.candidates} frames`);
+      for (const warning of input.warnings) console.error(`warning: ${warning}`);
+    }
+    console.error(`wrote ${values.out} (Mac backend: --ordering ${report.ordering})`);
+    return;
+  }
 
   if (command === 'poses') {
     need(values, 'colmap');
@@ -86,7 +113,7 @@ function main(argv) {
 }
 
 try {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 } catch (err) {
   console.error(`reconstruct: ${err.message}`);
   process.exit(1);
