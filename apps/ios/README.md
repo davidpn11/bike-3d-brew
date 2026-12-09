@@ -80,36 +80,31 @@ Keep captures outside the repo.
 - **The Simulator cannot capture.** Object Capture needs the camera and LiDAR, which the iOS Simulator does not
   have (`ObjectCaptureSession.isSupported` is false there). The capture → build-model path can only be tested on
   a real Pro iPhone.
-- **What the Simulator can test** is everything around capture: the library, the bike detail screen, record
-  migration, the checklist state and **Export capture bundle**. The plan for that (roadmap: *iOS UI tests on the
-  Simulator*):
-  - add an XCUITest target in `project.yml`;
-  - a `-UITestFixture` launch argument seeds `Documents/Bikes/` with a synthetic bike (a generated
-    `model.usdz` + `poses.json` + a few images, from `tools/fixtures`);
-  - tests drive library → detail → export and check the zip's manifest.
-
-  It runs with:
+- **Simulator unit tests** cover checklist bookkeeping and voice cue timing. From `apps/ios`, run:
   ```sh
-  xcrun simctl list devices available          # pick an installed iPhone simulator
+  xcodegen generate
+  xcrun simctl list devices available
   xcodebuild test -project BikeCapture.xcodeproj -scheme BikeCapture \
-    -destination "platform=iOS Simulator,name=<simulator name>" | xcbeautify
+    -destination "platform=iOS Simulator,name=<simulator name>"
   ```
-  It would also run in CI on `macos-15`, next to the existing build check.
-- **On your iPhone**, the same XCUITests run with `-destination "platform=iOS,name=$BIKE_DEVICE"`, and they can
-  reach the capture screen. Walking around a bike stays a manual test, documented in
-  [docs/DEMO-CAPTURE.md](../../docs/DEMO-CAPTURE.md).
+- **Planned Simulator UI tests** will seed a synthetic bike with a model, poses, and photos, then drive
+  the library, bike detail screen, and bundle export. See *iOS UI tests on the Simulator* in the roadmap.
+- **On your iPhone**, follow the manual capture steps in [docs/DEMO-CAPTURE.md](../../docs/DEMO-CAPTURE.md).
 
 ## Capturing a bike
 
-1. Bike on a kickstand or work stand, plain matte floor, soft even light (overcast outdoors is ideal).
-2. **+** → name it → **Object mode** (background removed automatically) or **Area mode** (no detection box; crop later in the viewer).
-3. Fit the box to the bike, **Start capture**, walk slowly around it. Tap **Checklist** for the plan:
-   three orbits (hub height, saddle height, top-down; each ticks itself when Object Capture
-   completes a pass, or tap **Mark orbit done** if it does not) and close-ups of the fork crown,
-   dropouts, rear derailleur and cockpit (tick them yourself). **Finish** stays available during
-   capture; under 20 shots, the app asks you to confirm because reconstruction may fail.
-4. **Build 3D model** (keep the app in the foreground; a few minutes).
-5. **View in 3D / AR**, or **Export capture bundle** → AirDrop to your computer → drop the
+1. Set up the bike on a plain matte floor with soft, even light. A trainer or stand can anchor
+   the rear wheel. Leave space on both sides and in front. Expect less coverage behind the bike.
+2. Tap **+**, name the bike, and choose **Object mode** for automatic background removal or **Area mode** to crop later in the viewer.
+3. In Object mode, fit the box around the bike and keep the stand outside it. Tap **Start capture**.
+   Make three horseshoe passes at hub height, at saddle height, and from above. Start beside the
+   rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
+4. Tap **✓ Pass … done** after each pass, or check it in **Checklist**. Tap a checked row to undo
+   it. Use the same checklist for close-ups of the fork crown, dropouts, rear derailleur, and
+   cockpit. The app speaks directions and capture feedback by default. Tap the speaker icon to
+   mute or unmute it. **Finish** is always available during capture and asks for confirmation below 20 shots.
+5. **Build 3D model** (keep the app in the foreground for a few minutes).
+6. **View in 3D / AR**, or **Export capture bundle** → AirDrop to your computer → drop the
    zip / `model.usdz` onto the web viewer to add areas and sales comments.
 
 Shiny paint and chrome reconstruct poorly; a light dulling/scanning spray helps if allowed, as

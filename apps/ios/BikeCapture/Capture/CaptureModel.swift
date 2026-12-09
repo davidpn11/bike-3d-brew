@@ -4,17 +4,12 @@ import os
 import RealityKit
 import SwiftUI // ObjectCaptureSession lives in the RealityKit + SwiftUI overlay
 
-/// Drives one guided Object Capture session around a bike.
-///
-/// Flow: ready → (object mode) detecting: user fits the box to the bike → capturing: walk
-/// around; after each completed orbit the user can add a pass (low, mid, high) → finish.
-/// Bikes are thin and reflective, so three passes plus close-ups of the fork, drivetrain
-/// and cockpit give reconstruction the best chance.
+/// Drives an Object Capture session with a manual checklist for horseshoe passes and close-ups.
 @Observable
 @MainActor
 final class CaptureModel {
     enum Phase: Equatable {
-        case starting, ready, detecting, capturing, passComplete, finishing, completed, failed(String)
+        case starting, ready, detecting, capturing, finishing, completed, failed(String)
     }
 
     let record: BikeRecord
@@ -23,13 +18,17 @@ final class CaptureModel {
     private(set) var feedback: [String] = []
     private(set) var trackingStatus = "Unavailable"
     private(set) var diagnosticsVisible = false
-    var guide = CaptureGuide()
+    private(set) var guide = CaptureGuide()
+    private(set) var scanPassHint: String?
 
     private var tasks: [Task<Void, Never>] = []
     private var lastShotCount = 0
     private var lastShotIncrease = Date.now
     private var phaseStarted = Date.now
-    private var pendingManualPassUpdate = false
+    private var objectCapturePasses = 0
+    private var spokenScanPassHint = false
+    private var spokenStallHint: String?
+    private let speech = CaptureSpeech()
     private let logger = Logger(subsystem: "com.bike3dbrew.capture", category: "capture")
 
     init(record: BikeRecord) {
@@ -62,25 +61,38 @@ final class CaptureModel {
         _ = session.resetDetection()
     }
 
-    func newPass() {
-        guard session.userCompletedScanPass else { return }
-        guide.beginPass(totalShots: shotCount)
-        if record.mode == .object {
-            session.beginNewScanPass()
+    func toggleChecklistItem(_ item: CaptureGuide.Item) {
+        let previousPass = guide.nextPass
+        guide.toggle(item, totalShots: shotCount)
+        guard CaptureGuide.passes.contains(item) else { return }
+        logger.info("Pass checklist changed item=\(item.id, privacy: .public) done=\(self.guide.isDone(item)) shots=\(self.shotCount) manualPasses=\(self.guide.completedPasses)")
+        guard phase == .capturing else { return }
+        if item == previousPass, guide.isDone(item) {
+            scanPassHint = nil
+            if record.mode == .object, case .capturing = session.state, session.userCompletedScanPass {
+                session.beginNewScanPass()
+                logger.info("Started a new Object Capture pass")
+            }
         }
-        logger.info("Started Object Capture pass \(self.guide.pass)")
+        if guide.nextPass != previousPass || guide.isDone(item) { speech.speak(.pass(guide.nextPass)) }
     }
 
-    func markOrbitDone() {
-        if session.userCompletedScanPass {
-            guard guide.passCompleted(totalShots: shotCount, manual: false) else { return }
-            setPhase(.passComplete)
-            return
+    func setVoiceEnabled(_ enabled: Bool) {
+        speech.enabled = enabled
+    }
+
+    func refreshVoiceGuidance() {
+        guard phase == .ready || phase == .detecting || phase == .capturing else { return }
+        let stall = stallHint
+        if stall == nil { spokenStallHint = nil }
+        let candidates = [
+            spokenScanPassHint ? nil : scanPassHint,
+            stall == spokenStallHint ? nil : stall,
+        ].compactMap { $0 } + feedback
+        if let phrase = speech.speak(.guidance(candidates)) {
+            if phrase == scanPassHint { spokenScanPassHint = true }
+            if phrase == stall { spokenStallHint = stall }
         }
-        guard guide.passCompleted(totalShots: shotCount, manual: true) else { return }
-        pendingManualPassUpdate = true
-        guide.beginPass(totalShots: shotCount)
-        logger.info("Manually marked orbit done; shots=\(self.shotCount), manualPasses=\(self.guide.manuallyCompletedPasses)")
     }
 
     func toggleDiagnostics() {
@@ -88,7 +100,7 @@ final class CaptureModel {
     }
 
     var diagnosticLine: String {
-        "\(phaseName) · \(shotCount) shots · OC \(guide.automaticallyCompletedPasses) / manual \(guide.manuallyCompletedPasses) · tracking \(trackingStatus)"
+        "\(phaseName) · \(shotCount) shots · OC \(objectCapturePasses) / manual \(guide.completedPasses) · tracking \(trackingStatus)"
     }
 
     var stallHint: String? {
@@ -97,7 +109,7 @@ final class CaptureModel {
              .detecting where Date.now.timeIntervalSince(phaseStarted) > 20:
             "Having trouble starting? Try Area mode, add more light, or step back."
         case .capturing where Date.now.timeIntervalSince(lastShotIncrease) > 15:
-            "Move slowly around the bike; shots are not being taken."
+            "Move slowly around the bike. Shots are not being taken."
         default:
             nil
         }
@@ -111,30 +123,39 @@ final class CaptureModel {
     func cancel() {
         logger.info("Capture cancelled shots=\(self.shotCount)")
         session.cancel()
+        stopObserving()
+    }
+
+    func stopObserving() {
         tasks.forEach { $0.cancel() }
+        tasks.removeAll()
     }
 
     var shotCount: Int { session.numberOfShotsTaken }
 
-    private var phaseName: String {
-        switch phase {
-        case .starting: "starting"
-        case .ready: "ready"
-        case .detecting: "detecting"
-        case .capturing: "capturing"
-        case .passComplete: "pass complete"
-        case .finishing: "finishing"
-        case .completed: "completed"
-        case .failed: "failed"
-        }
-    }
+    private var phaseName: String { Self.name(phase) }
 
     private func setPhase(_ newPhase: Phase) {
         guard phase != newPhase else { return }
         logger.info("State \(self.phaseName, privacy: .public) -> \(Self.name(newPhase), privacy: .public)")
         phase = newPhase
         phaseStarted = .now
-        if newPhase == .capturing { lastShotIncrease = .now }
+        spokenStallHint = nil
+        switch newPhase {
+        case .ready where record.mode == .object, .detecting:
+            speech.speak(.fitBox)
+        case .ready:
+            speech.speak(.prepareArea)
+        case .capturing:
+            lastShotIncrease = .now
+            speech.speak(.pass(guide.nextPass))
+        case .finishing:
+            speech.speak(.finishing)
+        case .failed:
+            speech.speak(.failed)
+        default:
+            break
+        }
     }
 
     private static func name(_ phase: Phase) -> String {
@@ -143,7 +164,6 @@ final class CaptureModel {
         case .ready: "ready"
         case .detecting: "detecting"
         case .capturing: "capturing"
-        case .passComplete: "passComplete"
         case .finishing: "finishing"
         case .completed: "completed"
         case .failed(let message): "failed: \(message)"
@@ -174,15 +194,11 @@ final class CaptureModel {
             for await completed in updates where completed {
                 guard let self else { return }
                 logger.info("Object Capture reported a completed scan pass; shots=\(self.shotCount)")
-                if pendingManualPassUpdate {
-                    pendingManualPassUpdate = false
-                    if record.mode == .object, case .capturing = session.state {
-                        session.beginNewScanPass()
-                    }
-                    continue
-                }
-                guard guide.passCompleted(totalShots: shotCount, manual: false) else { continue }
-                setPhase(.passComplete)
+                objectCapturePasses += 1
+                guard phase == .capturing, session.userCompletedScanPass, guide.nextPass != nil else { continue }
+                scanPassHint = "Object Capture thinks this pass is complete. Tick it when you’re done."
+                spokenScanPassHint = false
+                refreshVoiceGuidance()
             }
         })
         tasks.append(Task { [weak self] in
@@ -190,6 +206,7 @@ final class CaptureModel {
             for await feedback in updates {
                 guard let self else { return }
                 self.feedback = feedback.compactMap(Self.describe).sorted()
+                refreshVoiceGuidance()
                 logger.info("Feedback set: \(self.feedback.joined(separator: ", "), privacy: .public)")
             }
         })

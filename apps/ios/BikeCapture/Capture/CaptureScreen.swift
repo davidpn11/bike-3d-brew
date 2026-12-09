@@ -4,6 +4,7 @@ import SwiftUI
 struct CaptureScreen: View {
     @Environment(BikeLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("captureVoiceEnabled") private var voiceEnabled = true
     @State private var model: CaptureModel
     @State private var showChecklist = false
     @State private var confirmFewShots = false
@@ -34,7 +35,12 @@ struct CaptureScreen: View {
             .padding()
         }
         .task {
+            model.setVoiceEnabled(voiceEnabled)
             model.start(images: library.imagesFolder(for: model.record.id), checkpoint: library.checkpointFolder(for: model.record.id))
+        }
+        .onDisappear {
+            model.setVoiceEnabled(false)
+            model.stopObserving()
         }
         .onChange(of: model.phase) { _, phase in
             if phase == .completed { complete() }
@@ -42,8 +48,9 @@ struct CaptureScreen: View {
         }
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
                 stallTick = .now
+                model.refreshVoiceGuidance()
+                try? await Task.sleep(for: .seconds(1))
             }
         }
         .alert("Very few shots", isPresented: $confirmFewShots) {
@@ -56,52 +63,65 @@ struct CaptureScreen: View {
     }
 
     private var topBar: some View {
-        HStack {
-            Button("Cancel", role: .cancel) {
-                model.cancel()
-                preserveCapture(error: "Capture cancelled")
-                dismiss()
-            }
-            .buttonStyle(.bordered)
-            Spacer()
-            if model.phase == .capturing || model.phase == .passComplete {
-                VStack(alignment: .trailing, spacing: 3) {
+        VStack(alignment: .trailing, spacing: 3) {
+            HStack {
+                Button("Cancel", role: .cancel) {
+                    model.setVoiceEnabled(false)
+                    model.cancel()
+                    preserveCapture(error: "Capture cancelled")
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+                Spacer()
+                if model.phase == .capturing {
                     Button { model.toggleDiagnostics() } label: {
-                        Text("Pass \(model.guide.pass) · \(model.shotCount) shots")
+                        Text("\(model.shotCount) shots")
                             .font(.footnote.monospacedDigit())
+                            .padding(8)
+                            .background(.ultraThinMaterial, in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    if model.diagnosticsVisible {
-                        Text(model.diagnosticLine)
-                            .font(.caption2.monospaced())
-                            .multilineTextAlignment(.trailing)
-                    }
+                    .accessibilityHint("Toggles capture diagnostics")
                 }
-                    .font(.footnote.monospacedDigit())
+                Button {
+                    voiceEnabled.toggle()
+                    model.setVoiceEnabled(voiceEnabled)
+                } label: {
+                    Image(systemName: voiceEnabled ? "speaker.wave.2" : "speaker.slash")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(voiceEnabled ? "Mute voice cues" : "Unmute voice cues")
+                Button { showChecklist.toggle() } label: {
+                    Label("Checklist \(model.guide.done)/\(model.guide.total)", systemImage: showChecklist ? "checklist.checked" : "checklist")
+                        .font(.footnote.monospacedDigit())
+                }
+                .buttonStyle(.bordered)
+                .accessibilityHint(showChecklist ? "Hides the capture checklist" : "Shows the capture checklist")
+            }
+            if model.phase == .capturing, model.diagnosticsVisible {
+                Text(model.diagnosticLine)
+                    .font(.caption2.monospaced())
+                    .multilineTextAlignment(.trailing)
                     .padding(8)
                     .background(.ultraThinMaterial, in: Capsule())
             }
-            Button { showChecklist.toggle() } label: {
-                Label("Checklist \(model.guide.done)/\(model.guide.total)", systemImage: showChecklist ? "checklist.checked" : "checklist")
-                    .font(.footnote.monospacedDigit())
-            }
-            .buttonStyle(.bordered)
-            .accessibilityHint(showChecklist ? "Hides the capture checklist" : "Shows the capture checklist")
         }
     }
 
     private var checklist: some View {
-        let shots = model.guide.shotsPerPass(totalShots: model.shotCount)
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Orbits").font(.headline)
-                ForEach(Array(CaptureGuide.orbits.enumerated()), id: \.element.id) { index, item in
-                    row(item, trailing: index < shots.count ? "\(shots[index]) shots" : nil)
+                Text("Horseshoe passes").font(.headline)
+                Label(CaptureGuide.setupTip, systemImage: "lightbulb").font(.caption)
+                ForEach(CaptureGuide.passes) { item in
+                    row(item, shots: model.guide.shotCount(for: item, totalShots: model.shotCount))
                 }
-                Text("Close-ups (tap when done)").font(.headline).padding(.top, 4)
+                Text("Close-ups").font(.headline).padding(.top, 4)
                 ForEach(CaptureGuide.closeUps) { item in
-                    Button { model.guide.toggle(item) } label: { row(item, trailing: nil) }
-                        .buttonStyle(.plain)
+                    row(item)
                 }
                 Text("Reflective paint").font(.headline).padding(.top, 4)
                 ForEach(CaptureGuide.reflectiveTips + [CaptureGuide.turntableNote], id: \.self) { tip in
@@ -112,23 +132,36 @@ struct CaptureScreen: View {
             .padding(14)
         }
         .frame(maxHeight: 420)
+        .disabled(!canEditChecklist)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func row(_ item: CaptureGuide.Item, trailing: String?) -> some View {
-        let done = model.guide.isDone(item)
-        return HStack(alignment: .firstTextBaseline) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundStyle(done ? Color.green : Color.secondary)
-            VStack(alignment: .leading) {
-                Text(item.title).font(.subheadline.weight(.semibold))
-                Text(item.detail).font(.caption).foregroundStyle(.secondary)
+    private func row(_ item: CaptureGuide.Item, shots: Int? = nil) -> some View {
+        Button { model.toggleChecklistItem(item) } label: {
+            let done = model.guide.isDone(item)
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: done ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(done ? Color.green : Color.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading) {
+                    Text(item.title).font(.subheadline.weight(.semibold))
+                    Text(item.detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let shots { Text("\(shots) shots").font(.caption.monospacedDigit()) }
             }
-            Spacer()
-            if let trailing { Text(trailing).font(.caption.monospacedDigit()) }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(done ? .isSelected : [])
+        .buttonStyle(.plain)
+        .accessibilityValue(model.guide.isDone(item) ? "Checked" : "Unchecked")
+    }
+
+    private var canEditChecklist: Bool {
+        switch model.phase {
+        case .ready, .detecting, .capturing: true
+        default: false
+        }
     }
 
     @ViewBuilder
@@ -142,30 +175,23 @@ struct CaptureScreen: View {
                 hint(model.stallHint ?? "Stand back so the whole bike is in frame, on a plain floor with even light. Shiny paint? See the checklist tips.")
                 bigButton("Detect bike") { model.startDetecting() }
             } else {
-                hint(model.stallHint ?? "Area mode: walk slowly around the bike, keeping it centered.")
+                hint(model.stallHint ?? "Area mode: follow the horseshoe path, keeping the bike centered.")
                 bigButton("Start capture") { model.startCapturing() }
             }
         case .detecting:
-            hint(model.stallHint ?? "Drag the box edges so it fits the bike from tyre to bar tape.")
+            hint(model.stallHint ?? "Fit the box around the bike from tyre to bar tape. Keep the stand outside the box.")
             HStack {
                 Button("Reset box") { model.resetDetection() }.buttonStyle(.bordered)
                 bigButton("Start capture") { model.startCapturing() }
             }
         case .capturing:
             VStack(spacing: 10) {
-                hint(model.stallHint ?? "\(model.guide.nextOrbit?.detail ?? "Extra pass: get close to the fork crown, dropouts, rear derailleur and cockpit.") Walk all the way around.")
-                HStack {
-                    Button("Mark orbit done") { model.markOrbitDone() }.buttonStyle(.bordered)
-                    bigButton("Finish") { requestFinish() }
+                let warnings = [model.scanPassHint, model.stallHint].compactMap { $0 }
+                hint(warnings.isEmpty ? model.guide.nextPass?.detail ?? CaptureGuide.passesDone : warnings.joined(separator: "\n"))
+                if let pass = model.guide.nextPass {
+                    bigButton("✓ \(pass.title) done") { model.toggleChecklistItem(pass) }
                 }
-            }
-        case .passComplete:
-            VStack(spacing: 10) {
-                hint(model.guide.nextOrbit.map { "Orbit done. Next: \($0.title.lowercased()). \($0.detail)" } ?? "All three orbits done. Add a close-up pass for the parts still open in the checklist, or finish.")
-                HStack {
-                    Button("Another pass") { model.newPass() }.buttonStyle(.bordered)
-                    bigButton("Finish") { requestFinish() }
-                }
+                bigButton("Finish") { requestFinish() }
             }
         case .completed:
             EmptyView()

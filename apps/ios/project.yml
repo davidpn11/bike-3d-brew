@@ -32,3 +32,18 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown]
         UIRequiredDeviceCapabilities: [arkit]
+  BikeCaptureTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [BikeCaptureTests]
+    dependencies:
+      - target: BikeCapture
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+schemes:
+  BikeCapture:
+    build:
+      targets:
+        BikeCapture: all
+    test:
+      targets: [BikeCaptureTests]
