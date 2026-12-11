@@ -1,0 +1,115 @@
+# Capture quality: why the Bombtrack Hook looks like melted wax
+
+An investigation of the first real bike: an iPhone 18 Pro recording made with app 0.1.0-alpha.0, rebuilt on an
+M4 Pro Mac, and published as the Bombtrack Hook in the bike picker (#49). The size, scale and performance are
+right; the model looks soft ("melted wax"), has holes, and has no spokes. This page says where each of those
+comes from, with measurements, and what to change.
+
+How it was done:
+- **Measured on the real data:** a Claude Opus agent analysed per-frame sharpness, exposure, distance, coverage
+  per part and depth, and rendered the same views from every stage of the pipeline. It also ran two extra
+  rebuilds, one at raw detail and one without depth.
+- **Researched in primary sources:** Apple's Object Capture and ARKit documentation, plus the splat tools
+  listed in the sources.
+- **Private material stays out of the repo:** the comparison images show where the bike was recorded. They
+  stay in the owner's `~/Downloads/bombtrack-build/quality/`, and only the numbers are here.
+
+## Short answer
+
+**The recording is mostly fine. The softness is made during reconstruction, and the spokes are dropped there.**
+
+- **The source frames are sharp.**
+  - The median edge rise is 1.94 px.
+  - At the median distance the frames resolve 0.45 mm per pixel, so a 2 mm spoke is about 4.4 px wide.
+  - Spokes are crisp in 114–128 frames.
+- **The shape is already melted before any texture.** An untextured render of the raw mesh looks melted:
+  - At **full** detail the bike gets about 78–90k triangles, with a 6.5 mm median edge.
+  - A **raw**-detail rebuild gives 471k triangles on the bike (3.0 mm edges) and is visibly crisper: chainring
+    teeth, cassette, rotor holes, fork edges.
+- **No setting brings the spokes back.** Apple's photogrammetry drops wire-thin parts. Neither full nor raw has
+  spokes, only stubs at the nipples. A better recording won't fix this.
+- **The web step costs detail on top.**
+  - The bike fills only 40% of the texture atlas.
+  - At 2048² that's 1.0 mm per texel, against 0.45 mm captured; close views keep 54–62% of their fine detail at
+    2048 and 75–80% at 4096.
+  - The ambient-occlusion and displacement maps were dropped at the crop step.
+
+## Causes, ranked
+
+| Symptom | Cause | Evidence | Fix |
+|---|---|---|---|
+| Soft "wax" | **Triangle budget of `full` detail** | 78k tris, 6.5 mm edges vs 471k / 3.0 mm at `raw`; untextured `full` mesh already melted | Rebuild at `raw` (or `.custom` with a high polygon count), then simplify for the web and bake a normal map from the dense mesh |
+| Soft "wax" | Glossy paint and black parts under sun | Same point's brightness varies 2.8× (blue paint) and 3.9× (black parts) across views, vs 1.3× for the matte bag, tape and saddle, which look best | Overcast light or shade; lock exposure and white balance |
+| Soft "wax" | Web texture size and atlas | Bike uses 40% of the atlas; 2048² keeps 54–62% of close-view detail, 4096² keeps 75–80% | Re-bake a bike-only atlas; ship 4096² (KTX2 to save phone memory) |
+| Soft "wax" (minor) | Out-of-focus close-ups | 44 of 309 frames soft, mostly cockpit close-ups at 0.2–0.35 m; motion blur is negligible (exposure ≈ 1/1400 s) | Keep close-ups ≥ 0.4 m, or lock focus for close-ups |
+| Holes | **Crop cuts** at the ground and the wall | 3.5 of 4.4 m of open edges are at the tyre bottoms; the wall cut removed 830 faces from the rear tyre | Bike ≥ 1 m from walls; automatic bike box instead of a manual crop |
+| Holes | Coverage gaps | No frames within ±30° of directly behind; 59% of downward- and 24% of rear-facing surfaces have < 3 views | Add a low pass and a rear pass (if the stand allows) |
+| Holes | Thin parts collapse | Cables, lower chain run and levers had 27–60 views each and still collapsed | Reconstruction limit: see spokes |
+| No spokes | **Photogrammetry drops wire-thin parts** | Spokes 3.7–4.7 px wide in 114–128 frames; absent in `full` and `raw` | Synthetic spokes from the fitted wheel circles, or Gaussian splats for display |
+| Drips on fork and disc | Thin rotor, caliper and fork leg fuse | Rotor rebuilt 3.4–4.2 mm thick (real ~1.8 mm) with 13–18 mm blobs, in every run | Glossy black + no fork close-ups; better light and fork close-ups help; splats render it best |
+| Drips (small part) | Wrong LiDAR depth at the fork | Only 2.2% of fork pixels get depth, 81% of it wrong; without depth the blob spread drops from 17.7 to 13.4 mm | Use high-confidence depth only. Depth is still needed for scale: without it the model is 1.52× off |
+
+Checks on the measurements:
+- ARKit and Mac poses agree to 6.9 mm and 0.43° (median).
+- The projected bike outlines line up with the photos.
+- The part masks are hand-drawn boxes, and the exposure estimate is rough. Apple's rebuild may vary between runs;
+  that wasn't tested.
+
+## What to change
+
+### Model creation (biggest effect, no new recording needed)
+1. **Rebuild at `raw` or a high `.custom` detail**, then make the web model by simplifying that dense mesh and
+   **baking a normal map** from it, plus the AO map we were dropping. This keeps the sharper silhouette and
+   surface detail at a phone-friendly triangle count. Apple's `.custom` (macOS 14+) sets
+   `maximumPolygonCount`, `maximumTextureDimension` and the texture maps.
+2. **A bike-only texture atlas at 4096²**, in KTX2, so close views keep most of the captured detail without
+   256 MB of GPU memory on phones.
+3. **An automatic bike box** from the poses, so nothing is cut at the ground or the wall and runs are bike-only.
+   This is already on the roadmap.
+4. **High-confidence depth only.** Keep depth for scale, but drop the low-confidence fork and rotor pixels that
+   cause drips.
+5. **Synthetic spokes in the viewer:** draw the spokes as thin cylinders between the fitted hub and rim circles
+   (the hub radius is 0.345 m on this bike). It's honest geometry the photos show and photogrammetry can't
+   produce. It should be labelled as added, not scanned.
+
+### Recording (app and how-to)
+6. **Light:** shade or an overcast day, no direct sun. Glossy paint and black parts are where the wax and the
+   whitish streaks come from.
+7. **Coverage:**
+   - Keep the bike ≥ 1 m from walls and the front wheel straight.
+   - Add a **low pass** (undersides) and, if the stand allows, a **rear pass**.
+   - Tick the **close-ups**, especially the fork, which had none.
+8. **Close-ups in focus:** stay ≥ 0.4 m, or lock focus and exposure during close-ups. A
+   `captureHighResolutionFrame` still on the shutter button would add about 12 MP stills for details
+   (iOS 16+; unverified on the 18 Pro).
+9. **Lock exposure and white balance** for the walk (`configurableCaptureDeviceForPrimaryCamera`), so glossy
+   parts don't change brightness between frames.
+
+### Representation (the only route to real spokes and gloss)
+10. **Gaussian splats for display**, with the current mesh kept invisible for pins and areas.
+    - **Viewer:** Spark (`@sparkjsdev/spark`) renders splats inside three.js next to meshes.
+    - **Training:** Brush or OpenSplat train on Apple silicon from nerfstudio-format input. We can write our
+      ARKit poses there, which is untested and risks pose drift.
+    - **Cropping and size:** `splat-transform` crops and converts to SOG for the web.
+    - **Try it first:** scan the bike with Scaniverse or Polycam in splat mode (an afternoon) to see whether
+      splats handle this bike before building the pipeline.
+
+## Suggested order
+
+1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
+   KTX2 atlas, high-confidence depth, and the automatic bike box. Re-publish the Bombtrack Hook from the
+   **existing recording** and compare.
+2. **Recording how-to and app tweaks (1 day):** light and placement guidance, a low and a rear pass, close-up
+   distance, exposure and white-balance lock, and high-res stills on the shutter. Then **re-capture** the bike.
+3. **Synthetic spokes (½–1 day)**, behind a viewer option.
+4. **Splat experiment (an afternoon with Scaniverse, then 2–4 days for our own pipeline),** if spokes and gloss
+   matter enough.
+
+## Sources
+- Apple, [Capturing photographs for RealityKit Object Capture](https://developer.apple.com/documentation/realitykit/capturing-photographs-for-realitykit-object-capture):
+  diffuse light, avoid thin and reflective objects, ≥ 70% overlap, highest resolution.
+- Apple, [PhotogrammetrySession.Request.Detail](https://developer.apple.com/documentation/realitykit/photogrammetrysession/request/detail)
+  and [CustomDetailSpecification](https://developer.apple.com/documentation/realitykit/photogrammetrysession/configuration-swift.struct/customdetailspecification-swift.struct).
+- Apple, [ARSession.captureHighResolutionFrame](https://developer.apple.com/documentation/arkit/arsession/capturehighresolutionframe(completion:)).
+- [Spark](https://github.com/sparkjsdev/spark), [Brush](https://github.com/ArthurBrussee/brush), [OpenSplat](https://github.com/pierotofy/OpenSplat),
+  [PlayCanvas splat-transform / SOG](https://developer.playcanvas.com/user-manual/splat-transform/).
