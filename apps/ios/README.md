@@ -1,8 +1,8 @@
 # Bike Capture (iOS)
 
-SwiftUI app that captures a bike with Apple Object Capture and reconstructs it on device.
+SwiftUI app that records posed camera frames and LiDAR depth for a 3D rebuild on the Mac.
 
-For a full-detail rebuild from the original HEIC photos, see [Object Capture on the Mac](../../docs/RECONSTRUCTION.md#object-capture-on-the-mac).
+For a full-detail rebuild from the capture bundle, see [Object Capture on the Mac](../../docs/RECONSTRUCTION.md#object-capture-on-the-mac).
 
 Requirements: iPhone/iPad **with LiDAR** (Pro models), iOS 18+, and the newest Xcode (16 is the floor; new iPhones need the current release). Command-line setup is [below](#command-line-setup).
 
@@ -73,16 +73,15 @@ xcrun devicectl device copy from --device "$BIKE_DEVICE" --domain-type appDataCo
   --domain-identifier "$BIKE_BUNDLE_ID" --source Documents/Bikes/<id> --destination ~/Downloads/<name>
 ```
 
-That folder holds `model.usdz`, `poses.json` and the HEIC `images/`. You can drop `model.usdz` straight onto the
-viewer. For close-up photos, use the app's **Export capture bundle**: it adds the manifest and JPEG `photos/`.
+A recording folder holds JPEGs in `images/`, LiDAR depth and confidence in `depth/`, camera poses in
+`poses.json`, and `manifest.json`. **Export capture bundle** adds browser-sized JPEGs in `photos/`.
 Keep captures outside the repo.
 
 ## Testing
 
-- **The Simulator cannot capture.** Object Capture needs the camera and LiDAR, which the iOS Simulator does not
-  have (`ObjectCaptureSession.isSupported` is false there). The capture → build-model path can only be tested on
-  a real Pro iPhone.
-- **Simulator unit tests** cover checklist bookkeeping and voice cue timing. From `apps/ios`, run:
+- The Simulator can open the library and run unit tests. Recording needs a real iPhone or iPad with LiDAR.
+- Simulator tests cover frame selection, the manual checklist, and voice cue timing and assets. From `apps/ios`,
+  run the following commands.
   ```sh
   xcodegen generate
   xcrun simctl list devices available
@@ -95,36 +94,27 @@ Keep captures outside the repo.
 
 ## Capturing a bike
 
-1. Set up the bike on a plain matte floor with soft, even light. A trainer or stand can anchor
-   the rear wheel. Leave space on both sides and in front. Expect less coverage behind the bike.
-2. Tap **+**, name the bike, and choose **Object mode** for automatic background removal or **Area mode** to crop later in the viewer.
-3. In Object mode, fit the box around the bike and keep the stand outside it. Tap **Start capture**.
-   Make three horseshoe passes at hub height, at saddle height, and from above. Start beside the
+1. Put the bike on a plain matte floor in soft, even light. A stand can anchor the rear wheel.
+   Leave room on both sides and in front. Keep the bike still throughout the recording.
+2. Tap **+**, name the bike, then tap **Start recording**. The app saves JPEG frames with LiDAR
+   depth and camera poses about twice per second while you move and tracking is good. When tracking
+   is limited, saving pauses and the screen tells you why. Keep walking after tracking returns.
+3. Walk three horseshoe passes at hub height, at saddle height, and from above. Start beside the
    rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
-4. Tap **✓ Pass … done** after each pass, or check it in **Checklist**. Tap a checked row to undo
-   it. Use the same checklist for close-ups of the fork crown, dropouts, rear derailleur, and
-   cockpit. The app speaks directions and capture feedback by default. Tap the speaker icon to
-   mute or unmute it. **Finish** is always available during capture and asks for confirmation below 20 shots.
-5. **Build 3D model** (keep the app in the foreground for a few minutes).
-6. **View in 3D / AR**, or **Export capture bundle** → AirDrop to your computer → drop the
-   zip / `model.usdz` onto the web viewer to add areas and sales comments.
+   Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
+4. Use **Close-up** to save an extra frame of the fork crown, dropouts, rear derailleur, or cockpit.
+   Check each part off yourself. Recorded voice clips play by default. Use the speaker icon to mute them.
+5. Tap **Finish** when you're done. It asks for confirmation below 20 frames. You can also tap **Cancel**
+   and keep the frames already saved. Tap the counter to see tracking and LiDAR diagnostics.
+6. Choose **Export capture bundle** and AirDrop the zip to your Mac. Follow the demo guide to rebuild
+   it on the Mac, then open the rebuilt bundle in the viewer. [Demo capture and Mac rebuild](../../docs/DEMO-CAPTURE.md#4-rebuild-at-full-detail-on-the-mac)
 
-Shiny paint and chrome reconstruct poorly; a light dulling/scanning spray helps if allowed, as
-does a polarizing filter and diffuse light. No turntable: on-device Object Capture tracks the
-camera against the room, so the bike must stay still (a turntable set needs the Mac pipeline).
+The bottom-left label shows the installed app version. Keep `MARKETING_VERSION` numeric and bump
+the alpha number in `BikeCaptureVersionLabel` in `project.yml` for every new build handed to the owner
+(`0.1.0-alpha.0`, `0.1.0-alpha.1`, `0.1.0-alpha.2`, and so on). Regenerate and commit `BikeCapture/Info.plist`.
+Exported recordings include the capture version in `manifest.app`.
 
-The exported zip also holds `photos/*.jpg`, 2048 px upright JPEG copies of the HEICs, so the web
-viewer shows close-ups without decoding HEIC.
+Voice clips are generated from `tools/ios/voice-phrases.tsv`. After editing the phrases, run
+`tools/ios/make-voice-clips.sh` from the repo root on a Mac and commit the updated AAC clips.
 
-Status: written in a Linux cloud session and compiled in CI (`.github/workflows/ios.yml`);
-not yet run on a device. See `docs/ARCHITECTURE.md` → Open questions.
-
-For capture diagnostics, tap the shot counter to show the phase, total shots, Object Capture and
-manual pass counts, and camera tracking state. On a connected device, stream the capture logs with:
-
-```sh
-log stream --predicate 'subsystem == "com.bike3dbrew.capture"'
-```
-
-If a capture fails or is cancelled after photos were taken, it remains in the library as a failed
-record; **Build 3D model** can still reconstruct from its saved images.
+Use the `com.bike3dbrew.capture` subsystem in Console on a connected device to see capture and voice logs.

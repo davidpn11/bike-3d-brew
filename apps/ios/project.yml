@@ -13,7 +13,12 @@ targets:
   BikeCapture:
     type: application
     platform: iOS
-    sources: [BikeCapture]
+    sources:
+      - path: BikeCapture
+        excludes: [Resources/Voice]
+      - path: BikeCapture/Resources/Voice
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bike3dbrew.capture
@@ -24,7 +29,9 @@ targets:
       path: BikeCapture/Info.plist
       properties:
         CFBundleDisplayName: Bike Capture
-        NSCameraUsageDescription: Bike Capture uses the camera and LiDAR scanner to build a 3D model of the bike.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        BikeCaptureVersionLabel: 0.1.0-alpha.0
+        NSCameraUsageDescription: Bike Capture uses the camera and LiDAR scanner to record the bike for 3D reconstruction.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UILaunchScreen: {}

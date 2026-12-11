@@ -2,19 +2,18 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(BikeLibrary.self) private var library
-    @State private var capturing: BikeRecord?
+    @Binding var capturing: BikeRecord?
+    @Binding var path: [UUID]
     @State private var showingNew = false
     @State private var newName = ""
-    @State private var newMode: BikeRecord.CaptureMode = .object
-    @State private var path: [UUID] = []
     @State private var error: String?
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if !CaptureModel.isSupported {
+                if !RecordingSession.isSupported {
                     Section {
-                        Label("This device can't capture 3D models. Object Capture needs an iPhone or iPad with LiDAR. You can still review and share existing bikes.", systemImage: "exclamationmark.triangle")
+                        Label("Recording needs an iPhone or iPad with LiDAR. You can still review and share existing bikes.", systemImage: "exclamationmark.triangle")
                             .font(.callout)
                     }
                 }
@@ -36,31 +35,26 @@ struct LibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingNew = true } label: { Image(systemName: "plus") }
-                        .disabled(!CaptureModel.isSupported)
+                        .disabled(!RecordingSession.isSupported)
                         .accessibilityLabel("Capture a new bike")
                 }
             }
             .alert("New bike", isPresented: $showingNew) {
                 TextField("Name (e.g. Canyon Aeroad CF SLX)", text: $newName)
-                Button("Object mode") { startCapture(mode: .object) }
-                Button("Area mode") { startCapture(mode: .area) }
+                Button("Continue") { startCapture() }
                 Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Object mode removes the background automatically. Use area mode if the bike won't fit in the detection box.")
+
             }
             .alert("Error", isPresented: .constant(error != nil), presenting: error) { _ in
                 Button("OK") { error = nil }
             } message: { Text($0) }
-            .fullScreenCover(item: $capturing) { record in
-                CaptureScreen(record: record) { captured in path = [captured.id] }
-            }
         }
     }
 
-    private func startCapture(mode: BikeRecord.CaptureMode) {
+    private func startCapture() {
         let name = newName.trimmingCharacters(in: .whitespaces)
         do {
-            capturing = try library.create(name: name.isEmpty ? "Bike \(library.bikes.count + 1)" : name, mode: mode)
+            capturing = try library.create(name: name.isEmpty ? "Bike \(library.bikes.count + 1)" : name, mode: .recording)
             newName = ""
         } catch {
             self.error = error.localizedDescription

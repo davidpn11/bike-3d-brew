@@ -24,7 +24,11 @@ struct BikeDetailView: View {
                             Label("Share model (.usdz)", systemImage: "square.and.arrow.up")
                         }
                     }
-                    buildRow(bike)
+                    if bike.mode == .recording {
+                        Label("Rebuild on the Mac", systemImage: "desktopcomputer")
+                    } else {
+                        buildRow(bike)
+                    }
                 }
                 Section {
                     if exporting {
@@ -38,7 +42,11 @@ struct BikeDetailView: View {
                 } header: {
                     Text("Bundle")
                 } footer: {
-                    Text("Contains the model, camera poses and \(library.imageCount(for: bike.id)) photos. Drop it into the web viewer to add areas and sales comments.")
+                    if bike.mode == .recording {
+                        Text("Contains camera frames, poses and LiDAR depth. Take the bundle to your Mac to rebuild the model.")
+                    } else {
+                        Text("Contains the model, camera poses and \(library.imageCount(for: bike.id)) photos. Drop it into the web viewer to add areas and sales comments.")
+                    }
                 }
             }
             .navigationTitle(bike.name)

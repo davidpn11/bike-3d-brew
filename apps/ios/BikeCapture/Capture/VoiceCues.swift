@@ -1,43 +1,39 @@
 import Foundation
 
 struct VoiceCues {
-    enum Event {
-        case fitBox
-        case prepareArea
-        case pass(CaptureGuide.Item?)
-        case finishing
-        case failed
-        case guidance([String])
-    }
+    enum Clip: String, CaseIterable {
+        case start, stop, passHub, passSaddle, passTop
+        case slowDown, moveCloser, moveBack, keepInView
+        case trackingLost, trackingBack, closeUpSaved, passDone, allPassesDone, lowStorage
 
-    private var lastSpoken: [String: TimeInterval] = [:]
-    private var lastGuidance: TimeInterval?
-
-    mutating func select(_ event: Event, at now: TimeInterval, isSpeaking: Bool) -> String? {
-        let phrase: String
-        switch event {
-        case .fitBox:
-            phrase = "Fit the box around the bike."
-        case .prepareArea:
-            phrase = "Keep the bike centered. Tap Start capture when you’re ready."
-        case .pass(let item):
-            phrase = item.map { "\($0.title.replacingOccurrences(of: " · ", with: ", ")). \($0.detail)" } ?? CaptureGuide.passesDone
-        case .finishing:
-            phrase = "Finishing capture."
-        case .failed:
-            phrase = "Capture failed."
-        case .guidance(let candidates):
-            guard !isSpeaking, lastGuidance.map({ now - $0 >= 3 }) ?? true,
-                  let available = candidates.first(where: { canSpeak($0, at: now) }) else { return nil }
-            phrase = available
-            lastGuidance = now
+        var priority: Int {
+            switch self {
+            case .stop: 4
+            case .trackingLost, .lowStorage: 3
+            case .start, .trackingBack: 2
+            case .passHub, .passSaddle, .passTop, .closeUpSaved, .passDone, .allPassesDone: 1
+            case .slowDown, .moveCloser, .moveBack, .keepInView: 0
+            }
         }
-        guard canSpeak(phrase, at: now) else { return nil }
-        lastSpoken[phrase] = now
-        return phrase
+
+        static func pass(_ item: CaptureGuide.Item?) -> Self {
+            switch item?.id {
+            case "orbit-hub": .passHub
+            case "orbit-saddle": .passSaddle
+            case "orbit-top": .passTop
+            default: .allPassesDone
+            }
+        }
     }
 
-    private func canSpeak(_ phrase: String, at now: TimeInterval) -> Bool {
-        lastSpoken[phrase].map { now - $0 >= 6 } ?? true
+    private var lastPlayed: [Clip: TimeInterval] = [:]
+
+    func canPlay(_ clip: Clip, at now: TimeInterval, current: Clip?) -> Bool {
+        if let current, current.priority >= clip.priority { return false }
+        return lastPlayed[clip].map { now - $0 >= 6 } ?? true
+    }
+
+    mutating func markPlayed(_ clip: Clip, at now: TimeInterval) {
+        lastPlayed[clip] = now
     }
 }

@@ -28,6 +28,13 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(CaptureGuide.passes.compactMap { guide.shotCount(for: $0, totalShots: 35) }, [5, 15, 10])
     }
 
+    func testAdditionalFramesDoNotCheckAnyRows() {
+        let guide = CaptureGuide()
+        XCTAssertEqual(guide.shotCount(for: CaptureGuide.passes[0], totalShots: 500), 500)
+        XCTAssertEqual(guide.done, 0)
+        XCTAssertFalse(guide.checklist.contains(where: \.done))
+    }
+
     func testCloseUpCanBeCheckedAndUncheckedIndependently() {
         var guide = CaptureGuide()
         let fork = CaptureGuide.closeUps[0]

@@ -65,21 +65,49 @@ final class Reconstructor {
 /// space to model space (meters, +Y up), matching three.js `Matrix4.fromArray`.
 struct PosesFile: Codable {
     struct Sample: Codable {
+        struct Camera: Codable {
+            var model: String
+            var width: Int
+            var height: Int
+            var fx: Float
+            var fy: Float
+            var cx: Float
+            var cy: Float
+        }
+
+        struct Depth: Codable {
+            var file: String
+            var confidence: String
+            var width: Int
+            var height: Int
+        }
+
         var sample: Int
         var file: String?
         var transform: [Float]
+        var camera: Camera?
+        var time: Double?
+        var depth: Depth?
+        var tracking: String?
     }
 
     var schema = "bike-poses/1"
     var samples: [Sample]
+
+    init(samples: [Sample]) {
+        self.samples = samples
+    }
+
+    static func flatten(_ matrix: simd_float4x4) -> [Float] {
+        [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
+    }
 
     init(_ poses: PhotogrammetrySession.Poses) {
         samples = poses.posesBySample.keys.sorted().compactMap { id in
             guard let pose = poses.posesBySample[id] else { return nil }
             var m = simd_float4x4(pose.rotation)
             m.columns.3 = SIMD4(pose.translation, 1)
-            let flat = [m.columns.0, m.columns.1, m.columns.2, m.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
-            return Sample(sample: id, file: poses.urlsBySample[id]?.lastPathComponent, transform: flat)
+            return Sample(sample: id, file: poses.urlsBySample[id]?.lastPathComponent, transform: Self.flatten(m))
         }
     }
 

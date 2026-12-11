@@ -26,6 +26,7 @@ struct BikeRecord: Codable, Identifiable, Hashable, Sendable {
         case object
         /// No bounding box (iOS 18+): for setups where object detection struggles; needs cropping later.
         case area
+        case recording
     }
 
     var id: UUID
@@ -33,12 +34,13 @@ struct BikeRecord: Codable, Identifiable, Hashable, Sendable {
     var createdAt: Date
     var status: Status
     var mode: CaptureMode
+    var app: String?
     var imageCount: Int = 0
     var lastError: String?
     var checklist: [ChecklistItem] = []
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, createdAt, status, mode, imageCount, lastError, checklist
+        case id, name, createdAt, status, mode, app, imageCount, lastError, checklist
     }
 
     init(id: UUID, name: String, createdAt: Date, status: Status, mode: CaptureMode, imageCount: Int = 0, lastError: String? = nil, checklist: [ChecklistItem] = []) {
@@ -59,6 +61,7 @@ struct BikeRecord: Codable, Identifiable, Hashable, Sendable {
         createdAt = try values.decode(Date.self, forKey: .createdAt)
         status = try values.decode(Status.self, forKey: .status)
         mode = try values.decode(CaptureMode.self, forKey: .mode)
+        app = try values.decodeIfPresent(String.self, forKey: .app)
         imageCount = try values.decodeIfPresent(Int.self, forKey: .imageCount) ?? 0
         lastError = try values.decodeIfPresent(String.self, forKey: .lastError)
         checklist = try values.decodeIfPresent([ChecklistItem].self, forKey: .checklist) ?? []
@@ -86,10 +89,14 @@ final class BikeLibrary {
     func hasModel(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: modelURL(for: id).path) }
 
     func create(name: String, mode: BikeRecord.CaptureMode) throws -> BikeRecord {
-        let record = BikeRecord(id: UUID(), name: name, createdAt: .now, status: .capturing, mode: mode)
+        var record = BikeRecord(id: UUID(), name: name, createdAt: .now, status: .capturing, mode: mode)
+        record.app = AppVersion.label
         let fm = FileManager.default
         try fm.createDirectory(at: imagesFolder(for: record.id), withIntermediateDirectories: true)
         try fm.createDirectory(at: checkpointFolder(for: record.id), withIntermediateDirectories: true)
+        if mode == .recording {
+            try fm.createDirectory(at: folder(for: record.id).appending(path: "depth"), withIntermediateDirectories: true)
+        }
         try save(record)
         return record
     }
@@ -125,6 +132,6 @@ final class BikeLibrary {
 
     func imageCount(for id: UUID) -> Int {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: imagesFolder(for: id).path)) ?? []
-        return files.filter { $0.lowercased().hasSuffix(".heic") }.count
+        return files.filter { ["heic", "heif", "jpg", "jpeg"].contains(URL(fileURLWithPath: $0).pathExtension.lowercased()) }.count
     }
 }

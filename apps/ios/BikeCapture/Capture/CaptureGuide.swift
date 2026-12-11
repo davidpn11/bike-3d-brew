@@ -7,7 +7,7 @@ struct CaptureGuide {
     }
 
     static let horseshoePath = "Start beside the rear wheel on one side, walk slowly around the front, finish beside the rear wheel on the other side."
-    static let setupTip = "A trainer or stand can anchor the rear wheel. Keep the stand outside the box in Object mode, or crop it out later. Expect less coverage behind the bike."
+    static let setupTip = "A trainer or stand can anchor the rear wheel. Crop the stand out after rebuilding. Expect less coverage behind the bike."
     static let passesDone = "All passes done. Do the close-ups, or tap Finish."
 
     static let passes = [
@@ -29,7 +29,7 @@ struct CaptureGuide {
         "Avoid direct sun and spotlights: overcast daylight or a softbox reflects the least.",
     ]
 
-    /// Object Capture tracks the camera against the room (ARKit), so the bike must not move:
+    /// ARKit tracks the camera against the room, so the bike must not move:
     /// a turntable spinning it would look like a moving scene and break tracking.
     static let turntableNote = "No turntable: the bike must stay still while you walk around it. Do not flip it between passes."
 
