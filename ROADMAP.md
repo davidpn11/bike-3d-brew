@@ -107,6 +107,7 @@ Commercial plan (screens for shops, the shop floor and customers; phases; owner 
 - [ ] **Prototype polish from owner review**: whatever the owner flags after clicking through the prototype; known: Show customer's stage is short on a 1024×768 iPad (bike small next to its touch-size pins), the bike page poster is a placeholder (use a Snapshot export), Compare's second bike has no capture.
 - [ ] **Hosting cost spike**: tenant auth, signed upload, public reads and the cost of 1,000 views of a 20 MB model on Cloudflare (R2/Workers/D1) vs Supabase; result in docs/PRODUCT-VIEWS.md section 9.
 
+- [~] **Real bike on the site: Bombtrack Hook** (owner request): a bike picker in the viewer (Demo Road Bike stays the default) that loads published scenes from `scenes/index.json`; first real bike: the owner's Bombtrack Hook, rebuilt on the Mac from his alpha.0 recording (model only, no photos).
 - [ ] **Catalog page**: list of bikes (cards with turntable thumbnails), search/filter, each opening its scene.
 - [ ] **Storage**: decide (Cloudflare R2 + Workers, or Supabase) and document; upload bundles, store scenes, auth for editors, public read for shared links.
 - [ ] **Collaborative comments**: multiple staff editing comments; history.
