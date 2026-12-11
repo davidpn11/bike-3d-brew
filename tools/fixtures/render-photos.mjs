@@ -27,13 +27,38 @@ const threeDir = resolve(here, '../../node_modules/three/build');
 const W = 640;
 const H = 480;
 const H_FOV = 65;
+const DEPTH_WIDTH = 256;
+const DEPTH_HEIGHT = 192;
+
+export const recordingCamera = {
+  width: 1280, height: 960, cx: 640, cy: 480,
+  fx: 640 / Math.tan(H_FOV * Math.PI / 360),
+  fy: 640 / Math.tan(H_FOV * Math.PI / 360),
+};
+
+/** Convert the GPU's RGBA float bits into top-down Float32 LE meters and ARKit confidence. */
+export function encodeRecordingDepth(rgba, width, height) {
+  if (rgba.length !== width * height * 4) throw new Error('invalid rendered depth size');
+  const depth = Buffer.alloc(rgba.length);
+  const confidence = Buffer.alloc(width * height);
+  const rowBytes = width * 4;
+  for (let y = 0; y < height; y++) {
+    depth.set(rgba.subarray((height - y - 1) * rowBytes, (height - y) * rowBytes), y * rowBytes);
+  }
+  for (let i = 0; i < confidence.length; i++) {
+    const meters = depth.readFloatLE(i * 4);
+    if (Number.isFinite(meters) && meters > 0) confidence[i] = 2;
+    else depth.writeFloatLE(0, i * 4);
+  }
+  return { depth, confidence };
+}
 
 const page = `<!doctype html><html><body style="margin:0">
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-window.render = (meshes, poses, w, h, hFov, textured) => {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+window.render = (meshes, poses, w, h, hFov, textured, depthWidth, depthHeight) => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(w, h);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   document.body.append(renderer.domElement);
@@ -69,6 +94,25 @@ window.render = (meshes, poses, w, h, hFov, textured) => {
   const vFov = 2 * Math.atan(Math.tan((hFov * Math.PI) / 360) / (w / h)) * 180 / Math.PI;
   const camera = new THREE.PerspectiveCamera(vFov, w / h, 0.01, 50);
   camera.matrixAutoUpdate = false;
+  const depthTarget = depthWidth ? new THREE.WebGLRenderTarget(depthWidth, depthHeight) : null;
+  const depthMaterial = depthTarget && new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    side: THREE.DoubleSide,
+    vertexShader: \`
+      out float meters;
+      void main() {
+        vec4 eye = modelViewMatrix * vec4(position, 1.0);
+        meters = -eye.z;
+        gl_Position = projectionMatrix * eye;
+      }\`,
+    fragmentShader: \`
+      in highp float meters;
+      out vec4 packedDepth;
+      void main() {
+        highp uint bits = floatBitsToUint(meters);
+        packedDepth = vec4(uvec4(bits, bits >> 8u, bits >> 16u, bits >> 24u) & uvec4(255u)) / 255.0;
+      }\`,
+  });
   const label = document.createElement('canvas');
   label.width = w;
   label.height = h;
@@ -79,14 +123,32 @@ window.render = (meshes, poses, w, h, hFov, textured) => {
     camera.matrixWorld.copy(camera.matrix);
     camera.matrixWorldInverse.copy(camera.matrix).invert();
     renderer.render(scene, camera);
-    if (textured) return renderer.domElement.toDataURL('image/jpeg', 0.91);
+    if (textured) {
+      const photo = renderer.domElement.toDataURL('image/jpeg', 0.91);
+      if (!depthTarget) return { photo };
+      const background = scene.background;
+      scene.background = null;
+      scene.overrideMaterial = depthMaterial;
+      renderer.setRenderTarget(depthTarget);
+      renderer.render(scene, camera);
+      const rgba = new Uint8Array(depthWidth * depthHeight * 4);
+      renderer.readRenderTargetPixels(depthTarget, 0, 0, depthWidth, depthHeight, rgba);
+      renderer.setRenderTarget(null);
+      scene.overrideMaterial = null;
+      scene.background = background;
+      let bytes = '';
+      for (let offset = 0; offset < rgba.length; offset += 32768) {
+        bytes += String.fromCharCode(...rgba.subarray(offset, offset + 32768));
+      }
+      return { photo, rgba: btoa(bytes) };
+    }
     ctx.drawImage(renderer.domElement, 0, 0);
     ctx.fillStyle = 'rgba(0,0,0,.55)';
     ctx.fillRect(10, h - 40, 150, 30);
     ctx.fillStyle = '#fff';
     ctx.font = '600 18px system-ui, sans-serif';
     ctx.fillText(p.file.split('.')[0], 20, h - 18);
-    return label.toDataURL('image/jpeg', 0.85);
+    return { photo: label.toDataURL('image/jpeg', 0.85) };
   });
 };
 window.ready = true;
@@ -96,7 +158,7 @@ window.ready = true;
  * Renders the fixture bike once per pose. Returns `{ file, data }` JPEGs in pose order.
  * `executablePath` lets callers use a preinstalled Chromium (PW_CHROMIUM_PATH).
  */
-export async function renderPhotos(poses, { executablePath, textured = false } = {}) {
+export async function renderPhotos(poses, { executablePath, textured = false, depth = false } = {}) {
   const { chromium } = playwright();
   const browser = await chromium.launch({ executablePath: executablePath || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
@@ -110,9 +172,13 @@ export async function renderPhotos(poses, { executablePath, textured = false } =
     await tab.waitForFunction(() => window.ready);
     // The same bike, at the same off-origin spot, as the photo bundle's model.usdz.
     const meshes = createFixtureBike(MODEL_ORIGIN).children.map(({ geometry: g }) => ({ color: [...g.attributes.color.array.slice(0, 3)], position: [...g.attributes.position.array], index: [...g.index.array] }));
-    const shots = await tab.evaluate(([meshes, poses, w, h, fov, textured]) => window.render(meshes, poses, w, h, fov, textured),
-      [meshes, poses, textured ? 1280 : W, textured ? 960 : H, H_FOV, textured]);
-    return shots.map((url, i) => ({ file: poses[i].file, data: new Uint8Array(Buffer.from(url.split(',')[1], 'base64')) }));
+    const shots = await tab.evaluate((args) => window.render(...args), [meshes, poses,
+      textured ? recordingCamera.width : W, textured ? recordingCamera.height : H, H_FOV, textured,
+      depth ? DEPTH_WIDTH : 0, DEPTH_HEIGHT]);
+    return shots.map(({ photo, rgba }, i) => ({
+      file: poses[i].file, data: new Uint8Array(Buffer.from(photo.split(',')[1], 'base64')),
+      ...(rgba && { ...encodeRecordingDepth(Buffer.from(rgba, 'base64'), DEPTH_WIDTH, DEPTH_HEIGHT), width: DEPTH_WIDTH, height: DEPTH_HEIGHT }),
+    }));
   } finally {
     await browser.close();
   }

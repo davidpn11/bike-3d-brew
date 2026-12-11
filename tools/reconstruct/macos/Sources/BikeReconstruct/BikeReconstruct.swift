@@ -4,7 +4,7 @@ import simd
 
 private typealias Session = PhotogrammetrySession
 
-private struct CLIError: LocalizedError {
+struct CLIError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
@@ -14,6 +14,8 @@ private struct Options {
     static let help = """
     Usage: bike-reconstruct <images-dir> -o <model.usdz> [options]
 
+      --recording                               Input folder contains images/, depth/ and poses.json
+      --no-depth                                Omit recording depth for comparison
       --detail preview|reduced|medium|full|raw    Default: full
       --ordering unordered|sequential           Default: unordered
       --sensitivity normal|high                  Default: normal
@@ -33,6 +35,8 @@ private struct Options {
     var configuration = Session.Configuration()
     var poses: URL?
     var json = false
+    var recording = false
+    var includeDepth = true
 
     init(_ args: [String]) throws {
         guard let input = args.first, !input.isEmpty, !input.hasPrefix("-") else {
@@ -56,6 +60,10 @@ private struct Options {
             switch flag {
             case "-o", "--out":
                 output = URL(fileURLWithPath: try value()).standardizedFileURL
+            case "--recording":
+                recording = true
+            case "--no-depth":
+                includeDepth = false
             case "--detail":
                 detailName = try value()
                 guard let selected = Self.details[detailName] else {
@@ -93,6 +101,8 @@ private struct Options {
         if let poses, poses.pathExtension.lowercased() != "json" {
             throw CLIError("--poses-out must point to a .json file")
         }
+        if recording { configuration.sampleOrdering = .sequential }
+        if !recording && !includeDepth { throw CLIError("--no-depth requires --recording") }
         self.output = output
     }
 }
@@ -116,14 +126,14 @@ private struct PosesFile: Encodable {
     let schema = "bike-poses/1"
     let samples: [Sample]
 
-    init(_ poses: Session.Poses) {
+    init(_ poses: Session.Poses, filenames: [Int: String]?) {
         let urls = poses.urlsBySample
         samples = poses.posesBySample.sorted { $0.key < $1.key }.map { id, pose in
             var matrix = simd_float4x4(pose.rotation)
             matrix.columns.3 = SIMD4(pose.translation, 1)
             let columns = matrix.columns
             let transform = [columns.0, columns.1, columns.2, columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
-            return Sample(sample: id, file: urls[id]?.lastPathComponent, transform: transform)
+            return Sample(sample: id, file: filenames?[id] ?? urls[id]?.lastPathComponent, transform: transform)
         }
     }
 }
@@ -132,6 +142,7 @@ private func reconstruct(_ options: Options) async -> Bool {
     let start = ProcessInfo.processInfo.systemUptime
     let fs = FileManager.default
     var images = 0
+    var recording: Recording?
     var rejected: Set<Int> = []
     var poses: PosesFile?
     var bytes = 0
@@ -162,12 +173,19 @@ private func reconstruct(_ options: Options) async -> Bool {
         guard Session.isSupported else {
             throw CLIError("this Mac does not support RealityKit Object Capture")
         }
-        let files = try fs.contentsOfDirectory(at: options.images, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
-        images = try files.filter {
-            guard ["heic", "heif", "jpeg", "jpg", "png", "tif", "tiff"].contains($0.pathExtension.lowercased()) else { return false }
-            return try $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
-        }.count
+        if options.recording {
+            let input = try Recording(folder: options.images, includeDepth: options.includeDepth)
+            recording = input
+            images = input.count
+        } else {
+            let files = try fs.contentsOfDirectory(at: options.images, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
+            images = try files.filter {
+                guard ["heic", "heif", "jpeg", "jpg", "png", "tif", "tiff"].contains($0.pathExtension.lowercased()) else { return false }
+                return try $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
+            }.count
+        }
         guard images > 0 else {
+            if options.recording { throw CLIError("no normally tracked JPEGs found in \(options.images.path)/poses.json") }
             throw CLIError("no photos found in \(options.images.path) (use an image folder with HEIC or JPEG files)")
         }
 
@@ -186,7 +204,14 @@ private func reconstruct(_ options: Options) async -> Bool {
         defer { try? fs.removeItem(at: staging) }
         let model = staging.appendingPathComponent("model.usdz")
 
-        let session = try Session(input: options.images, configuration: options.configuration)
+        let filenames = recording?.filenames
+        let session: Session
+        if let recording {
+            session = try Session(input: recording, configuration: options.configuration)
+            if let failure = recording.failure { throw failure }
+        } else {
+            session = try Session(input: options.images, configuration: options.configuration)
+        }
         let modelRequest = Session.Request.modelFile(url: model, detail: options.detail)
         let requests: [Session.Request] = options.poses == nil ? [modelRequest] : [modelRequest, .poses]
         try session.process(requests: requests)
@@ -199,6 +224,7 @@ private func reconstruct(_ options: Options) async -> Bool {
         outputs: for try await output in session.outputs {
             switch output {
             case .inputComplete:
+                if let failure = recording?.failure { throw failure }
                 event("inputComplete")
             case .requestProgress(let request, let fraction):
                 guard fraction.isFinite else { continue }
@@ -221,7 +247,7 @@ private func reconstruct(_ options: Options) async -> Bool {
             case .requestComplete(let request, let result):
                 event("requestComplete", ["request": request == modelRequest ? "model" : "poses"])
                 if case .modelFile = result { modelComplete = true }
-                if case .poses(let cameraPoses) = result { poses = PosesFile(cameraPoses) }
+                if case .poses(let cameraPoses) = result { poses = PosesFile(cameraPoses, filenames: filenames) }
             case .requestError(let request, let error):
                 let name = request == modelRequest ? "model" : "poses"
                 let message = describe(error)
@@ -252,6 +278,7 @@ private func reconstruct(_ options: Options) async -> Bool {
             }
         }
 
+        if let failure = recording?.failure { throw failure }
         if let requestFailure { throw CLIError(requestFailure) }
         guard processingComplete && modelComplete else {
             throw CLIError("RealityKit stopped before completing the model")
@@ -284,6 +311,17 @@ private func reconstruct(_ options: Options) async -> Bool {
         "skipped": rejected.count, "seconds": ProcessInfo.processInfo.systemUptime - start,
         "output": options.output.path, "bytes": bytes, "warnings": warnings,
     ]
+    if let recording {
+        let supplied = recording.depthPixels.filter { $0.value > 0 }
+        let posedIDs = poses.map { Set($0.samples.map(\.sample)) }
+        summary["depth"] = [
+            "enabled": options.includeDepth,
+            "framesSupplied": supplied.count,
+            "posedFramesWithDepth": posedIDs.map { $0.intersection(supplied.keys).count as Any } ?? NSNull(),
+            "validPixelsSupplied": supplied.values.reduce(0, +),
+            "totalInputPixels": recording.totalDepthPixels,
+        ]
+    }
     summary["error"] = failure
     event("summary", summary)
     return ok

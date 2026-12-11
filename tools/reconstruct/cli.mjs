@@ -13,7 +13,7 @@ import { packageCapture, readImageDir } from './package.mjs';
 const HELP = `Usage: node tools/reconstruct/cli.mjs <command> [options]
 
 Commands:
-  build    capture bundle, photo folders or video → validated *.bikecapture.zip (macOS 14+)
+  build    capture or recording bundle, photo folders or video → validated *.bikecapture.zip (macOS 14+)
            build <inputs...> -o <out.bikecapture.zip>
            --detail full|raw|medium|reduced|preview  (default: full)
            --work <dir>        keep or resume a named work directory
@@ -21,16 +21,20 @@ Commands:
            --name <bike>       override the capture name
            --sensitivity normal|high  (default: normal)
            --no-masking        disable object masking
+           --no-depth          compare a recording rebuild without LiDAR depth
+           --min-sharpness <x> minimum video or recording Laplacian variance (default: 20)
            --target <n>        frames per video (default: 150, clamped to 80–250)
 
   ingest   videos (.mov/.mp4), HEIC/JPEG folders or *.bikecapture.zip → images/ and ingest.json
            ingest <inputs...> -o <dir>
            --target <n>        frames per video (default: 150, clamped to 80–250)
-           --min-sharpness <x> minimum video Laplacian variance (default: 20)
+           --min-sharpness <x> minimum video or recording Laplacian variance (default: 20)
            --keep-photos       retain exact duplicates in loose photo folders
 
-  reconstruct  photos → USDZ with Apple Object Capture (macOS 14+)
+  reconstruct  photos or recording → USDZ with Apple Object Capture (macOS 14+)
            --images <dir>             HEIC or JPEG input folder
+           --recording                --images names a staged recording folder instead
+           --no-depth                 omit LiDAR depth in recording mode
            -o, --out <file>            model.usdz to write
            --backend object-capture   optional, the default backend
            --detail preview|reduced|medium|full|raw  (default: full)
@@ -64,6 +68,8 @@ const captureOptions = {
   ordering: { type: 'string' },
   sensitivity: { type: 'string' },
   'no-masking': { type: 'boolean' },
+  'no-depth': { type: 'boolean' },
+  recording: { type: 'boolean' },
   'poses-out': { type: 'string' },
   checkpoint: { type: 'string' },
   json: { type: 'boolean' },
@@ -113,7 +119,8 @@ async function main(argv) {
       keepPhotos: values['keep-photos'],
     });
     for (const input of report.inputs) {
-      console.error(`${input.input}: kept ${input.kept}/${input.candidates} frames`);
+      const drops = input.kind === 'recording' ? ` (${input.dropped.blurry} blurry, ${input.dropped.limited} tracking limited)` : '';
+      console.error(`${input.input}: kept ${input.kept}/${input.candidates} frames${drops}`);
       for (const warning of input.warnings) console.error(`warning: ${warning}`);
     }
     console.error(`wrote ${values.out} (Mac backend: --ordering ${report.ordering})`);

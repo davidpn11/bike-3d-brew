@@ -1,8 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { expect, test } from 'vitest';
+import { IDENTITY } from '../src/scene/photos';
 import { angularCoverage, clampTarget, ingest, laplacianVariance, meanDifference, selectFrames, thumbnail } from '../../../tools/reconstruct/ingest.mjs';
 
 const pixels = (length: number, value: number) => new Uint8Array(length).fill(value);
@@ -86,6 +88,62 @@ test('keeps bundle originals and metadata while deduping loose photos and resolv
     expect(all.inputs[0].kept).toBe(2);
     await expect(ingest([photos], { out })).rejects.toThrow();
     expect(readFileSync(join(out, 'manifest.json'))).toEqual(manifest);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+
+test.skipIf(!hasFfmpeg)('recording keeps sharp tracked frames and their original depth and poses', async () => {
+  const jpeg = (pixels: Uint8Array) => {
+    const result = spawnSync('ffmpeg', ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'gray', '-video_size', '320x240',
+      '-i', 'pipe:0', '-frames:v', '1', '-threads:v', '1', '-f', 'mjpeg', 'pipe:1'], { input: pixels });
+    if (result.status !== 0) throw new Error(result.stderr.toString());
+    return result.stdout;
+  };
+  const sharp = jpeg(Uint8Array.from({ length: 320 * 240 }, (_, i) => i % 16 < 8 ? 0 : 255));
+  const blurry = jpeg(pixels(320 * 240, 90));
+  const samples = [1, 2, 3, 4].map((id) => {
+    const stem = `frame_0000${id}`;
+    return {
+      sample: id, file: `${stem}.jpg`, transform: IDENTITY, time: id / 4, tracking: id === 3 ? 'limited' : 'normal',
+      camera: { width: 320, height: 240, fx: 250, fy: 250, cx: 160, cy: 120 },
+      depth: { file: `depth/${stem}.depth`, confidence: `${stem}.conf`, width: 2, height: 1 },
+    };
+  });
+  const json = (value: unknown) => Buffer.from(JSON.stringify(value));
+  const root = mkdtempSync(join(tmpdir(), 'reconstruct-recording-'));
+  try {
+    const bundle = join(root, 'recording.bikecapture.zip');
+    const out = join(root, 'out');
+    const depth = Buffer.alloc(8);
+    depth.writeFloatLE(1.5);
+    const entries = {
+      'Capture/manifest.json': json({ schema: 'bike-capture/1', mode: 'recording', model: null, depth: 'depth/' }),
+      'Capture/poses.json': json({ schema: 'bike-poses/1', samples }),
+      'Capture/images/frame_00001.jpg': sharp,
+      'Capture/images/frame_00002.jpg': blurry,
+      'Capture/images/frame_00004.jpg': sharp,
+      'Capture/depth/frame_00001.depth': depth,
+      'Capture/depth/frame_00004.depth': depth,
+      'Capture/depth/frame_00001.conf': Uint8Array.of(2, 0),
+      'Capture/depth/frame_00004.conf': Uint8Array.of(2, 0),
+    };
+    writeFileSync(bundle, zipSync(entries));
+    const report = await ingest([bundle], { out });
+    expect(report.ordering).toBe('sequential');
+    expect(report.inputs[0]).toMatchObject({
+      kind: 'recording', candidates: 4, kept: 2, depthFrames: 2,
+      dropped: { blurry: 1, limited: 1, nearDuplicate: 0, timeWindow: 0 },
+    });
+    expect(JSON.parse(readFileSync(join(out, 'poses.json'), 'utf8')).samples).toEqual([samples[0], samples[3]]);
+    expect(readFileSync(join(out, 'depth/frame_00004.depth'))).toEqual(depth);
+    expect(readFileSync(join(out, 'depth/frame_00001.conf'))).toEqual(Buffer.from([2, 0]));
+    expect(readFileSync(join(out, 'images/frame_00001.jpg'))).toEqual(sharp);
+
+    writeFileSync(bundle, zipSync({ ...entries, 'Capture/depth/frame_00004.depth': depth.subarray(0, 4) }));
+    await expect(ingest([bundle], { out: join(root, 'invalid') })).rejects.toThrow('invalid depth byte count');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

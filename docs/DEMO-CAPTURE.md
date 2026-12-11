@@ -91,14 +91,18 @@ it in Downloads or another folder outside the repo.
 ## 4. Rebuild at full detail on the Mac
 
 On a Mac that supports Object Capture (macOS 14 or later with Xcode), run this from the
-repo after installing dependencies. Replace `my-bike` with your capture's filename.
+repo after installing dependencies. Install `ffmpeg` if you're rebuilding an iPhone recording.
+Replace `my-bike` with your capture's filename.
 
 ```sh
 bun run rebuild -- ~/Downloads/my-bike.bikecapture.zip -o ~/Downloads/my-bike-full.bikecapture.zip
 ```
 
-Open the new bundle in the viewer. The adjacent `.report.json` records the mesh size, textures,
-and how many photos Object Capture used. **Ready** means the automated checks passed.
+For an iPhone recording, run the command directly on the exported ZIP. The Mac builds the
+model from sharp, tracked JPEGs with their LiDAR depth and gravity. Open the rebuilt bundle
+in the viewer. The adjacent `.report.json` records the mesh size, textures, how many photos
+Object Capture used, and how many recording frames supplied usable depth.
+**Ready** means the automated checks passed.
 **Usable with warnings** means the bundle opens, but check the reported issues in the viewer.
 **Failed** means the run hit a hard error and left the work directory available for a retry.
 

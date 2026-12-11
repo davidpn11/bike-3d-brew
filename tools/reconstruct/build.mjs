@@ -35,11 +35,11 @@ export function buildVerdict(model, warnings, error) {
   return notes.length ? `usable with warnings: ${notes.join('; ')}` : 'ready';
 }
 
-async function ingestOrResume(inputs, work, target) {
+async function ingestOrResume(inputs, work, target, minSharpness) {
   const path = join(work, 'ingest.json');
-  if (!existsSync(path)) return ingest(inputs, { out: work, target, copyBrowserPhotos: true });
+  if (!existsSync(path)) return ingest(inputs, { out: work, target, minSharpness, copyBrowserPhotos: true });
   const report = readJson(path);
-  if (!report.copiedBrowserPhotos || report.target !== target ||
+  if (!report.copiedBrowserPhotos || report.target !== target || report.minSharpness !== minSharpness ||
       JSON.stringify(report.inputs.map(({ input }) => input)) !== JSON.stringify(inputs.map((input) => resolve(input)))) {
     throw new Error('--work contains different inputs or ingest settings. Choose an empty work directory.');
   }
@@ -143,24 +143,40 @@ export async function buildCapture(inputs, options) {
     report.work = work = autoWork ? mkdtempSync(join(dirname(out), '.bike-build-')) : resolve(options.work);
     console.error(`Work directory: ${work}`);
 
-    report.ingest = await ingestOrResume(inputs, work, target);
+    const minSharpness = options['min-sharpness'] === undefined ? 20 : Number(options['min-sharpness'].trim() || NaN);
+    report.ingest = await ingestOrResume(inputs, work, target, minSharpness);
     for (const input of report.ingest.inputs) report.warnings.push(...input.warnings);
-    const modelInput = report.ingest.inputs.find((input) => input.kind === 'bundle');
-    const original = modelInput && readJson(join(work, modelInput.metadata.manifest));
+    const recording = report.ingest.inputs.find((input) => input.kind === 'recording');
+    if (options['no-depth'] && !recording) throw new Error('--no-depth requires a recording bundle');
+    if (recording) {
+      const { kept, candidates, dropped } = recording;
+      console.error(`Recording: kept ${kept}/${candidates} frames (${dropped.blurry} blurry, ${dropped.limited} tracking limited)`);
+    }
+    const manifestInput = recording ?? report.ingest.inputs.find((input) => input.kind === 'bundle');
+    const original = manifestInput && readJson(join(work, manifestInput.metadata.manifest));
     report.source = report.ingest.inputs.every((input) => input.kind === 'video') ? 'video' : 'photos';
     const executable = macReconstructor();
     const attempt = mkdtempSync(join(work, 'run-'));
-    const checkpoint = join(work, `checkpoint-${detail}-${sensitivity}-${masking ? 'masked' : 'unmasked'}`);
+    const checkpoint = join(work, `checkpoint-${detail}-${sensitivity}-${masking ? 'masked' : 'unmasked'}${options['no-depth'] ? '-no-depth' : ''}`);
     const model = join(attempt, 'model.usdz');
     const posePath = join(attempt, 'poses.json');
     console.error(`Reconstructing at ${detail} detail. Progress: ${join(attempt, 'reconstruct.log')}`);
-    reconstruct(executable, [join(work, 'images'), '-o', model, '--detail', detail, '--ordering', report.ingest.ordering,
+    reconstruct(executable, [recording ? work : join(work, 'images'), ...(recording ? ['--recording'] : []),
+      ...(options['no-depth'] ? ['--no-depth'] : []), '-o', model, '--detail', detail, '--ordering', report.ingest.ordering,
       '--sensitivity', sensitivity, ...(masking ? [] : ['--no-masking']), '--poses-out', posePath, '--checkpoint', checkpoint, '--json'], attempt, report);
+
+    const depth = report.reconstruction.depth;
+    if (depth?.enabled && !depth.framesSupplied) report.warnings.push('no valid recording depth was supplied to RealityKit');
 
     register('./viewer-imports.mjs', import.meta.url);
     const { readCaptureBundle, parsePoses } = await import('../../apps/web/src/scene/capture.ts');
     const { imageForSample, rankPhotos } = await import('../../apps/web/src/scene/photos.ts');
-    const macPoses = parsePoses(readJson(posePath));
+    const returnedPoses = readJson(posePath);
+    if (recording) {
+      const cameras = new Map(readJson(join(work, recording.metadata.poses)).samples.map(({ file, camera }) => [file, camera]));
+      for (const sample of returnedPoses.samples) sample.camera = cameras.get(sample.file);
+    }
+    const macPoses = parsePoses(returnedPoses);
     report.azimuthCoverage = angularCoverage(macPoses);
     if (!report.azimuthCoverage) report.warnings.push('could not estimate Mac pose azimuth coverage');
     else if (report.azimuthCoverage.largestGapDegrees > 90) report.warnings.push(`largest Mac pose azimuth gap is ${report.azimuthCoverage.largestGapDegrees}°`);
@@ -217,9 +233,10 @@ export async function buildCapture(inputs, options) {
     if (published && autoWork && !options['keep-work']) rmSync(work, { recursive: true });
     if (published) {
       const { triangles, vertices, sizeMeters, textures } = report.model;
-      const { used, images, skipped } = report.reconstruction;
+      const { used, images, skipped, depth } = report.reconstruction;
       console.error(`${triangles.toLocaleString()} triangles, ${vertices.toLocaleString()} vertices · ${sizeMeters.map((n) => n.toFixed(2)).join(' × ')} m · ${textures} packed textures`);
       console.error(`Used ${used}/${images} photos (${skipped} explicitly skipped or invalid) · ${report.closeUps.mappedPoses} posed JPEGs`);
+      if (depth) console.error(`Supplied depth for ${depth.framesSupplied}/${images} frames (${depth.posedFramesWithDepth} with Mac poses)`);
     }
     console.error(report.verdict);
     console.error(`Report: ${reportPath}`);

@@ -31,6 +31,24 @@ describe('Mac capture rebuild', () => {
     expect(imageForSample(bundle.poses!.samples[0], bundle.images)).toBe('photos/IMG_0007.jpg');
   });
 
+  it('preserves recording metadata and publishes only the rebuilt model and posed JPEGs', async () => {
+    const file = 'frame_00001.jpg';
+    const jpeg = Uint8Array.of(255, 216, 255, 217);
+    const checklist = [{ id: 'pass', label: 'Pass', done: true }];
+    const zip = packageCapture({
+      name: 'Recorded bike', source: 'photos', backend: 'object-capture-mac', detail: 'reduced',
+      original: { mode: 'recording', model: null, depth: 'depth/', app: '0.1.0-alpha.0', checklist },
+      model: { name: 'model.usdz', data: Uint8Array.of(1) },
+      images: [{ name: file, data: jpeg }], photos: [{ name: file, data: jpeg }],
+      poses: { schema: POSES_SCHEMA, samples: [{ sample: 0, file, transform: IDENTITY }] },
+    });
+    const manifest = JSON.parse(new TextDecoder().decode(unzipSync(zip)['manifest.json']));
+    expect(manifest).toMatchObject({ mode: 'recording', model: 'model.usdz', app: '0.1.0-alpha.0', checklist });
+    expect(manifest).not.toHaveProperty('depth');
+    const bundle = await readCaptureBundle(zip);
+    expect(imageForSample(bundle.poses!.samples[0], bundle.images)).toBe(`photos/${file}`);
+  });
+
   it('keeps Mac transforms and maps staged names back to their browser copies by name', () => {
     const transform = IDENTITY.slice();
     transform[12] = 2.5;

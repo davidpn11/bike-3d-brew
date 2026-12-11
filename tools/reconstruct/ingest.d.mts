@@ -15,6 +15,7 @@ interface Dropped {
   blurry: number;
   nearDuplicate: number;
   timeWindow: number;
+  limited?: number;
 }
 
 interface SelectionOptions {
@@ -45,6 +46,7 @@ interface PhotoFrame {
 
 type ReportEntry = InputReport & (
   | { kind: 'photos'; frames: PhotoFrame[] }
+  | { kind: 'recording'; frames: (PhotoFrame & { time: number; sharpness: number })[]; metadata: { manifest: string; poses: string }; angularCoverage: Coverage | null; depthFrames: number }
   | { kind: 'bundle'; frames: PhotoFrame[]; metadata: { manifest: string; poses: string | null; photos?: string }; angularCoverage: Coverage | null }
   | {
     kind: 'video';

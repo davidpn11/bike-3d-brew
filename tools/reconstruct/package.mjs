@@ -52,6 +52,7 @@ export function packageCapture({ name, source, backend, model, poses = null, ima
     poses: poses ? 'poses.json' : null,
     images: 'images/',
     photos: photos?.length ? 'photos/' : undefined,
+    depth: undefined,
     imageCount: images.length,
     source,
     backend,

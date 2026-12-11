@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 
 const PHOTO = /\.(heic|heif|jpe?g)$/i;
 const MIN_FRAMES = 80;
+const MAX_RECORDING_IMAGE_DIMENSION = 8192;
 
 export function clampTarget(target = 150) {
   if (!Number.isFinite(target)) throw new Error('--target must be a finite number');
@@ -86,7 +87,7 @@ export function selectFrames(candidates, { target, minSharpness = 20, minDiffere
 function run(command, args, options) {
   const result = spawnSync(command, args, { encoding: 'utf8', ...options });
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`${command}: ${result.stderr.trim() || result.signal || result.status}`);
+  if (result.status !== 0) throw new Error(`${command}: ${String(result.stderr).trim() || result.signal || result.status}`);
   return result.stdout;
 }
 
@@ -222,7 +223,77 @@ export function angularCoverage(poses) {
 const safeComponent = (part) => part && part !== '.' && part !== '..' && !/[\\:\x00-\x1f]/.test(part);
 const safePath = (path) => typeof path === 'string' && path.split('/').every(safeComponent);
 
-async function ingestBundle(input, writePhoto, stage, metadataDir, copyBrowserPhotos) {
+async function ingestRecording(manifest, manifestBytes, root, images, read, stage, minSharpness) {
+  const depth = manifest.depth ?? 'depth/';
+  if (!['depth', 'depth/'].includes(depth)) throw new Error('invalid recording manifest');
+  const poses = JSON.parse(Buffer.from(await read(root + (manifest.poses ?? 'poses.json'), 16 << 20)).toString('utf8'));
+  if (poses?.schema !== 'bike-poses/1' || !Array.isArray(poses.samples)) throw new Error('invalid recording poses');
+  mkdirSync(join(stage, 'depth'));
+  const frames = [];
+  const kept = [];
+  const names = new Set();
+  const dropped = { blurry: 0, limited: 0, nearDuplicate: 0, timeWindow: 0 };
+  const sharpness = { min: Infinity, max: 0, mean: 0 };
+  let scored = 0;
+  for (const sample of poses.samples) {
+    const { file, transform, camera, time, tracking } = sample ?? {};
+    if (typeof file !== 'string' || !/^frame_\d{5}\.jpg$/.test(file) || names.has(file) ||
+        !Array.isArray(transform) || transform.length !== 16 || !transform.every(Number.isFinite) ||
+        !camera || ![camera.width, camera.height].every((n) => Number.isInteger(n) && n > 0 && n <= MAX_RECORDING_IMAGE_DIMENSION) ||
+        ![camera.fx, camera.fy].every((n) => Number.isFinite(n) && n > 0) ||
+        ![camera.cx, camera.cy, time].every(Number.isFinite) ||
+        !['normal', 'limited'].includes(tracking)) throw new Error(`invalid recording sample: ${file}`);
+    names.add(file);
+    if (tracking === 'limited') {
+      dropped.limited++;
+      continue;
+    }
+    const image = await read(`${root}${images}/${file}`, 64 << 20);
+    const scale = Math.min(1, 320 / Math.max(camera.width, camera.height));
+    const width = Math.max(3, Math.round(camera.width * scale));
+    const height = Math.max(3, Math.round(camera.height * scale));
+    const gray = run('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-f', 'mjpeg',
+      '-max_pixels', String(MAX_RECORDING_IMAGE_DIMENSION ** 2), '-i', 'pipe:0', '-frames:v', '1',
+      '-vf', `scale=${width}:${height}:flags=area`, '-pix_fmt', 'gray', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1'],
+      { input: image, encoding: null });
+    if (gray.length !== width * height) throw new Error(`could not score recording frame: ${file}`);
+    const score = laplacianVariance(gray, width, height);
+    scored++;
+    sharpness.min = Math.min(sharpness.min, score);
+    sharpness.max = Math.max(sharpness.max, score);
+    sharpness.mean += score;
+    if (score < minSharpness) {
+      dropped.blurry++;
+      continue;
+    }
+    const stem = file.slice(0, -4);
+    const { width: dw, height: dh } = sample.depth ?? {};
+    if (![dw, dh].every((n) => Number.isInteger(n) && n > 0 && n <= 2048)) throw new Error(`invalid depth dimensions: ${file}`);
+    for (const [key, ext, size] of [['file', 'depth', 4], ['confidence', 'conf', 1]]) {
+      const name = `${stem}.${ext}`;
+      const path = `depth/${name}`;
+      if (sample.depth[key] !== name && sample.depth[key] !== path) throw new Error(`invalid depth path: ${file}`);
+      const bytes = await read(root + path, dw * dh * size + 64 * 1024);
+      if (bytes.length !== dw * dh * size) throw new Error(`invalid depth byte count: ${path}`);
+      writeFileSync(join(stage, path), bytes);
+    }
+    writeFileSync(join(stage, 'images', file), image);
+    kept.push(sample);
+    frames.push({ file, source: file, time, sharpness: score });
+  }
+  sharpness.mean /= scored;
+  const metadata = { manifest: 'manifest.json', poses: 'poses.json' };
+  writeFileSync(join(stage, metadata.manifest), manifestBytes);
+  const selected = { ...poses, samples: kept };
+  writeFileSync(join(stage, metadata.poses), `${JSON.stringify(selected, null, 2)}
+`);
+  return {
+    ...photoReport('recording', frames), metadata, candidates: poses.samples.length, dropped,
+    sharpness: scored ? sharpness : null, angularCoverage: angularCoverage(selected), depthFrames: kept.length,
+  };
+}
+
+async function ingestBundle(input, writePhoto, stage, metadataDir, copyBrowserPhotos, minSharpness, multipleInputs) {
   const { readZipEntry, readZipIndex } = await import('../../apps/web/src/scene/zipIndex.ts');
   const blob = await openAsBlob(input);
   const entries = await readZipIndex(blob);
@@ -241,6 +312,10 @@ async function ingestBundle(input, writePhoto, stage, metadataDir, copyBrowserPh
   if (manifest?.schema !== 'bike-capture/1') throw new Error('expected bike-capture/1 manifest');
   const images = typeof manifest.images === 'string' ? manifest.images.replace(/\/$/, '') : 'images';
   if (!safePath(images) || (manifest.poses != null && !safePath(manifest.poses))) throw new Error('invalid paths in capture manifest');
+  if (manifest.mode === 'recording' && manifest.model === null) {
+    if (multipleInputs) throw new Error('a recording bundle must be the only input');
+    return ingestRecording(manifest, manifestBytes, root, images, read, stage, minSharpness);
+  }
   const prefix = `${root}${images}/`;
   const names = [...entries.keys()].filter((path) => path.startsWith(prefix)).map((path) => path.slice(prefix.length))
     .filter((name) => PHOTO.test(name) && !name.includes('/') && safeComponent(name)).sort(fileOrder);
@@ -316,11 +391,11 @@ export async function ingest(inputs, { out, target, minSharpness = 20, keepPhoto
     for (const [index, { path, kind }] of files.entries()) {
       if (kind === 'video') continue;
       const result = kind === 'bundle'
-        ? await ingestBundle(path, writePhoto, stage, bundles === 1 ? '.' : `inputs/${index + 1}`, copyBrowserPhotos)
+        ? await ingestBundle(path, writePhoto, stage, bundles === 1 ? '.' : `inputs/${index + 1}`, copyBrowserPhotos, minSharpness, files.length > 1)
         : ingestFolder(path, writePhoto, hashes);
       reports[index] = { input: path, ...result };
     }
-    const ordering = files.every(({ kind }) => kind === 'video') ? 'sequential' : 'unordered';
+    const ordering = reports.every(({ kind }) => kind === 'video' || kind === 'recording') ? 'sequential' : 'unordered';
     const report = { ordering, target, minSharpness, ...(copyBrowserPhotos && { copiedBrowserPhotos: true }), inputs: reports };
     writeFileSync(join(stage, 'ingest.json'), `${JSON.stringify(report, null, 2)}\n`);
     // A rename publishes the whole run together and refuses to replace a nonempty destination.
