@@ -1,5 +1,12 @@
 [
   {
+    "number": 48,
+    "title": "Mac rebuild: recording bundles with LiDAR depth",
+    "branch": "claude/recording-rebuild",
+    "sha": "bb10c06",
+    "updatedAt": "2026-12-11T13:47:48-06:00"
+  },
+  {
     "number": 47,
     "title": "[roadmap] iOS 0.1.0-alpha.0: continuous recording with depth, voice clips, version label",
     "branch": "claude/ios-recording",
