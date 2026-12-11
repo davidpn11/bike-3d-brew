@@ -28,16 +28,26 @@ The green background mode exists for compositing snapshots/videos in other tools
 transparent clear onto a 2D canvas over the chosen backdrop (CSS gradients redrawn, chroma green, or
 nothing) and optionally the pins (`PinLayer.drawInto`); video goes through `canvas.captureStream` + MediaRecorder.
 
+**Update (owner decision, 2026-12-11): continuous recording.** On a real device, Object Capture
+only shot when it decided to and stopped shooting once it judged an area covered, which made
+captures unreliable. The iOS app now records the way Wes Bos' app does: one ARKit session with
+LiDAR that saves posed frames **plus depth** for the whole walk, until the user taps Finish or
+Cancel. Nothing is reconstructed on the phone. The Mac rebuild (`bun run rebuild`, Apple's
+`PhotogrammetrySession`) builds the model from the frames, their depth and gravity, because 256×192
+LiDAR depth alone is too coarse for spokes and cables. Object Capture zips (`mode: "object"|"area"`)
+stay readable.
+
 ## Contracts
 
 ### `bike-capture/1` (iOS export zip, or `tools/reconstruct` package)
 
 | Path            | Content |
 | --------------- | ------- |
-| `manifest.json` | `{ schema, name, createdAt, device, systemVersion, mode: "object"\|"area", model, poses, images, photos?, imageCount, checklist?: [{ id, label, done }], source?: "photos"\|"video", backend?, detail?: "full"\|"raw"\|"medium"\|"reduced"\|"preview" }` (`checklist` is optional and written by iOS. `tools/reconstruct` adds `source` and `backend`. A Mac rebuild uses `backend: "object-capture-mac"` and records the reconstruction level in `detail`.) |
-| `model.usdz`    | reconstruction, meters, +Y up (`tools/reconstruct` writes `model.glb`, or `.usdz` / `.ply`) |
-| `poses.json`    | `{ schema: "bike-poses/1", samples: [{ sample, file, transform[16], camera? }] }` (column-major camera→model; `camera: { model, width, height, fx, fy, cx, cy }` in pixels from COLMAP; `width`/`height`/`fx`/`fy` set each photo's field of view in close-up ranking, invalid values are ignored) |
-| `images/`       | Object Capture HEIC photos (reconstruction input); `tools/reconstruct`: the JPEG frames |
+| `manifest.json` | `{ schema, name, createdAt, device, systemVersion, app?, mode: "object"\|"area"\|"recording", model, poses, images, photos?, depth?, imageCount, checklist?: [{ id, label, done }], source?: "photos"\|"video", backend?, detail?: "full"\|"raw"\|"medium"\|"reduced"\|"preview" }` (`app` is the iOS app version that wrote the bundle, e.g. `"0.1.0-alpha.0"`. `checklist` is optional and written by iOS. `tools/reconstruct` adds `source` and `backend`. A Mac rebuild uses `backend: "object-capture-mac"` and records the reconstruction level in `detail`.) |
+| `model.usdz`    | reconstruction, meters, +Y up (`tools/reconstruct` writes `model.glb`, or `.usdz` / `.ply`). **Absent in `mode: "recording"`** (`manifest.model: null`): the Mac rebuild makes it |
+| `poses.json`    | `{ schema: "bike-poses/1", samples: [{ sample, file, transform[16], camera?, time?, depth?, tracking? }] }` (column-major camera→model; `camera: { model, width, height, fx, fy, cx, cy }` in pixels from COLMAP; `width`/`height`/`fx`/`fy` set each photo's field of view in close-up ranking, invalid values are ignored). `mode: "recording"` writes ARKit's camera→world transform (meters, +Y up = gravity, camera looks down −Z), `camera` from `ARCamera.intrinsics` at the image resolution, `time` (seconds since the recording started), `depth: { file, confidence, width, height }` and `tracking: "normal"\|"limited"` |
+| `images/`       | Object Capture HEIC photos (reconstruction input); `tools/reconstruct`: the JPEG frames; `mode: "recording"`: `frame_00001.jpg`… JPEG frames straight from the ARKit camera (sensor orientation, landscape; 4K when the device supports it, else 1920×1440), quality ≈ 0.9, in capture order |
+| `depth/`        | `mode: "recording"` only, listed as `manifest.depth`: per frame `frame_00001.depth` (LiDAR `sceneDepth`, little-endian **Float32 meters**, row-major, `width`×`height` from the pose sample, typically 256×192) and `frame_00001.conf` (UInt8 per pixel, ARKit confidence 0 low, 1 medium, 2 high). Same stem as the image |
 | `photos/`       | optional: JPEG copies of `images/`, same file stems, ≤ 2048 px long edge, EXIF orientation baked into the pixels (orientation 1). Listed as `manifest.photos` |
 | `record.json`   | app-internal record |
 
