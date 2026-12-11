@@ -1,5 +1,12 @@
 [
   {
+    "number": 49,
+    "title": "[roadmap] Real bike on the site: Bombtrack Hook + bike picker",
+    "branch": "claude/bike-picker",
+    "sha": "e37b136",
+    "updatedAt": "2026-12-11T14:38:46-06:00"
+  },
+  {
     "number": 48,
     "title": "Mac rebuild: recording bundles with LiDAR depth",
     "branch": "claude/recording-rebuild",
