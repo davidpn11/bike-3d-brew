@@ -1,3 +1,4 @@
+import ARKit
 import RealityKit
 import SwiftUI
 
@@ -5,59 +6,57 @@ struct CaptureScreen: View {
     @Environment(BikeLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @AppStorage("captureVoiceEnabled") private var voiceEnabled = true
-    @State private var model: CaptureModel
+    @State private var model: RecordingSession
     @State private var showChecklist = false
-    @State private var confirmFewShots = false
-    @State private var stallTick = Date.now
+    @State private var confirmFewFrames = false
+    @State private var cancelling = false
     let onCaptured: (BikeRecord) -> Void
 
     init(record: BikeRecord, onCaptured: @escaping (BikeRecord) -> Void) {
-        _model = State(initialValue: CaptureModel(record: record))
+        _model = State(initialValue: RecordingSession(record: record))
         self.onCaptured = onCaptured
     }
 
     var body: some View {
         ZStack {
-            ObjectCaptureView(session: model.session)
+            CameraPreview(session: model.session)
                 .ignoresSafeArea()
+                .accessibilityHidden(true)
             VStack {
                 topBar
                 if showChecklist { checklist }
-                Spacer()
-                if !model.feedback.isEmpty {
-                    Text(model.feedback.joined(separator: " · "))
-                        .font(.callout.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                Spacer(minLength: 8)
+                if let message = model.error {
+                    hint(message)
                 }
-                controls.padding(.bottom, 24)
+                if model.phase == .recording {
+                    if model.lowStorage { hint("Low storage. Free up space to keep saving frames.") }
+                    if !model.trackingNormal {
+                        hint("Saving paused. \(model.tracking)")
+                    } else if !model.hasDepth {
+                        hint("Waiting for LiDAR depth.")
+                    } else if let feedback = model.feedback {
+                        hint(feedback)
+                    }
+                }
+                controls
             }
             .padding()
         }
         .task {
-            model.setVoiceEnabled(voiceEnabled)
-            model.start(images: library.imagesFolder(for: model.record.id), checkpoint: library.checkpointFolder(for: model.record.id))
-        }
-        .onDisappear {
-            model.setVoiceEnabled(false)
-            model.stopObserving()
-        }
-        .onChange(of: model.phase) { _, phase in
-            if phase == .completed { complete() }
-            if case .failed(let message) = phase { preserveCapture(error: message) }
-        }
-        .task {
+            model.preview(in: library.folder(for: model.record.id), voiceEnabled: voiceEnabled)
             while !Task.isCancelled {
-                stallTick = .now
-                model.refreshVoiceGuidance()
+                await model.tick()
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .alert("Very few shots", isPresented: $confirmFewShots) {
-            Button("Keep capturing", role: .cancel) { }
-            Button("Finish anyway", role: .destructive) { model.finish() }
+        .onDisappear { model.close() }
+        .interactiveDismissDisabled()
+        .alert("Very few frames", isPresented: $confirmFewFrames) {
+            Button("Keep recording", role: .cancel) { }
+            Button("Finish anyway") { end(cancelled: false) }
         } message: {
-            Text("The model may fail with fewer than 20 photos. Finish and keep these images anyway?")
+            Text("The Mac rebuild may fail with fewer than 20 frames. Finish and keep this recording?")
         }
         .statusBarHidden()
     }
@@ -65,24 +64,10 @@ struct CaptureScreen: View {
     private var topBar: some View {
         VStack(alignment: .trailing, spacing: 3) {
             HStack {
-                Button("Cancel", role: .cancel) {
-                    model.setVoiceEnabled(false)
-                    model.cancel()
-                    preserveCapture(error: "Capture cancelled")
-                    dismiss()
-                }
-                .buttonStyle(.bordered)
+                Button("Cancel", role: .cancel) { end(cancelled: true) }
+                    .buttonStyle(.bordered)
+                    .disabled(model.phase == .saving)
                 Spacer()
-                if model.phase == .capturing {
-                    Button { model.toggleDiagnostics() } label: {
-                        Text("\(model.shotCount) shots")
-                            .font(.footnote.monospacedDigit())
-                            .padding(8)
-                            .background(.ultraThinMaterial, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Toggles capture diagnostics")
-                }
                 Button {
                     voiceEnabled.toggle()
                     model.setVoiceEnabled(voiceEnabled)
@@ -90,23 +75,33 @@ struct CaptureScreen: View {
                     Image(systemName: voiceEnabled ? "speaker.wave.2" : "speaker.slash")
                         .frame(minWidth: 44, minHeight: 44)
                         .background(.ultraThinMaterial, in: Circle())
-                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(voiceEnabled ? "Mute voice cues" : "Unmute voice cues")
                 Button { showChecklist.toggle() } label: {
-                    Label("Checklist \(model.guide.done)/\(model.guide.total)", systemImage: showChecklist ? "checklist.checked" : "checklist")
+                    Label("Checklist \(model.guide.done)/\(model.guide.total)", systemImage: "checklist")
                         .font(.footnote.monospacedDigit())
                 }
                 .buttonStyle(.bordered)
                 .accessibilityHint(showChecklist ? "Hides the capture checklist" : "Shows the capture checklist")
             }
-            if model.phase == .capturing, model.diagnosticsVisible {
-                Text(model.diagnosticLine)
-                    .font(.caption2.monospaced())
-                    .multilineTextAlignment(.trailing)
-                    .padding(8)
-                    .background(.ultraThinMaterial, in: Capsule())
+            if model.phase == .recording {
+                Button { model.toggleDiagnostics() } label: {
+                    let seconds = model.elapsed
+                    Text("\(model.shotCount) frames · \(seconds / 60):\(seconds % 60, format: .number.precision(.integerLength(2)))")
+                        .font(.footnote.monospacedDigit())
+                        .padding(8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Toggles capture diagnostics")
+                if model.diagnosticsVisible {
+                    Text(model.diagnosticLine)
+                        .font(.caption2.monospaced())
+                        .multilineTextAlignment(.trailing)
+                        .padding(8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
             }
         }
     }
@@ -148,7 +143,7 @@ struct CaptureScreen: View {
                     Text(item.detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let shots { Text("\(shots) shots").font(.caption.monospacedDigit()) }
+                if let shots { Text("\(shots) frames").font(.caption.monospacedDigit()) }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -158,82 +153,56 @@ struct CaptureScreen: View {
     }
 
     private var canEditChecklist: Bool {
-        switch model.phase {
-        case .ready, .detecting, .capturing: true
-        default: false
-        }
+        model.phase == .ready || model.phase == .recording
     }
 
     @ViewBuilder
     private var controls: some View {
-        let _ = stallTick
         switch model.phase {
-        case .starting, .finishing:
-            ProgressView().controlSize(.large)
         case .ready:
-            if model.record.mode == .object {
-                hint(model.stallHint ?? "Stand back so the whole bike is in frame, on a plain floor with even light. Shiny paint? See the checklist tips.")
-                bigButton("Detect bike") { model.startDetecting() }
-            } else {
-                hint(model.stallHint ?? "Area mode: follow the horseshoe path, keeping the bike centered.")
-                bigButton("Start capture") { model.startCapturing() }
-            }
-        case .detecting:
-            hint(model.stallHint ?? "Fit the box around the bike from tyre to bar tape. Keep the stand outside the box.")
-            HStack {
-                Button("Reset box") { model.resetDetection() }.buttonStyle(.bordered)
-                bigButton("Start capture") { model.startCapturing() }
-            }
-        case .capturing:
+            hint("Fit the whole bike in view. Start beside the rear wheel.")
+            bigButton("Start recording") { model.start() }
+                .disabled(model.error != nil)
+        case .recording:
             VStack(spacing: 10) {
-                let warnings = [model.scanPassHint, model.stallHint].compactMap { $0 }
-                hint(warnings.isEmpty ? model.guide.nextPass?.detail ?? CaptureGuide.passesDone : warnings.joined(separator: "\n"))
+                hint(model.guide.nextPass?.detail ?? CaptureGuide.passesDone)
                 if let pass = model.guide.nextPass {
                     bigButton("✓ \(pass.title) done") { model.toggleChecklistItem(pass) }
                 }
-                bigButton("Finish") { requestFinish() }
-            }
-        case .completed:
-            EmptyView()
-        case .failed(let message):
-            VStack {
-                hint(message)
-                bigButton("Close") {
-                    preserveCapture(error: message)
-                    dismiss()
+                HStack(spacing: 16) {
+                    Button { model.shutter() } label: {
+                        Label("Close-up", systemImage: "camera")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!model.trackingNormal || !model.hasDepth)
+                    bigButton("Finish") {
+                        if model.shotCount < 20 { confirmFewFrames = true }
+                        else { end(cancelled: false) }
+                    }
                 }
             }
+        case .saving:
+            ProgressView("Saving recording…")
+                .padding(12)
+                .background(.ultraThinMaterial, in: Capsule())
+        case .saveFailed:
+            bigButton("Retry save") { end(cancelled: cancelling) }
         }
     }
 
-    private func complete() {
-        let id = model.record.id
-        let count = library.imageCount(for: id)
-        library.update(id) {
-            $0.status = .captured
-            $0.imageCount = count
-            $0.checklist = model.guide.checklist
+    private func end(cancelled: Bool) {
+        if model.phase == .ready, cancelled {
+            model.close()
+            library.delete(model.record.id)
+            dismiss()
+            return
         }
-        if let record = library.bikes.first(where: { $0.id == id }) { onCaptured(record) }
-        dismiss()
-    }
-
-    private func requestFinish() {
-        if model.shotCount < 20 {
-            confirmFewShots = true
-        } else {
-            model.finish()
-        }
-    }
-
-    private func preserveCapture(error: String) {
-        let id = model.record.id
-        let count = library.imageCount(for: id)
-        library.update(id) {
-            $0.status = .failed
-            $0.imageCount = count
-            $0.lastError = error
-            $0.checklist = model.guide.checklist
+        cancelling = cancelled
+        Task {
+            guard let record = await model.finish(cancelled: cancelled, library: library) else { return }
+            if !cancelled || record.imageCount > 0 { onCaptured(record) }
+            dismiss()
         }
     }
 
@@ -250,4 +219,16 @@ struct CaptureScreen: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
     }
+}
+
+private struct CameraPreview: UIViewRepresentable {
+    let session: ARSession
+
+    func makeUIView(context: Context) -> ARView {
+        let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+        view.session = session
+        return view
+    }
+
+    func updateUIView(_ view: ARView, context: Context) {}
 }

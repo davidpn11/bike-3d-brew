@@ -3,14 +3,7 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-/// Packs a bike folder into `<name>.bikecapture.zip` (contract `bike-capture/1`) for AirDrop
-/// or Files. The web viewer and tools/ scripts read this layout:
-///
-///     manifest.json   { schema, name, createdAt, device, mode, model, poses, images, checklist? }
-///     model.usdz
-///     poses.json
-///     images/*.HEIC
-///     photos/*.jpg    2048 px copies of images/ (same stems), upright, for browsers
+/// Packs a bike folder into a bike-capture/1 zip for AirDrop or Files.
 enum BundleExporter {
     struct ChecklistItem: Codable {
         var id: String
@@ -18,48 +11,89 @@ enum BundleExporter {
         var done: Bool
     }
 
-    struct Manifest: Codable {
+    struct Manifest: Encodable {
         var schema = "bike-capture/1"
         var name: String
         var createdAt: Date
         var device: String
         var systemVersion: String
+        var app: String
         var mode: BikeRecord.CaptureMode
         var model: String?
         var poses: String?
         var images = "images/"
         var photos: String? = "photos/"
+        var depth: String?
         var imageCount: Int
         var checklist: [ChecklistItem]?
+
+        private enum CodingKeys: String, CodingKey {
+            case schema, name, createdAt, device, systemVersion, app, mode, model, poses, images, photos, depth, imageCount, checklist
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            try values.encode(schema, forKey: .schema)
+            try values.encode(name, forKey: .name)
+            try values.encode(createdAt, forKey: .createdAt)
+            try values.encode(device, forKey: .device)
+            try values.encode(systemVersion, forKey: .systemVersion)
+            try values.encode(app, forKey: .app)
+            try values.encode(mode, forKey: .mode)
+            try values.encode(model, forKey: .model)
+            try values.encode(poses, forKey: .poses)
+            try values.encode(images, forKey: .images)
+            try values.encodeIfPresent(photos, forKey: .photos)
+            try values.encodeIfPresent(depth, forKey: .depth)
+            try values.encode(imageCount, forKey: .imageCount)
+            try values.encodeIfPresent(checklist, forKey: .checklist)
+        }
+
+        func write(to folder: URL) throws {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(self).write(to: folder.appending(path: "manifest.json"), options: .atomic)
+        }
     }
 
     /// Long edge of the browser copies: plenty for a full-screen close-up, ~0.5 MB each.
     static let photoMaxPixels = 2048
 
     @MainActor
-    static func export(_ record: BikeRecord, library: BikeLibrary) async throws -> URL {
-        let folder = library.folder(for: record.id)
-        let fm = FileManager.default
-        let manifest = Manifest(
+    static func manifest(for record: BikeRecord, hasModel: Bool, hasPoses: Bool) -> Manifest {
+        let recording = record.mode == .recording
+        return Manifest(
             name: record.name,
             createdAt: record.createdAt,
             device: UIDevice.current.model,
             systemVersion: UIDevice.current.systemVersion,
+            app: record.app ?? AppVersion.label,
             mode: record.mode,
-            model: fm.fileExists(atPath: library.modelURL(for: record.id).path) ? "model.usdz" : nil,
-            poses: fm.fileExists(atPath: library.posesURL(for: record.id).path) ? "poses.json" : nil,
-            imageCount: library.imageCount(for: record.id),
+            model: hasModel && !recording ? "model.usdz" : nil,
+            poses: hasPoses ? "poses.json" : nil,
+            depth: recording ? "depth/" : nil,
+            imageCount: record.imageCount,
             checklist: record.checklist.isEmpty ? nil : record.checklist.map { ChecklistItem(id: $0.id, label: $0.label, done: $0.done) }
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(manifest).write(to: folder.appending(path: "manifest.json"), options: .atomic)
+    }
 
+    @MainActor
+    static func export(_ record: BikeRecord, library: BikeLibrary) async throws -> URL {
+        let folder = library.folder(for: record.id)
+        var current = record
+        current.imageCount = library.imageCount(for: record.id)
+        let recording = record.mode == .recording
+        let manifest = manifest(for: current, hasModel: library.hasModel(record.id),
+                                hasPoses: recording || FileManager.default.fileExists(atPath: library.posesURL(for: record.id).path))
         let name = safeName(record.name), id = record.id
-        // Image conversion takes seconds for hundreds of photos: keep it off the main thread.
         return try await Task.detached(priority: .userInitiated) {
-            try pack(folder: folder, id: id, name: name)
+            let poses = folder.appending(path: "poses.json")
+            if recording, !FileManager.default.fileExists(atPath: poses.path) {
+                try PosesFile(samples: RecordingFrameWriter.recoverSamples(in: folder)).write(to: poses)
+            }
+            try manifest.write(to: folder)
+            return try pack(folder: folder, id: id, name: name)
         }.value
     }
 
@@ -69,6 +103,7 @@ enum BundleExporter {
         let staging = fm.temporaryDirectory.appending(path: "export-\(id.uuidString)", directoryHint: .isDirectory)
         try? fm.removeItem(at: staging)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
         for item in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where item.lastPathComponent != "checkpoint" {
             try fm.copyItem(at: item, to: staging.appending(path: item.lastPathComponent))
         }
@@ -88,35 +123,35 @@ enum BundleExporter {
                 copyError = error
             }
         }
-        try? fm.removeItem(at: staging)
         if let coordinationError { throw coordinationError }
         if let copyError { throw copyError }
         guard let zipURL else { throw CocoaError(.fileWriteUnknown) }
         return zipURL
     }
 
-    /// JPEG copies of the HEICs, so browsers without HEIC support skip the WASM decoder. The
+    /// JPEG copies for browsers, with the long edge capped at photoMaxPixels. The
     /// thumbnail call applies the EXIF orientation to the pixels and no metadata is copied, so
     /// the JPEGs are upright with orientation 1 (no double rotation in browsers).
     static func writePhotos(from images: URL, to photos: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: photos, withIntermediateDirectories: true)
-        let heics = (try? fm.contentsOfDirectory(at: images, includingPropertiesForKeys: nil))?.filter { ["heic", "heif"].contains($0.pathExtension.lowercased()) } ?? []
+        let originals = try fm.contentsOfDirectory(at: images, includingPropertiesForKeys: nil)
+            .filter { ["heic", "heif", "jpg", "jpeg"].contains($0.pathExtension.lowercased()) }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: photoMaxPixels,
         ]
-        for heic in heics {
-            autoreleasepool { writeJPEG(heic, into: photos, options: options) }
+        for original in originals {
+            autoreleasepool { writeJPEG(original, into: photos, options: options) }
         }
     }
 
-    private static func writeJPEG(_ heic: URL, into photos: URL, options: [CFString: Any]) {
-        // A photo that fails to convert is skipped: the web side falls back to its HEIC.
-        guard let source = CGImageSourceCreateWithURL(heic as CFURL, nil),
+    private static func writeJPEG(_ original: URL, into photos: URL, options: [CFString: Any]) {
+        // A photo that fails to convert is skipped: the web side can use the original.
+        guard let source = CGImageSourceCreateWithURL(original as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return }
-        let out = photos.appending(path: heic.deletingPathExtension().lastPathComponent + ".jpg")
+        let out = photos.appending(path: original.deletingPathExtension().lastPathComponent + ".jpg")
         guard let dest = CGImageDestinationCreateWithURL(out as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
         if !CGImageDestinationFinalize(dest) { try? FileManager.default.removeItem(at: out) }
