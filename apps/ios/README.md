@@ -13,6 +13,22 @@ xcodegen generate
 open BikeCapture.xcodeproj   # pick your team under Signing & Capabilities, run on the phone
 ```
 
+## Install on your iPhone (one command)
+
+Plug the phone in (or have it on the same Wi-Fi after the first pairing), unlock it, then from the repo root:
+
+```sh
+bun run ios:install
+```
+
+It generates the project, builds and signs Bike Capture for the first available iPhone, installs it and opens it. Your
+signing settings live in `apps/ios/.local.env` (gitignored), created once:
+
+```sh
+BIKE_TEAM_ID=XXXXXXXXXX                    # Xcode → Settings → Apple Accounts → your team
+BIKE_BUNDLE_ID=com.<yourname>.bikecapture  # unique to your team
+```
+
 ## Command-line setup
 
 **Tools.** The project has no CocoaPods or Swift packages; everything comes from Apple's SDK.

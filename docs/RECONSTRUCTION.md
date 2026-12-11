@@ -105,9 +105,9 @@ node tools/reconstruct/cli.mjs ingest bike.mov -o work/bike --target 150
 node tools/reconstruct/cli.mjs ingest bike.bikecapture.zip extra-photos/ -o work/photos
 ```
 
-Use Node 22.18 or later. Video input needs `ffmpeg` and `ffprobe` on PATH. Choose a new or
-empty output directory. The CLI writes frames to `<out>/images/` and the report to
-`<out>/ingest.json`.
+Use Node 22.18 or later. Recording and video input need `ffmpeg` on PATH. Video also needs
+`ffprobe`. Choose a new or empty output directory. The CLI writes frames to `<out>/images/`
+and the report to `<out>/ingest.json`.
 
 - **MOV or MP4.** Ingest samples up to 8 frames per second at low resolution. It splits the
   clip into even time windows and keeps the sharpest candidate in each window that clears
@@ -120,13 +120,18 @@ empty output directory. The CLI writes frames to `<out>/images/` and the report 
 - **iOS capture ZIP.** Ingest copies the original `images/` files byte for byte, preserving any
   depth and gravity data in the HEICs. It copies `manifest.json` and any `poses.json` to the
   output root for one bundle or to `inputs/<input number>/` for several bundles.
+- **iOS recording ZIP.** Give the recording as the sole input. Ingest keeps every normally
+  tracked JPEG above the sharpness threshold (default 20), even if two views look alike.
+  It drops limited-tracking frames and reports both drop counts. It stages the kept frames,
+  their original depth and confidence bytes in `depth/`, and their unchanged pose samples
+  in a filtered `poses.json`. `--target` applies only to video.
 
 The report lists candidate and kept counts per input, drops by reason, and the minimum,
-maximum and mean candidate sharpness for video. It records each selected video's sample time
+maximum and mean candidate sharpness for video and recordings. It records kept frame times
 and shows the filename mapping if input photo names overlap. Bundle poses also give an
 estimated horizontal angle span based on camera headings, with the widest gap between headings.
 For the Mac backend, use the report's `ordering` value with `--ordering`. Use `sequential`
-for video-only runs and `unordered` for runs with photos or bundles.
+for video-only runs and recording bundles, and `unordered` for still photo inputs.
 
 Record at 4K and 30 fps with exposure locked if possible. Walk a slow horseshoe around
 the bike and keep it in frame. Cover the remaining side with another slow pass so adjacent views
@@ -174,8 +179,8 @@ For a dense textured mesh use OpenMVS (`InterfaceCOLMAP` → `DensifyPointCloud`
 ## One-command rebuild
 
 Run this from the repo after installing dependencies. You need Node 22.18 or later and a Mac
-that supports Apple Object Capture, running macOS 14 or later with Xcode selected. Video input also requires `ffmpeg`
-and `ffprobe`.
+that supports Apple Object Capture, running macOS 14 or later with Xcode selected. Install
+`ffmpeg` for recording bundles and video. Video also needs `ffprobe`.
 
 ```sh
 bun run rebuild -- capture.bikecapture.zip -o capture-full.bikecapture.zip
@@ -183,14 +188,23 @@ bun run rebuild -- capture.bikecapture.zip -o capture-full.bikecapture.zip
 node tools/reconstruct/cli.mjs build orbit.mov -o orbit.bikecapture.zip --target 150
 ```
 
-The command stages the original photos or selects sharp video frames, then runs RealityKit at
+The command stages original photos or selects sharp recording or video frames, then runs RealityKit at
 `full` detail. Choose `--detail reduced` for a smaller bundle, or `--detail raw` for offline
 processing or archiving. Use `--name` to set the viewer title, `--sensitivity high` for
-low-feature photos, or `--no-masking` to let background features contribute.
+low-feature photos, or `--no-masking` to let background features contribute. Use
+`--min-sharpness` to adjust the cutoff for recording or video frames.
 
 For an iPhone bundle, the rebuild keeps its name, device, capture mode, checklist, original
 photos, and browser JPEGs. It gives the new bundle its own timestamp so the viewer opens
 it as a fresh scene.
+
+A recording bundle starts with JPEGs and LiDAR data from the iPhone. In sequential mode the Mac
+passes each aligned Float32 depth map and camera-frame gravity vector to RealityKit. It masks out
+low-confidence and invalid depth pixels. RealityKit can use depth to recover metric scale.
+Use `--no-depth` to compare the same frames and gravity without LiDAR depth. Keep the source ZIP
+if you need the original ARKit poses and depth again. The rebuilt ZIP contains the new model,
+posed JPEGs and the original recording's app version, mode and checklist. [Apple's depth input reference](https://developer.apple.com/documentation/realitykit/photogrammetrysample/depthdatamap)
+
 The Mac model has its own coordinate frame. The rebuilt `poses.json` uses the Mac camera
 transforms and matches them to the original JPEGs by filename. For photos without a browser
 copy, the command makes an upright JPEG at up to 2048 pixels on the long edge.
@@ -198,8 +212,10 @@ copy, the command makes an upright JPEG at up to 2048 pixels on the long edge.
 The report at `<out>.report.json` includes the viewer's bundle-reading check, mesh triangle
 and vertex counts, X/Y/Z bounds in meters, and the number of packed textures bound to the mesh.
 It also gives the input and pose counts, Object Capture warnings, and estimated azimuth
-coverage. Texture inspection checks the asset bindings. Open the bundle to check the
-texture appearance and the completeness of thin parts such as spokes. A **usable with
+coverage. For recordings, it counts depth maps and valid pixels supplied to RealityKit
+and how many of those frames have output poses. RealityKit reports poses but exposes no
+per-pixel depth contribution. Texture inspection checks the asset bindings. Open the bundle
+to check the texture appearance and the completeness of thin parts such as spokes. A **usable with
 warnings** verdict still writes the bundle. **Failed** exits nonzero.
 
 Use `--work <dir>` to retain staged photos and checkpoints. To resume an interrupted run,
@@ -227,6 +243,8 @@ Pass `--help` to see the same options on the standalone `bike-reconstruct` execu
 | --- | --- |
 | `--images <dir>` | Folder of source photos for the Node wrapper. Pass this as the first positional argument when running `bike-reconstruct` directly. |
 | `-o <model.usdz>` | Where to write the textured USDZ. The wrapper also accepts `--out`. |
+| `--recording` | Point `--images` at a staged recording folder with `images/`, `depth/` and `poses.json`. Uses sequential ordering and gravity from ARKit. |
+| `--no-depth` | Runs the recording path with gravity and no depth input. |
 | `--backend object-capture` | Selects the wrapper's default reconstruction backend. |
 | `--detail preview\|reduced\|medium\|full\|raw` | Defaults to `full`. Use `preview` for a quick check, `full` as the web source before GLB conversion and optimization, and `raw` only for archiving. |
 | `--ordering unordered\|sequential` | Defaults to `unordered`. Use `sequential` for video frames with filenames in capture order. |
