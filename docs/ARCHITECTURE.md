@@ -214,6 +214,32 @@ shop screen). Scene, model and photo URLs must be same-origin or https.
 `src/entry.ts` loads only `present/BikePresenter.ts` for `?view=present`, so customers never
 download editing code. `&area=<hotspot id or index>` opens the link on an area.
 
+#### `bike-scenes/1` (published bikes index, `scenes/index.json`)
+
+The editor's **Bike** picker (top bar) lists the published bikes from
+`apps/web/public/scenes/index.json`:
+
+```json
+{ "schema": "bike-scenes/1",
+  "bikes": [ { "id": "demo", "name": "Demo Road Bike", "scene": "scenes/demo/scene.bike.json", "default": true } ] }
+```
+
+`parseBikeIndex` (`src/scene/bikes.ts`) treats it as untrusted: a wrong schema means no picker;
+entries are dropped when `id` is not a package id (lowercase, digits, dashes), `scene` is not exactly
+`scenes/<folder>/<file>.json` (same-origin and relative: no scheme, host, `..` or query) or the name is
+empty. Duplicate ids keep the first, names are trimmed and capped at 40 characters, at most 50 bikes,
+and exactly one is the default (the first `default: true`, else the first). Unknown keys are ignored,
+so `$comment` notes are fine.
+
+Choosing a bike opens its scene through the same path as a `?scene=` link (`App.openPublished`:
+`loadPublishedScene`, local edits win unless `?fresh`) and rewrites the URL in place to
+`?scene=<scene>` with the other parameters kept, so the address bar is the shareable link. Nothing
+local is touched: edits stay saved per scene id, captures stay in browser storage. The picker is hidden
+with fewer than two bikes and in Present mode; customer links never load it. A page without `?scene=`
+still opens the last *local* scene or the demo: published scenes are not remembered as the last scene,
+since their relative model URLs only resolve against their link. To add a bike, publish its folder
+under `scenes/<id>/` and append `{ "id", "name", "scene": "scenes/<id>/scene.bike.json" }`.
+
 #### BikePresenter controller API
 
 `mountPresenter(container, options)` (`present/BikePresenter.ts`) renders the customer view into

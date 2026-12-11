@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Page, expect, test } from './test';
 import { publishScene } from '../../../tools/publish-scene.mjs';
-import { collectErrors, fixture, modelPoint, openApp, openViaPicker, readDownload, scene, snap, tapCanvas, toast, waitForCamera, waitForModel } from './helpers';
+import { collectErrors, fixture, modelPoint, openApp, openViaPicker, readDownload, scene, snap, tapCanvas, toast, waitForCamera, waitForModel, waitReady } from './helpers';
 
 const DEMO_LINK = 'scene=scenes/demo/scene.bike.json&view=present';
 const card = (page: Page) => page.locator('.present-card');
@@ -195,6 +195,89 @@ test.describe('share package → publish-scene → ?scene', () => {
       rmSync(dir, { recursive: true, force: true });
     }
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('bike picker', () => {
+  const DEMO_BIKE = { id: 'demo', name: 'Demo Road Bike', scene: 'scenes/demo/scene.bike.json', default: true };
+  const TEST_BIKE = { id: 'test-bike', name: 'Test Bike', scene: 'scenes/test-bike/scene.bike.json' };
+  // The published index lists only the demo; this second bike (the demo's model under another id) exists only in the test.
+  async function routeBikes(page: Page, extra: object[] = []): Promise<void> {
+    const demo = JSON.parse(readFileSync(new URL('../public/scenes/demo/scene.bike.json', import.meta.url), 'utf8'));
+    await page.route('**/scenes/index.json', (route) => route.fulfill({ json: { schema: 'bike-scenes/1', bikes: [DEMO_BIKE, TEST_BIKE, ...extra] } }));
+    await page.route('**/scenes/test-bike/scene.bike.json', (route) => route.fulfill({ json: { ...demo, id: TEST_BIKE.id, name: TEST_BIKE.name } }));
+  }
+  const picker = (page: Page) => page.getByRole('combobox', { name: 'Bike' });
+  const brand = (page: Page) => page.locator('#topbar .brand strong');
+  const sceneParam = (page: Page) => new URL(page.url()).searchParams.get('scene');
+
+  test('switches between published bikes, keeps local edits and a shareable URL', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await routeBikes(page);
+    await openApp(page);
+    // No ?scene=: the demo, as before the picker existed.
+    await expect(picker(page)).toHaveValue('demo');
+    expect((await scene(page)).id).toBe('demo-road');
+    if (page.viewportSize()!.width <= 760) expect((await picker(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await snap(page, testInfo, 'bike-picker');
+
+    await picker(page).selectOption('test-bike');
+    await expect(brand(page)).toHaveText('Test Bike');
+    expect(page.url()).toContain('/?scene=scenes/test-bike/scene.bike.json&e2e');
+    await expect(picker(page)).toHaveValue('test-bike');
+    await expect(picker(page)).toBeFocused();
+    await waitForModel(page);
+
+    // A local edit to that bike survives switching away and back.
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.locator('.details input').first().fill('Test Bike, edited');
+    await page.locator('.details input').first().press('Tab');
+    await picker(page).selectOption('demo');
+    await expect(brand(page)).toHaveText('Demo Road Bike');
+    expect(sceneParam(page)).toBe('scenes/demo/scene.bike.json');
+    expect((await scene(page)).id).toBe('demo-published');
+    await picker(page).selectOption('test-bike');
+    await expect(brand(page)).toHaveText('Test Bike, edited');
+
+    // The URL is the link: a reload opens the same bike.
+    await page.reload();
+    await waitReady(page);
+    await expect(brand(page)).toHaveText('Test Bike, edited');
+    await expect(picker(page)).toHaveValue('test-bike');
+
+    // A bare URL still opens the demo, not the last published bike.
+    await openApp(page);
+    expect((await scene(page)).id).toBe('demo-road');
+    await expect(picker(page)).toHaveValue('demo');
+    await page.getByRole('button', { name: 'Present', exact: true }).click();
+    await expect(picker(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a bike that fails to load leaves the open one and the URL alone', async ({ page }) => {
+    await routeBikes(page, [{ id: 'gone', name: 'Gone Bike', scene: 'scenes/gone/scene.bike.json' }]);
+    await page.route('**/scenes/gone/scene.bike.json', (route) => route.fulfill({ status: 404, body: 'nope' }));
+    await openApp(page);
+    const url = page.url();
+    await picker(page).selectOption('gone');
+    await expect(toast(page)).toContainText('Could not load scene scenes/gone/scene.bike.json (404)');
+    await expect(picker(page)).toHaveValue('demo');
+    expect(page.url()).toBe(url);
+    expect((await scene(page)).id).toBe('demo-road');
+  });
+
+  test('a local scene shows as its own entry; one published bike hides the picker', async ({ page }) => {
+    await routeBikes(page);
+    await openApp(page);
+    await openViaPicker(page, fixture('bike.glb'));
+    await waitForModel(page);
+    await expect(picker(page).locator('option:checked')).toHaveText((await scene(page)).name);
+    await page.unroute('**/scenes/index.json');
+    const index = page.waitForResponse('**/scenes/index.json');
+    await openApp(page);
+    await index;
+    await expect(brand(page)).toBeVisible();
+    await expect(page.locator('.bike-picker')).toHaveCount(0);
   });
 });
 

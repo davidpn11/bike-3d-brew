@@ -1,3 +1,4 @@
+import { type PublishedBike, currentBike, loadBikeIndex } from '../scene/bikes';
 import { viewForPoint } from '../scene/camera';
 import { shouldAutoOrient } from '../scene/orient';
 import { type CaptureBundle, bundleNameOf, captureModelRef, looksLikeZip, readCaptureBundle, sceneFromCapture } from '../scene/capture';
@@ -36,7 +37,7 @@ import {
   parseScene,
 } from '../scene/schema';
 import { cleanSpecs, specsForEdit } from '../scene/specs';
-import { type Published, type SharePackageInput, type ViewParams, publishedPhotoUrls, shareOption } from '../scene/share';
+import { type Published, type SharePackageInput, type ViewParams, loadPublishedScene, publishedPhotoUrls, readViewParams, shareOption, withSceneParam } from '../scene/share';
 import type { SceneStore } from '../scene/store';
 import { requestPersistence } from '../storage/backends';
 import { sourceToModelRoot } from '../viewer/captureSpace';
@@ -82,6 +83,8 @@ export class App {
   private shareDialog = new ShareDialog();
   /** The published scene this page was opened with (`?scene=`), for the share link. */
   published: Published | null = null;
+  /** The site's published bikes (`scenes/index.json`), for the Bike picker. */
+  bikes: PublishedBike[] = [];
   private pins: PinLayer;
   /** Dropped model files by filename, so scenes can reference them by name. */
   private modelFiles = new Map<string, string>();
@@ -125,6 +128,20 @@ export class App {
     this.bindStage();
     this.bindKeys();
     void this.refreshStored();
+    void loadBikeIndex(location.href).then((bikes) => {
+      this.bikes = bikes;
+      if (bikes.length > 1) this.renderTopbar(this.store.scene);
+    });
+  }
+
+  /** Opens a published scene (`?scene=`, the Bike picker). Local edits to it win unless `fresh`; customers get present/customer.ts instead. */
+  async openPublished(param: string, fresh = false): Promise<void> {
+    const { scene, href } = await loadPublishedScene(param, location.href);
+    // Its relative model and photo URLs resolve against the scene; another folder's `model.glb` is another model.
+    if (href !== this.baseUrl) this.loadedModelKey = '';
+    this.baseUrl = href;
+    this.published = { param, scene };
+    await this.open(fresh ? scene : (this.store.saved(scene.id) ?? scene));
   }
 
   /** Loads the scene's model (if changed) and syncs everything to the store. */
@@ -328,10 +345,42 @@ export class App {
     );
     this.els.topbar.replaceChildren(
       brand,
+      ...(this.bikes.length > 1 && this.mode !== 'present' ? [this.bikePicker(scene)] : []),
       modes,
       bg,
       menu,
     );
+  }
+
+  /** Switches between the published bikes; a local scene shows as an extra, unselectable entry. */
+  private bikePicker(scene: BikeScene): HTMLElement {
+    const current = currentBike(this.bikes, this.published, scene, location.href);
+    const select = h(
+      'select',
+      {
+        onchange: () => {
+          const bike = this.bikes.find((b) => b.id === select.value);
+          if (bike) void this.pickBike(bike, select);
+        },
+      },
+      current ? null : h('option', { value: '', selected: true, disabled: true }, scene.name),
+      ...this.bikes.map((b) => h('option', { value: b.id, selected: b === current }, b.name)),
+    );
+    return h('label', { class: 'bike-picker', title: 'Show another published bike' }, h('span', {}, 'Bike'), select);
+  }
+
+  private async pickBike(bike: PublishedBike, select: HTMLSelectElement): Promise<void> {
+    select.disabled = true;
+    try {
+      await this.openPublished(bike.scene, readViewParams(location.search).fresh);
+      // Replace, not push: Back would change the URL without reopening the bike.
+      history.replaceState(history.state, '', withSceneParam(location.href, bike.scene));
+    } catch (err) {
+      this.toast(err instanceof Error ? err.message : String(err), 'error', 8000);
+    }
+    // The top bar re-rendered (or must, to show the bike still open): keep keyboard focus on the picker.
+    this.renderTopbar(this.store.scene);
+    this.els.topbar.querySelector<HTMLSelectElement>('.bike-picker select')?.focus();
   }
 
   /** Snapshot / turntable menu, built once so its choices survive top-bar re-renders. */
