@@ -1,26 +1,32 @@
+import AVFAudio
 import XCTest
 @testable import BikeCapture
 
 final class VoiceCuesTests: XCTestCase {
-    func testFeedbackDropsWhileSpeakingAndKeepsBothCooldowns() {
+    func testSameClipHasSixSecondCooldown() {
         var cues = VoiceCues()
-        let slow = "Slow down"
-        let back = "Move back from the bike"
-        XCTAssertNil(cues.select(.guidance([slow]), at: 0, isSpeaking: true))
-        XCTAssertEqual(cues.select(.guidance([slow]), at: 1, isSpeaking: false), slow)
-        XCTAssertNil(cues.select(.guidance([back]), at: 3.9, isSpeaking: false))
-        XCTAssertEqual(cues.select(.guidance([slow, back]), at: 4, isSpeaking: false), back)
-        XCTAssertEqual(cues.select(.guidance([slow]), at: 7, isSpeaking: false), slow)
+        XCTAssertTrue(cues.canPlay(.slowDown, at: 1, current: nil))
+        cues.markPlayed(.slowDown, at: 1)
+        XCTAssertFalse(cues.canPlay(.slowDown, at: 6.99, current: nil))
+        XCTAssertTrue(cues.canPlay(.slowDown, at: 7, current: nil))
+        XCTAssertTrue(cues.canPlay(.moveBack, at: 2, current: nil))
     }
 
-    func testPhasePromptsCanInterruptAndHavePerPhraseCooldowns() {
-        var cues = VoiceCues()
-        let fit = cues.select(.fitBox, at: 0, isSpeaking: true)
-        XCTAssertEqual(fit, "Fit the box around the bike.")
-        XCTAssertEqual(cues.select(.pass(CaptureGuide.passes[0]), at: 1, isSpeaking: true),
-                       "Pass 1, hub height. \(CaptureGuide.horseshoePath)")
-        XCTAssertEqual(cues.select(.pass(nil), at: 2, isSpeaking: true), CaptureGuide.passesDone)
-        XCTAssertNil(cues.select(.fitBox, at: 5.9, isSpeaking: false))
-        XCTAssertEqual(cues.select(.fitBox, at: 6, isSpeaking: false), fit)
+    func testOnlyHigherPriorityClipsCanInterrupt() {
+        let cues = VoiceCues()
+        XCTAssertFalse(cues.canPlay(.moveBack, at: 0, current: .slowDown))
+        XCTAssertFalse(cues.canPlay(.slowDown, at: 0, current: .passHub))
+        XCTAssertTrue(cues.canPlay(.trackingLost, at: 0, current: .passHub))
+        XCTAssertTrue(cues.canPlay(.stop, at: 0, current: .trackingLost))
+        XCTAssertFalse(cues.canPlay(.trackingBack, at: 0, current: .stop))
+    }
+
+    @MainActor
+    func testAllClipsAreBundledAndDecodable() throws {
+        for clip in VoiceCues.Clip.allCases {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: clip.rawValue, withExtension: "m4a", subdirectory: "Voice"))
+            let player = try AVAudioPlayer(contentsOf: url)
+            XCTAssertGreaterThan(player.duration, 0, clip.rawValue)
+        }
     }
 }

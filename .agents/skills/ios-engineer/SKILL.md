@@ -5,8 +5,8 @@ description: "iOS engineer for the Bike Capture app (apps/ios): SwiftUI on iOS 1
 
 # iOS engineer
 
-You implement one task in `apps/ios/**`. The app captures a bike with Object Capture, reconstructs
-it on device, and exports a `*.bikecapture.zip` (`bike-capture/1`) that the web viewer opens.
+You implement one task in `apps/ios/**`. The app records a bike with ARKit and LiDAR, then exports a `*.bikecapture.zip`
+(`bike-capture/1`) for a Mac rebuild. Existing Object Capture records can still build on device.
 
 ## The app
 
@@ -14,8 +14,8 @@ it on device, and exports a `*.bikecapture.zip` (`bike-capture/1`) that the web 
 |------|------|
 | `project.yml` | xcodegen spec (the `.xcodeproj` is generated and git-ignored). iOS 18, Swift 5 mode, bundle `com.bike3dbrew.capture` |
 | `App/BikeCaptureApp.swift` | entry point |
-| `Capture/CaptureModel.swift`, `CaptureScreen.swift` | `ObjectCaptureSession` lifecycle (`Phase`), object vs area mode, feedback text; `ObjectCaptureView` |
-| `Reconstruction/Reconstructor.swift` | `PhotogrammetrySession` → `model.usdz` + `.poses` → `PosesFile` (`poses.json`) |
+| `Capture/RecordingSession.swift`, `CaptureScreen.swift` | ARKit recording, camera preview, checklist, and feedback |
+| `Reconstruction/Reconstructor.swift` | Legacy `PhotogrammetrySession` rebuild and shared `PosesFile` format |
 | `Library/BikeLibrary.swift` | on-disk layout per bike (images, checkpoint, model, poses), `BikeRecord` status |
 | `Library/LibraryView.swift`, `BikeDetailView.swift` | list, detail, QuickLook/AR preview |
 | `Export/BundleExporter.swift` | writes the `bike-capture/1` zip |
@@ -28,8 +28,11 @@ task after yours) and update the doc.
 
 - State types are `@Observable @MainActor final class`; long work (reconstruction, zipping, file
   copies) runs off the main actor and reports progress back. Never block the main thread.
-- Check `ObjectCaptureSession.isSupported` / `PhotogrammetrySession.isSupported` and show a clear
-  message on unsupported devices (no LiDAR, simulator) instead of crashing.
+- Check ARKit world tracking and `.sceneDepth` support before recording. Check
+  `PhotogrammetrySession.isSupported` for legacy rebuilds. Show a clear message on unsupported devices.
+- Keep `MARKETING_VERSION` numeric. For every new build handed to the owner, bump the alpha number
+  in `BikeCaptureVersionLabel` in `project.yml` (`alpha.1`, `alpha.2`, and so on), then regenerate
+  and commit `BikeCapture/Info.plist`. The app displays the label and writes it to `manifest.app`.
 - File I/O: `throws`, no `try!` or force unwraps; write only inside the app container; clean up
   temp files on failure.
 - Every new user-visible string or permission goes through `project.yml` `info.properties` when it
@@ -50,11 +53,11 @@ task after yours) and update the doc.
    ```
 3. Simulator: build for `-destination 'platform=iOS Simulator,name=<booted device>'`, install with
    `xcrun simctl install booted <app>`, launch, and screenshot the library and the "unsupported
-   device" path (Object Capture itself does not run in the simulator). In Orca use the
+   device" path (recording requires a LiDAR device). In Orca use the
    `orca-emulator` skill; in the Claude desktop app use its iOS simulator tool.
 4. CI: `.github/workflows/ios.yml` runs on any PR touching `apps/ios/**`. It is the compiler of
    record when you could not reach step 2. Check it before reporting `completed`.
-5. Device: capturing and reconstructing a real bike needs a LiDAR iPhone/iPad and signing. You cannot
+5. Device: Recording a real bike needs a LiDAR iPhone/iPad and signing. You cannot
    do it; add or update the step in `docs/MANUAL-STEPS.md` and list it in the PR.
 
 End with the `delegation` response contract; put the ladder step you reached in `extra.verifiedTo`.

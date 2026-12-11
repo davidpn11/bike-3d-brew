@@ -6,6 +6,7 @@ merges the stack to `main`, the Unreleased block becomes a dated release.
 ## Unreleased
 
 ### Added
+- iOS 0.1.0-alpha.0, continuous recording: the app no longer relies on Object Capture's own shots; one ARKit session records posed JPEG frames with LiDAR depth and confidence for the whole walk (≈2 frames/s, 4K where available, a shutter for close-ups) until you tap Finish or Cancel, and exports them as `bike-capture/1` `mode: "recording"` for the Mac rebuild. Voice cues are pre-generated clips (macOS `say`) played with AVAudioPlayer; the version label shows bottom-left and bumps per build (alpha.1, alpha.2, …). (#47)
 - One-command rebuild: `bun run rebuild -- <capture.bikecapture.zip | video | photos> -o bike.bikecapture.zip` rebuilds the model at full detail on the Mac and checks it (opens in the viewer’s reader, triangles, textures, size in meters, photos used, close-ups) before you open it. (#46)
 - `ingest`: `node tools/reconstruct/cli.mjs ingest <video|folder|bundle…> -o <dir>` picks sharp, distinct frames from video (blurry and near-duplicate frames dropped), keeps iPhone HEICs byte-for-byte, and writes an `ingest.json` report. (#45)
 - Mac reconstruction: `node tools/reconstruct/cli.mjs reconstruct --images <dir> -o model.usdz` runs Apple Object Capture (PhotogrammetrySession) on the Mac at preview…raw detail, reading iPhone HEICs with their LiDAR depth, and can write the camera poses as `bike-poses/1`. (#44)

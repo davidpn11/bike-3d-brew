@@ -1,0 +1,15 @@
+start	Recording started.
+stop	Recording stopped.
+passHub	First pass, hub height. Walk slowly around the front.
+passSaddle	Second pass, saddle height. Walk slowly around the front.
+passTop	Third pass, hold the phone high and look down.
+slowDown	Slow down.
+moveCloser	Move closer.
+moveBack	Move back.
+keepInView	Keep the bike in view.
+trackingLost	Tracking lost. Hold still.
+trackingBack	Tracking back.
+closeUpSaved	Close-up saved.
+passDone	Pass done.
+allPassesDone	All passes done. Do the close-ups, or finish.
+lowStorage	Low storage.

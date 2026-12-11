@@ -1,20 +1,12 @@
 # Demo: capture a real bike and view it in 3D
 
-From the iPhone app to the web viewer, step by step. It takes about an hour the first time: 30 minutes of setup,
-15 minutes of capture, a few minutes for the phone to build the model, then the viewer.
-
-**How capture works.** The app does not record a video. Apple's Object Capture takes photos **automatically**
-while you walk slowly around the bike, and the phone builds the 3D model itself. Nothing is processed on a
-server. If you have a video, rebuild it on the Mac with the command in
-[the last section](#if-you-only-have-a-video).
-
-**First time on a real device.** The app has only been compiled by CI so far. If a step fails, copy the exact
-error into Claude Code or Codex in this repo ("the iOS app fails with: …") and the `ios-engineer` fixes it.
+Record the bike on your iPhone, rebuild the model on your Mac, and open the result in the web viewer.
+The phone saves camera frames with LiDAR depth and camera poses throughout your walk. If you already
+have a video of the bike, follow the [video rebuild instructions](#if-you-only-have-a-video).
 
 ## What you need
 
-- **An iPhone Pro with LiDAR** (12 Pro or any later Pro / Pro Max) on **iOS 18 or newer**. Object Capture
-  needs LiDAR, so a non-Pro iPhone will not work.
+- **An iPhone Pro with LiDAR** (12 Pro or any later Pro / Pro Max) on **iOS 18 or newer**.
 - **A Mac with Xcode 16 or newer.** Xcode is free on the Mac App Store. It is about 10 GB, so start the download
   first.
 - A **USB-C cable** for the first install, and your **Apple ID**. A free account works; a paid developer account
@@ -53,37 +45,28 @@ With a free Apple ID the app stops opening after **7 days**. Plug the phone in a
 
 ## 2. Capture the bike
 
-**Before you start:**
-- A trainer or stand can anchor the rear wheel. Leave room to walk around both sides and the front.
-  Expect less coverage behind the bike.
-- Use a matte floor, with no mirrors or glass behind the bike.
-- Use soft, even light: overcast outdoors, or a bright room with no hard shadows.
-- Shiny paint and chrome come out poorly. A polarizing filter and diffuse light help; use a dulling spray only
-  if the bike's owner agrees.
-- **The bike must not move.** Object Capture tracks the phone against the room, so a turntable does not work.
+Set the bike on a matte floor and leave room around both sides and the front. A trainer or stand
+can anchor the rear wheel. Use soft, even light. A polarizing filter can help with reflections.
+Keep the bike still while you walk around it.
 
-**In the app:**
-1. Tap **+** and give the bike a name.
-2. Choose **Object mode**, which removes the background automatically. Use **Area mode** only if the app
-   cannot find the bike; you then crop it later in the viewer.
-3. In Object mode, fit the box around the whole bike, including the wheels and bars. Keep the stand
-   outside the box, or crop it out later. Tap **Start capture**.
-4. Make three horseshoe passes at hub height, at saddle height, and from above. For each one, start
-   beside the rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on
-   the other side. Tap **✓ Pass … done** or check the corresponding **Checklist** row to record its
-   shot count. Tap a checked row to undo it. Check off your close-ups of the fork crown, dropouts,
-   rear derailleur, and cockpit in the same list.
-5. Listen for directions and feedback such as “Slow down” or “Move closer to the bike.” Tap the
-   speaker icon to mute or unmute the cues. Aim for **100–200 shots** in **10–15 minutes**.
-   **Finish** stays available during capture and asks for confirmation below 20 shots.
-6. Tap **Finish**, then **Build 3D model**. Keep the app open and in the foreground; it takes a few minutes.
-7. Check the result with **View in 3D / AR**.
+1. Tap **+**, give the bike a name, then tap **Start recording**. The version label stays at the
+   bottom left. Check it when installing a new alpha build.
+2. Make three horseshoe passes at hub height, at saddle height, and from above. Start beside the rear
+   wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
+   Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
+3. The app saves up to two frames per second as you move, along with LiDAR depth and camera poses.
+   If it loses tracking, saving pauses until tracking returns. Read the reason on screen. The app
+   plays recorded instructions and feedback by default. Tap the speaker icon to mute or unmute.
+4. Tap **Close-up** for an extra shot of the fork crown, dropouts, rear derailleur, or cockpit. Check
+   off each part yourself.
+5. Tap **Finish** to save the recording. The app asks for confirmation below 20 frames. **Cancel**
+   also keeps any frames already saved. The bike detail screen shows **Rebuild on the Mac**.
 
 ## 3. Get the capture onto your Mac
 
 1. In the app, open the bike → **Export capture bundle**.
-2. **AirDrop** it to your Mac. It lands in Downloads as `<name>.bikecapture.zip`. The zip holds `model.usdz`,
-   `poses.json`, the photos and a manifest.
+2. **AirDrop** it to your Mac. It lands in Downloads as `<name>.bikecapture.zip`. The zip holds the JPEG frames,
+   LiDAR depth and confidence, camera poses, and a manifest.
 
 **Never commit the capture to this repo**, not even your own bike (AGENTS.md: generated fixtures only). Keep
 it in Downloads or another folder outside the repo.
