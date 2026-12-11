@@ -272,7 +272,11 @@ test.describe('bike picker', () => {
     await openViaPicker(page, fixture('bike.glb'));
     await waitForModel(page);
     await expect(picker(page).locator('option:checked')).toHaveText((await scene(page)).name);
+    // A one-bike index of its own: the published one lists real bikes too, so it can't be relied on here.
     await page.unroute('**/scenes/index.json');
+    await page.route('**/scenes/index.json', (route) =>
+      route.fulfill({ json: { schema: 'bike-scenes/1', bikes: [{ id: 'demo', name: 'Demo Road Bike', scene: 'scenes/demo/scene.bike.json', default: true }] } }),
+    );
     const index = page.waitForResponse('**/scenes/index.json');
     await openApp(page);
     await index;
