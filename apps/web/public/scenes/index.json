@@ -1,7 +1,16 @@
 {
   "schema": "bike-scenes/1",
-  "$comment": "Bike picker list (docs/ARCHITECTURE.md). Once scenes/bombtrack-hook/ is published, add after the demo: { \"id\": \"bombtrack-hook\", \"name\": \"Bombtrack Hook\", \"scene\": \"scenes/bombtrack-hook/scene.bike.json\" }",
   "bikes": [
-    { "id": "demo", "name": "Demo Road Bike", "scene": "scenes/demo/scene.bike.json", "default": true }
+    {
+      "id": "demo",
+      "name": "Demo Road Bike",
+      "scene": "scenes/demo/scene.bike.json",
+      "default": true
+    },
+    {
+      "id": "bombtrack-hook",
+      "name": "Bombtrack Hook",
+      "scene": "scenes/bombtrack-hook/scene.bike.json"
+    }
   ]
 }

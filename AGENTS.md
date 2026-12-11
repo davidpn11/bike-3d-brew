@@ -63,7 +63,9 @@ build it locally first (see the `ios-engineer` skill).
 - Untrusted input (imported JSON, URLs, bundles) goes through a validating parser (`parseScene`).
 - Every storage access is wrapped in try/catch (private mode, quotas).
 - Match the existing code style (2-space TS, Prettier-ish 160 cols, sparse comments that explain *why*).
-- Never commit real customer captures, photos or secrets. Generated fixtures only.
+- Never commit real customer captures, photos or secrets. Generated fixtures only. Exception: bikes the owner explicitly
+  publishes for the demo site live in `apps/web/public/scenes/<id>/` as a web model + `scene.bike.json` only (no capture
+  photos, depth or poses: they show where the bike was recorded) and are listed in `scenes/index.json`.
 
 ## Agents: who does what
 
