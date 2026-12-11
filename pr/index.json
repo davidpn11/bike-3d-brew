@@ -1,5 +1,12 @@
 [
   {
+    "number": 50,
+    "title": "Docs: why the first real bike looks like melted wax, and how to fix it",
+    "branch": "claude/capture-quality",
+    "sha": "9bfddde",
+    "updatedAt": "2026-12-11T17:09:24-06:00"
+  },
+  {
     "number": 49,
     "title": "[roadmap] Real bike on the site: Bombtrack Hook + bike picker",
     "branch": "claude/bike-picker",
