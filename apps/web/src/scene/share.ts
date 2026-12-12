@@ -106,12 +106,21 @@ export function checkPublishedScene(scene: BikeScene, sceneHref: string, pageHre
 
 // ---------------------------------------------------------------- the link
 
+/** Readable links: `scene=scenes/x/scene.bike.json`, not `scenes%2Fx%2F…`. */
+const q = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/').replace(/%3A/g, ':');
+
 /** The customer link for a published scene: the app page with `?scene=…&view=present`. */
 export function shareLink(pageHref: string, sceneParam: string, extra: Record<string, string> = {}): string {
   const u = new URL(pageHref);
-  const q = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/').replace(/%3A/g, ':');
   const params = [`scene=${q(sceneParam)}`, 'view=present', ...Object.entries(extra).map(([k, v]) => `${q(k)}=${q(v)}`)];
   return `${u.origin}${u.pathname}?${params.join('&')}`;
+}
+
+/** This page showing another published scene: `?scene=` replaced, every other parameter kept (the Bike picker's URL). */
+export function withSceneParam(pageHref: string, sceneParam: string): string {
+  const u = new URL(pageHref);
+  const rest = [...u.searchParams].filter(([k]) => k !== 'scene').map(([k, v]) => (v ? `${q(k)}=${q(v)}` : q(k)));
+  return `${u.origin}${u.pathname}?${[`scene=${q(sceneParam)}`, ...rest].join('&')}${u.hash}`;
 }
 
 /** Deterministic JSON (sorted keys, undefined dropped): "is this still the published scene?" */

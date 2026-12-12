@@ -1,7 +1,7 @@
 import './styles.css';
 import './ui/present.css';
 import { type Annotation, type BikeScene, type Hotspot, SCHEMA } from './scene/schema';
-import { checkSceneUrl, loadPublishedScene, readViewParams } from './scene/share';
+import { readViewParams } from './scene/share';
 import { SceneStore, safeLocalStorage } from './scene/store';
 import { openCaptureCache } from './storage/backends';
 import { App } from './ui/app';
@@ -18,26 +18,22 @@ const viewer = new Viewer($('viewport'));
 const params = new URLSearchParams(location.search);
 const view = readViewParams(location.search);
 const sceneUrl = view.scene;
-// An invalid ?scene= is reported by boot(); until then the page itself is the base.
-let sceneHref: string | null = null;
-try {
-  sceneHref = sceneUrl ? checkSceneUrl(sceneUrl, location.href) : null;
-} catch {
-  /* reported below */
-}
-const baseUrl = sceneHref ?? location.href;
 
 const store = new SceneStore(emptyDemo(), storage);
+// Never rejects: no usable storage just means captures must be re-dropped after a reload.
+const cache = openCaptureCache().catch(() => null);
+// The page is the base until app.openPublished() loads a `?scene=` (or the Bike picker another one).
+const app = new App(store, viewer, { topbar: $('topbar'), stage: $('stage'), panel: $('panel') }, location.href, cache);
 store.subscribe((s) => {
+  // Published scenes reopen through their link (`?scene=`, the Bike picker), so a bare URL keeps showing
+  // the last local scene or the demo: without the link's base, a published model URL would not resolve.
+  if (app.published?.scene.id === s.id) return;
   try {
     storage?.setItem(LAST_KEY, s.id);
   } catch {
     /* ignore */
   }
 });
-// Never rejects: no usable storage just means captures must be re-dropped after a reload.
-const cache = openCaptureCache().catch(() => null);
-const app = new App(store, viewer, { topbar: $('topbar'), stage: $('stage'), panel: $('panel') }, baseUrl, cache);
 document.body.dataset.mode = 'view';
 app.configure(view);
 
@@ -46,18 +42,14 @@ app.configure(view);
 const testHook = import.meta.env.DEV || params.has('e2e') ? { app, store, viewer, pivotAt: (x: number, y: number) => viewer.pivotAt(x, y), ready: false } : null;
 if (testHook) (window as unknown as { __bike: typeof testHook }).__bike = testHook;
 
-boot()
-  .catch((err) => app.toast(err instanceof Error ? err.message : String(err), 'error', 0))
-  .finally(() => {
-    if (testHook) testHook.ready = true;
-  });
+// Ready once the scene is open and the Bike picker has settled the top bar (it can resize the stage on phones).
+Promise.all([boot().catch((err) => app.toast(err instanceof Error ? err.message : String(err), 'error', 0)), app.bikesLoaded]).finally(() => {
+  if (testHook) testHook.ready = true;
+});
 
 async function boot(): Promise<void> {
   if (sceneUrl) {
-    const { scene: remote } = await loadPublishedScene(sceneUrl, location.href);
-    app.published = { param: sceneUrl, scene: remote };
-    // Local edits to a published scene win until the user exports them (customers get present/customer.ts instead).
-    await app.open(view.fresh ? remote : (SceneStore.restore(remote.id, storage) ?? remote));
+    await app.openPublished(sceneUrl, view.fresh);
   } else {
     const lastId = storage?.getItem(LAST_KEY);
     const saved = lastId ? SceneStore.restore(lastId, storage) : null;
