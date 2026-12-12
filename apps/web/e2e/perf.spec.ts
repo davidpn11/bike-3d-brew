@@ -133,3 +133,25 @@ for (const [file, extension] of [
     expect(errors).toEqual([]);
   });
 }
+
+// The published bike from tools/reconstruct/web-model.mjs: real Basis (ETC1S color and AO, UASTC normals) through
+// the built site's transcoder, with the baked normal and occlusion maps on the material.
+test('the published Bombtrack Hook renders with its compressed color, normal and AO maps', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openApp(page, 'scene=scenes/bombtrack-hook/scene.bike.json');
+  await expect(page.locator('#topbar .brand strong')).toHaveText('Bombtrack Hook');
+  await page.waitForFunction(() => window.__bike!.viewer.modelTriangles > 100_000, null, { timeout: 60_000 });
+  const maps = await page.evaluate(() => {
+    const found: Record<string, { compressed: boolean; uv: number }> = {};
+    window.__bike!.viewer.modelRoot.traverse((o) => {
+      const material = (o as import('three').Mesh).material as import('three').MeshStandardMaterial | undefined;
+      for (const key of ['map', 'normalMap', 'aoMap'] as const) {
+        const texture = material?.[key];
+        if (texture) found[key] = { compressed: !!(texture as import('three').CompressedTexture).isCompressedTexture, uv: texture.channel };
+      }
+    });
+    return found;
+  });
+  expect(maps).toEqual({ map: { compressed: true, uv: 0 }, normalMap: { compressed: true, uv: 0 }, aoMap: { compressed: true, uv: 0 } });
+  expect(errors).toEqual([]);
+});

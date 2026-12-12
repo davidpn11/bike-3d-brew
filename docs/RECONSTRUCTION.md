@@ -57,8 +57,9 @@ Notes:
    then package to `bike-capture/1` with `poses.json` from the `.poses` request). It is free, gives the
    best masked, textured mesh for this object class, and works with photos from any camera and
    with frames pulled from a video. iOS recordings rebuild at a dense `.custom` detail inside an automatic bike box
-   ([below](#recordings-dense-mesh-bike-box-high-confidence-depth)); other photo sets at `.full`. The web step
-   simplifies the result for phones.
+   ([below](#recordings-dense-mesh-bike-box-high-confidence-depth)); other photo sets at `.full`. For the sharpest web
+   model, rebuild at `.raw` (551k triangles in the box on the Bombtrack Hook) and run [`web-model.mjs`](#web-model),
+   which simplifies it and bakes normal and AO maps.
 2. **Fallback: COLMAP + OpenMVS in Docker** (Linux / CI / a rented GPU box) for when no Mac is
    available: same `ingest` → `reconstruct` → `package` flow, plus mesh cropping to the bike.
    Expect worse wheels and paint.
@@ -313,6 +314,50 @@ still repeated preprocessing and image alignment, so it doesn't save time across
 finished RealityKit with exactly the same settings (`run-*/settings.json`), that model and its poses: a run
 that failed after RealityKit, or a re-package, takes seconds instead of 20 minutes. Re-packaging the
 Bombtrack Hook that way took 31 s. Other settings reconstruct again.
+
+## Web model
+
+`tools/reconstruct/web-model.mjs` turns a dense rebuild (a `raw` or high `.custom` USDZ, or a GLB) into the
+model the site publishes: sharp up close, light enough for a phone. It needs Blender (`/Applications/Blender.app`,
+`--blender <path>` or `BLENDER`) and, for KTX2, Basis Universal's `basisu` (`brew install basis_universal`).
+
+```sh
+node tools/reconstruct/web-model.mjs model.usdz bike.glb --params crop.json        # 150k triangles, KTX2
+node tools/reconstruct/web-model.mjs model.usdz bike.glb --triangles 100000 --work /tmp/wm   # keep the maps
+```
+
+What it does (Blender part: `tools/reconstruct/web-model/bake.py`):
+
+1. **Crop and stand up.** `crop.json` (all optional) holds a `transform` `{R, t}` from the file's frame to the
+   bike frame (x forward, y up, z drive side; `R` may carry a uniform scale), a `box` `{min, max}` in that frame
+   (so an oriented box of the input), a `ground` height below which triangles are dropped, and
+   `keepNear` `{model, distance}`: keep only what lies within `distance` meters of an earlier model in the bike
+   frame, which re-uses a crop that was already checked. Small loose pieces go (`minComponent`, default 2% of
+   the largest). The result is centred on X/Z with its lowest point on y = 0.
+2. **Simplify** to `--triangles` (default 150k) with Blender's edge-collapse decimation, after welding the
+   importer's UV-seam splits. UVs are thrown away first, so seams don't constrain the silhouette.
+3. **New bike-only atlas and bakes.** Smart UV Project, then a tight pack (2 px gutters at the color size).
+   From the dense mesh: base color at `--color-size` (4096²), a tangent-space normal map at `--normal-size`
+   (2048²; the dense mesh's 3 mm edges are already resolved at ~1 mm per texel), and ambient occlusion at
+   `--ao-size` (2048², 15 cm reach). Rays start 4 mm out from the simplified surface; texels that missed get a
+   second pass from 16 mm out. Normals still turned more than 84° are flattened, and AO is computed on the
+   simplified mesh itself, ignoring texels occluded within 2 mm (thin rotors and chainrings rebuilt as
+   overlapping layers): both used to show up as black blotches.
+4. **Encode** with `tools/optimize-glb.mjs`: KTX2 per texture use (UASTC for the normal map, ETC1S for color
+   and AO, all with mips), Meshopt geometry, tangents kept. It prints the download size and the GPU memory a
+   phone needs for the textures; `--textures png` skips KTX2.
+
+The work directory keeps `job.json`, the low mesh, the three PNG maps, `report.json` (triangles at each step,
+atlas use, re-baked texels) and `summary.json` (adds download bytes and per-texture GPU memory).
+
+Measured on the Bombtrack Hook (`raw` rebuild, 1.27M triangles, 471k on the bike; Blender 5.1 on an M4 Pro,
+about 100 s): see [CAPTURE-QUALITY.md](CAPTURE-QUALITY.md#web-model-v2-measured). 100k, 150k and 250k
+triangles looked the same at the close views once the normal map was on (250k used less of the atlas, 35%, and
+baked one bad patch), so 150k is the default.
+
+Known limits: Blender's packer fills about 40% of the atlas on a photogrammetry mesh (56% with no gutters), so
+a 4096² atlas gives the bike ~0.5 mm per texel, not the 0.4 mm a tighter packer (xatlas) would. Dense rebuilds
+have no roughness map: the material gets a constant `roughness` (crop.json, default 0.6).
 
 ## Object Capture on the Mac
 

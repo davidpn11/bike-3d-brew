@@ -30,17 +30,24 @@ node tools/optimize-glb.mjs model.glb model-phone.glb                    # dedup
 node tools/optimize-glb.mjs model.glb model-phone.glb --simplify 0.5     # also halve the triangles
 node tools/optimize-glb.mjs model.glb model-phone.glb --compress draco   # Draco instead of Meshopt
 node tools/optimize-glb.mjs model.glb model-phone.glb --textures webp --max-texture 2048
-node tools/optimize-glb.mjs model.glb model-phone.glb --textures ktx2    # needs KTX-Software's toktx
+node tools/optimize-glb.mjs model.glb model-phone.glb --textures ktx2    # needs basisu (brew install basis_universal)
 ```
+
+For a dense rebuild, `tools/reconstruct/web-model.mjs` does more: crop, simplify, bake a new atlas with normal and
+AO maps, then this step ([RECONSTRUCTION.md](RECONSTRUCTION.md#web-model)).
 
 - **Meshopt** (default) decodes fastest and has the smallest decoder; **Draco** compresses geometry
   harder but costs a ~190 KB WASM download and slower decoding.
 - `--simplify <ratio>` (meshoptimizer's simplifier, `--error` as a fraction of the mesh radius,
   default 0.001) is the decimation step for phones: Object Capture's `.full` detail is far more than a
   6" screen shows.
-- `--textures webp|--max-texture` use sharp (installed with glTF Transform). `ktx2` (ETC1S) keeps
-  textures compressed in GPU memory (a 4096² texture: 64 MB as RGBA8, 8–16 MB transcoded to ETC2, ASTC or BC7), the
-  biggest memory win on phones, and needs `toktx` on PATH.
+- `--textures webp|--max-texture` use sharp (installed with glTF Transform). `ktx2` keeps
+  textures compressed in GPU memory (a 4096² texture with mips: 85 MB as RGBA8, 11 MB as ETC2, 21 MB as ASTC or
+  BC7), the biggest memory win on phones. With Basis Universal's `basisu` on PATH it encodes per texture use:
+  UASTC for normal maps (ETC1S blocks show up as facets in the lighting), ETC1S for color, occlusion and
+  metallic-roughness, all with mips. Without `basisu` it falls back to KTX-Software's `toktx` (ETC1S for all).
+- The summary line ends with the textures' GPU memory on a phone (RGBA8 for PNG/JPEG/WebP; 1 byte/px for UASTC,
+  0.5 for ETC1S); `stats.textures` has it per texture. The published Bombtrack Hook: 8.3 MB download, 18.7 MB.
 
 ## Measuring
 
@@ -87,5 +94,5 @@ build ~1 s, now in a worker. Real-device numbers are still to be taken (see Know
 - Parsing and welding a big USDZ still run on the main thread (~1 s together for 1M triangles on a
   desktop CPU, more on a phone); ROADMAP "Progressive capture loading".
 - No runtime decimation: phones get the full capture unless it went through `optimize-glb --simplify`.
-- The Basis transcoder path is not exercised in CI (the KTX2 fixture is uncompressed RGBA8, since Node
-  has no Basis encoder); its files are built and served like Draco's.
+- The KTX2 fixture is uncompressed RGBA8 (CI has no Basis encoder), but the published Bombtrack Hook is real
+  ETC1S + UASTC, and `e2e/perf.spec.ts` loads it through the built site's Basis transcoder.
