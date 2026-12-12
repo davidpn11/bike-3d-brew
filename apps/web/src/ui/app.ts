@@ -106,6 +106,8 @@ export class App {
   private captureSpace: number[] | null = null;
   private rankCache = new Map<string, RankedPhoto[]>();
   private lightbox = new Lightbox();
+  /** Settles once the Bike picker's list is in: the picker can change the top bar's height, and so the stage's. */
+  readonly bikesLoaded: Promise<void>;
 
   constructor(
     private store: SceneStore,
@@ -128,7 +130,7 @@ export class App {
     this.bindStage();
     this.bindKeys();
     void this.refreshStored();
-    void loadBikeIndex(location.href).then((bikes) => {
+    this.bikesLoaded = loadBikeIndex(location.href).then((bikes) => {
       this.bikes = bikes;
       if (bikes.length > 1) this.renderTopbar(this.store.scene);
     });
