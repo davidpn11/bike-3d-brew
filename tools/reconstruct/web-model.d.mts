@@ -2,6 +2,7 @@
 type Vec3 = [number, number, number];
 
 export const USAGE: string;
+export const GROUND_CLEANUP: Record<'cell' | 'band' | 'slope' | 'rise' | 'up', [number, number, number]>;
 export interface WebModelOptions {
   input: string; output: string; params?: string; triangles: number; textures: 'ktx2' | 'png';
   colorSize: number; normalSize: number; aoSize: number; work?: string; blender?: string;
@@ -13,6 +14,7 @@ export interface BakeJob {
   box: { min: Vec3; max: Vec3 } | null;
   ground: number | null;
   keepNear: { points: string; distance: number } | null;
+  groundCleanup: { cell: number; band: number; slope: number; rise: number; up: number } | null;
   minComponent: number; triangles: number; colorSize: number; normalSize: number; aoSize: number;
   aoDistance: number; aoSamples: number; cage: number; rayDistance: number; margin: number; roughness: number;
 }

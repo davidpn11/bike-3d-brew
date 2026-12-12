@@ -3,7 +3,7 @@ import { Document } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
 import { makeKtx2 } from '../../../tools/fixtures/make-compressed-glb.mjs';
 import { createIO, ktx2Args, ktx2Info, optimizeGlb, textureGpuBytes, textureSlots } from '../../../tools/optimize-glb.mjs';
-import { attachMaps, bakeJob, glbPositions, webModelOptions } from '../../../tools/reconstruct/web-model.mjs';
+import { GROUND_CLEANUP, attachMaps, bakeJob, glbPositions, webModelOptions } from '../../../tools/reconstruct/web-model.mjs';
 
 // tools/reconstruct/web-model.mjs (dense capture → web GLB) and the KTX2 / GPU-memory parts of tools/optimize-glb.mjs.
 // The Blender bake itself runs as `blender --background --python tools/reconstruct/web-model/bake.py -- --self-test`.
@@ -68,6 +68,14 @@ describe('web-model bake job', () => {
     expect(bakeJob(options, { keepNear: { model: 'v1.glb' } }, { work: '/w', refPoints: '/w/ref.f32' }).keepNear?.distance).toBe(0.012);
   });
 
+  it('passes ground cleanup with its defaults filled in', () => {
+    const defaults = { cell: 0.03, band: 0.025, slope: 0.4, rise: 0.1, up: 0.5 };
+    expect(bakeJob(options, { groundCleanup: true }, { work: '/w' }).groundCleanup).toEqual(defaults);
+    expect(bakeJob(options, { groundCleanup: { band: 0.015, slope: 0.6 } }, { work: '/w' }).groundCleanup).toEqual({ ...defaults, band: 0.015, slope: 0.6 });
+    expect(bakeJob(options, { groundCleanup: false }, { work: '/w' }).groundCleanup).toBeNull();
+    expect(Object.fromEntries(Object.entries(GROUND_CLEANUP).map(([k, [d]]) => [k, d]))).toEqual(defaults);
+  });
+
   it('rejects malformed crop JSON instead of handing it to Blender', () => {
     const bad = (params: Record<string, unknown>) => () => bakeJob(options, params, { work: '/w', refPoints: '/w/ref.f32' });
     expect(bad({ transform: { R: [[1, 0, 0]], t: [0, 0, 0] } })).toThrow(/transform\.R/);
@@ -79,7 +87,21 @@ describe('web-model bake job', () => {
     expect(bad({ roughness: -1 })).toThrow(/roughness/);
     expect(bad({ keepNear: { model: 'v1.glb', distance: 5 } })).toThrow(/keepNear\.distance/);
     expect(() => bakeJob(options, { keepNear: { model: 'v1.glb' } }, { work: '/w' })).toThrow(/reference model/);
+    expect(bad({ groundCleanup: 'yes' })).toThrow(/groundCleanup: true/);
+    expect(bad({ groundCleanup: [0.03] })).toThrow(/groundCleanup: true/);
+    expect(bad({ groundCleanup: { cell: 0 } })).toThrow(/groundCleanup\.cell/);
+    expect(bad({ groundCleanup: { up: 1.5 } })).toThrow(/groundCleanup\.up/);
+    expect(bad({ groundCleanup: { band: '0.02' } })).toThrow(/groundCleanup\.band/);
   });
+
+  // The crop, ground cleanup (a wheel sunk into a bumpy, sloping lawn) and component tests in bake.py, when Blender is here.
+  const blender = [process.env.BLENDER, '/Applications/Blender.app/Contents/MacOS/Blender', 'blender'].find((b) => b && !spawnSync(b, ['--version']).error);
+  it.skipIf(!blender)('passes the Blender-side self-test (when Blender is installed)', () => {
+    const bake = new URL('../../../tools/reconstruct/web-model/bake.py', import.meta.url).pathname;
+    const r = spawnSync(blender!, ['--background', '--factory-startup', '--python-exit-code', '1', '--python', bake, '--', '--self-test'], { encoding: 'utf8' });
+    expect(r.stdout).toContain('self-test ok');
+    expect(r.status).toBe(0);
+  }, 60_000);
 });
 
 describe('web-model GLB steps', () => {

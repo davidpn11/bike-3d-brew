@@ -270,7 +270,8 @@ Override it with `--obb=cx,cy,cz,length,height,width,yawDegrees` in the ARKit fr
 the box's length axis from +X toward −Z about +Y; write `--obb=` because values can start with `-`), or
 rebuild the whole scene with `--no-auto-box`. Limits: a tyre touching a wall loses its tip or keeps a sliver
 of wall, anything lower than 1.4 m beside the bike stays in the box, ground higher than the floor around the
-bike stays as a sheet, and a bike on a stand higher than about 20 cm needs `--obb`.
+bike stays as a sheet (the web step's [ground cleanup](#ground-cleanup) removes it), and a bike on a stand
+higher than about 20 cm needs `--obb`.
 
 **Depth confidence.** `--depth-confidence high` (default) passes only ARKit's confidence-2 pixels, the
 others become NaN. `medium` adds confidence 1 (the old behaviour) and `off` passes all valid depth. On the
@@ -294,7 +295,7 @@ residual: RealityKit's scale agrees with ARKit's to within 1%. The bars measure 
 - **Wall:** gone. The rear tyre touches it and loses its last ~4–5 cm.
 - **Floor:** cut cleanly under the middle of the bike, and the tyre bottoms stay.
 - **Lawn:** the yard is 5–9 cm higher under and in front of the front wheel and 1–4 cm higher behind the
-  rear one, so a ground sheet stays there.
+  rear one, so a ground sheet stays there until the web step's [ground cleanup](#ground-cleanup).
 
 ### Checkpoints and `--resume`
 
@@ -333,7 +334,8 @@ What it does (Blender part: `tools/reconstruct/web-model/bake.py`):
    (so an oriented box of the input), a `ground` height below which triangles are dropped, and
    `keepNear` `{model, distance}`: keep only what lies within `distance` meters of an earlier model in the bike
    frame, which re-uses a crop that was already checked. Small loose pieces go (`minComponent`, default 2% of
-   the largest). The result is centred on X/Z with its lowest point on y = 0.
+   the largest). `groundCleanup` removes ground that isn't level ([below](#ground-cleanup)). The result is
+   centred on X/Z with its lowest point on y = 0.
 2. **Simplify** to `--triangles` (default 150k) with Blender's edge-collapse decimation, after welding the
    importer's UV-seam splits. UVs are thrown away first, so seams don't constrain the silhouette.
 3. **New bike-only atlas and bakes.** Smart UV Project, then a tight pack (2 px gutters at the color size).
@@ -358,6 +360,34 @@ baked one bad patch), so 150k is the default.
 Known limits: Blender's packer fills about 40% of the atlas on a photogrammetry mesh (56% with no gutters), so
 a 4096² atlas gives the bike ~0.5 mm per texel, not the 0.4 mm a tighter packer (xatlas) would. Dense rebuilds
 have no roughness map: the material gets a constant `roughness` (crop.json, default 0.6).
+
+### Ground cleanup
+
+A flat box bottom can't follow a yard that isn't level, so a sheet of lawn stays around the tyres.
+`"groundCleanup": true` in `crop.json` removes it in the bike frame (so the `transform` has to stand the bike
+upright first). How it works:
+
+- **Floor samples.** In each 3 cm cell of the floor plan, the lowest triangle facing up (normal y > 0.5) is a
+  floor sample.
+- **Local floor.** The floor is the lower envelope of the samples, rising at most 0.4 m per m away from each
+  one. A cell whose lowest upward face belongs to the bike takes its neighbours' floor instead of its own. That
+  covers the rim bed above a tyre's contact patch, where the grass is hidden, and a chainstay over ground the box
+  already cut.
+- **Removal.** Upward-facing triangles within 2.5 cm of that floor go. Then every connected piece that never
+  rises 10 cm above the floor goes too, which takes the grass tufts and the lawn's sides.
+- **Tyres stay.** Their bottoms face down or sideways, and the rim bed sits 6.5 cm or more up.
+
+The defaults can be overridden as `{cell, band, slope, rise, up}` (meters, normal y). The Blender self-test
+checks this on a synthetic wheel sunk into a bumpy, sloping lawn with no lawn under the tyre.
+
+On the Bombtrack Hook's `raw` rebuild in the bike box, the lawn was up to 9 cm high and tilted 7° against the
+bike's own frame, because the bike leans on its stand. The cleanup removed 132,768 of 551,038 triangles in
+1 s, and nothing more than 12 cm up. What stays below 3 cm is all within the tyres' width.
+
+Limits:
+- Walls and objects beside the bike aren't ground; the bike box removes those.
+- A rim bed lower than `band` above the ground (tyres under ~30 mm) needs a smaller `band`.
+- Lawn fused to a tyre's side stays as a small fringe.
 
 ## Object Capture on the Mac
 

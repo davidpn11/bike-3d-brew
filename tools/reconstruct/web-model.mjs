@@ -14,6 +14,7 @@
 //   ground                          drop triangles lying wholly below this height (bike frame)
 //   keepNear {model, distance}      keep only vertices within distance (m) of an earlier GLB in the bike frame
 //   minComponent                    drop connected pieces under this fraction of the largest (default 0.02)
+//   groundCleanup                   true or {cell, band, slope, rise, up}: remove ground that isn't level (GROUND_CLEANUP)
 //   roughness                       material roughness (default 0.6; dense rebuilds carry no roughness map)
 
 import { spawnSync } from 'node:child_process';
@@ -27,6 +28,14 @@ import { createIO, optimizeGlb } from '../optimize-glb.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BLENDER_MAC = '/Applications/Blender.app/Contents/MacOS/Blender';
 const SIZES = [512, 1024, 2048, 4096, 8192];
+
+/**
+ * groundCleanup defaults and limits [default, min, max] (meters, bike frame). Per `cell` of the floor plan the lowest
+ * upward-facing triangle (normal y > `up`) samples the floor, which may rise `slope` per meter between samples; upward
+ * triangles within `band` of it go, then every connected piece that never rises `rise` above it. Tuned on a lawn that
+ * rises 9 cm and tilts 7° under a bike: the rim beds over the tyres sit 6.5 cm up.
+ */
+export const GROUND_CLEANUP = { cell: [0.03, 0.01, 0.2], band: [0.025, 0, 0.2], slope: [0.4, 0, 5], rise: [0.1, 0, 1], up: [0.5, 0, 1] };
 
 export const USAGE =
   'usage: node tools/reconstruct/web-model.mjs dense.usdz|glb out.glb [--params crop.json] [--triangles 150000] ' +
@@ -86,9 +95,11 @@ export function bakeJob(options, params, paths) {
     if (!Number.isFinite(v) || v < min || v > max) throw new Error(`${name}: expected a number from ${min} to ${max}`);
     return v;
   };
-  const { transform, box, keepNear } = params;
+  const { transform, box, keepNear, groundCleanup: gc } = params;
   if (transform && (!Array.isArray(transform.R) || transform.R.length !== 3)) throw new Error('transform.R: expected a 3x3 matrix');
   if (keepNear && !paths.refPoints) throw new Error('keepNear: the reference model was not read');
+  if (gc !== undefined && typeof gc !== 'boolean' && (typeof gc !== 'object' || gc === null || Array.isArray(gc))) throw new Error('groundCleanup: true, false or {cell, band, slope, rise, up}');
+  const groundCleanup = gc ? Object.fromEntries(Object.entries(GROUND_CLEANUP).map(([k, [d, min, max]]) => [k, num(gc[k], `groundCleanup.${k}`, min, max) ?? d])) : null;
   return {
     in: resolve(options.input),
     out: join(paths.work, 'low.glb'),
@@ -98,6 +109,7 @@ export function bakeJob(options, params, paths) {
     ground: num(params.ground, 'ground', -10, 10) ?? null,
     keepNear: keepNear ? { points: paths.refPoints, distance: num(keepNear.distance, 'keepNear.distance', 0.001, 0.5) ?? 0.012 } : null,
     minComponent: num(params.minComponent, 'minComponent', 0, 1) ?? 0.02,
+    groundCleanup,
     triangles: options.triangles,
     colorSize: options.colorSize,
     normalSize: options.normalSize,

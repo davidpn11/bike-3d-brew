@@ -7,8 +7,9 @@ job.json (written by web-model.mjs; positions in meters, frames Y-up like the in
   in, out (GLB: low mesh + UVs, no textures), workDir (color.png, normal.png, ao.png, report.json)
   transform {R 3x3 (may carry a uniform scale), t} input frame → bike frame (x forward, y up, z drive side)
   box {min, max} in the bike frame, ground (drop faces entirely below this height), keepNear {points .f32,
-  distance}, minComponent (fraction of the largest connected part kept), triangles, colorSize, normalSize,
-  aoSize, aoDistance, aoSamples, cage, rayDistance, margin
+  distance}, minComponent (fraction of the largest connected part kept), groundCleanup {cell, band, slope, rise,
+  up} (ground that isn't level: ground_faces), triangles, colorSize, normalSize, aoSize, aoDistance, aoSamples,
+  cage, rayDistance, margin
 """
 
 import json
@@ -54,9 +55,54 @@ def components(nv, tri):
             return lab
 
 
-def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0):
+def face_normals(pts, tri):
+    """Unit normal (zero for a degenerate triangle) and centroid per triangle."""
+    a, b, c = (pts[tri[:, k]] for k in range(3))
+    n = np.cross(b - a, c - a)
+    length = np.linalg.norm(n, axis=1, keepdims=True)
+    return np.divide(n, length, out=np.zeros_like(n), where=length > 0), (a + b + c) / 3
+
+
+def floor_heights(cen, upward, cell, slope):
+    """The local floor height under each centroid, or None when nothing faces up. Per cell of an XZ grid the lowest
+    upward-facing triangle is a floor sample; the floor is the lower envelope of the samples rising at most `slope`
+    (m per m) away from each, so a cell whose lowest upward face is part of the bike (the rim bed over a tyre's
+    contact patch, a chainstay over ground the box already cut) takes its neighbours' floor instead of its own."""
+    ij = np.floor(cen[:, [0, 2]] / cell).astype(np.int64)
+    ij -= ij.min(axis=0)
+    shape = tuple(ij.max(axis=0) + 1)
+    floor = np.full(shape, np.inf)
+    np.minimum.at(floor, (ij[upward, 0], ij[upward, 1]), cen[upward, 1])
+    if not np.isfinite(floor).any():
+        return None
+    # Chamfer passes until nothing changes: an octagonal cone, within 8% of a round one.
+    steps = [(di, dj, slope * cell * math.hypot(di, dj)) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj]
+    while True:
+        nxt = floor.copy()
+        for di, dj, rise in steps:
+            dst = nxt[max(0, di) : shape[0] + min(0, di), max(0, dj) : shape[1] + min(0, dj)]
+            np.minimum(dst, floor[max(0, -di) : shape[0] - max(0, di), max(0, -dj) : shape[1] - max(0, dj)] + rise, out=dst)
+        if np.array_equal(nxt, floor):
+            return floor[ij[:, 0], ij[:, 1]]
+        floor = nxt
+
+
+def ground_faces(pts, tri, opts):
+    """Ground that isn't level, for groundCleanup: (upward-facing triangles within `band` of the local floor, every
+    triangle's height above that floor). Tyres stay: their bottoms face down or sideways."""
+    n, cen = face_normals(pts, tri)
+    upward = n[:, 1] > opts["up"]
+    floor = floor_heights(cen, upward, opts["cell"], opts["slope"])
+    if floor is None:
+        return np.zeros(len(tri), dtype=bool), np.full(len(tri), np.inf)
+    height = cen[:, 1] - floor
+    return upward & (height < opts["band"]), height
+
+
+def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0, ground_cleanup=None):
     """Which triangles stay: every corner inside the box and near the reference, not lying wholly below the
-    ground, and part of a connected piece with at least min_component of the largest piece's triangles."""
+    ground, and part of a connected piece with at least min_component of the largest piece's triangles. With
+    ground_cleanup, the floor's upward faces go too, and so does every piece that never rises `rise` above it."""
     keep_v = np.ones(len(pts), dtype=bool)
     if box:
         keep_v &= np.all((pts >= np.asarray(box["min"])) & (pts <= np.asarray(box["max"])), axis=1)
@@ -65,11 +111,23 @@ def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0):
     keep = np.all(keep_v[tri], axis=1)
     if ground is not None:
         keep &= ~np.all(pts[tri][:, :, 1] < ground, axis=1)
-    if min_component > 0 and keep.any():
+    height = None
+    if ground_cleanup and keep.any():
+        idx = np.flatnonzero(keep)
+        flat, h = ground_faces(pts, tri[idx], ground_cleanup)
+        height = np.full(len(tri), np.inf)
+        height[idx] = h
+        keep[idx[flat]] = False
+    if (min_component > 0 or height is not None) and keep.any():
         root = components(len(pts), tri[keep])[tri[keep][:, 0]]
         labels, inverse, counts = np.unique(root, return_inverse=True, return_counts=True)
+        inverse = inverse.ravel()
         big = counts >= min_component * counts.max()
-        keep[np.flatnonzero(keep)[~big[inverse.ravel()]]] = False
+        if height is not None:
+            top = np.full(len(labels), -np.inf)
+            np.maximum.at(top, inverse, height[keep])
+            big &= top >= ground_cleanup["rise"]
+        keep[np.flatnonzero(keep)[~big[inverse]]] = False
     return keep
 
 
@@ -90,7 +148,79 @@ def self_test():
     n = 2000
     strip = np.array([[i, i + 1, i + 2] for i in range(n - 2)])
     assert np.all(components(n, strip) == 0)
+    ground_self_test()
     print("self-test ok")
+
+
+def grid_triangles(nu, nv, wrap, start=0):
+    """Two triangles per quad of an nu × nv vertex grid (vertex u * nv + v), wrapping both ways if asked. Facing +y
+    for a grid with u along +x and v along +z."""
+    out = []
+    for i in range(nu if wrap else nu - 1):
+        for j in range(nv if wrap else nv - 1):
+            a, b, c, d = (start + (i2 % nu) * nv + j2 % nv for i2, j2 in ((i, j), (i, j + 1), (i + 1, j), (i + 1, j + 1)))
+            out += [(a, b, c), (b, d, c)]
+    return out
+
+
+def wheel_on_lawn():
+    """Synthetic ground cleanup case: a wheel (torus, 0.3 m radius, 8 cm tube) sunk 1 cm into a bumpy lawn that slopes
+    6% along x and 12% along z, with no lawn under the tyre (hidden there in a capture) and grass triangles fusing the
+    tyre to it; a loose 2 cm tuft on the lawn and a separate part 0.5 m up. Returns points, triangles, part names."""
+    lawn = lambda x, z: 0.06 * x + 0.12 * z + 0.01 * np.sin(9 * x) * np.cos(7 * z)
+    xs, zs = np.linspace(-0.8, 0.8, 81), np.linspace(-0.4, 0.4, 41)
+    gx, gz = np.meshgrid(xs, zs, indexing="ij")
+    pts = [np.stack([gx.ravel(), lawn(gx, gz).ravel(), gz.ravel()], 1)]
+    tri = np.array(grid_triangles(len(xs), len(zs), False))
+    cen = pts[0][tri].mean(axis=1)
+    tri = tri[~((np.abs(cen[:, 0]) < 0.12) & (np.abs(cen[:, 2]) < 0.04))]
+    parts = ["lawn"] * len(tri)
+    tris = [tri]
+    big, tube, nu, nv = 0.3, 0.04, 180, 24
+    th, ph = np.meshgrid(np.linspace(0, 2 * np.pi, nu, endpoint=False), np.linspace(0, 2 * np.pi, nv, endpoint=False), indexing="ij")
+    ring = big + tube * np.cos(ph)
+    cy = lawn(0, 0) - 0.01 + big + tube
+    wheel = np.stack([(np.cos(th) * ring).ravel(), (cy + np.sin(th) * ring).ravel(), (tube * np.sin(ph)).ravel()], 1)
+    start = len(pts[0])
+    pts.append(wheel)
+    tris.append(np.array(grid_triangles(nu, nv, True, start))[:, [0, 2, 1]])  # outward normals
+    parts += ["wheel"] * len(tris[-1])
+    # Grass: each lawn vertex on the edge of the hole joined to the two nearest tyre vertices.
+    edge = np.flatnonzero((np.abs(gx.ravel()) < 0.1) & (np.abs(np.abs(gz.ravel()) - 0.04) < 1e-9))
+    grass = []
+    for v in edge:
+        near = start + np.argsort(np.linalg.norm(wheel - pts[0][v], axis=1))[:2]
+        grass.append((v, near[0], near[1]))
+    tris.append(np.array(grass))
+    parts += ["grass"] * len(grass)
+    for name, (x, y, z), size in (("tuft", (0.5, lawn(0.5, 0.2) + 0.005, 0.2), 0.02), ("high", (0.0, 0.5, 0.3), 0.05)):
+        s = len(np.concatenate(pts))
+        pts.append(np.array([x, y, z]) + size * np.array([[0, 0, 0], [1, 0, 0], [0, 0, 1], [0.3, 1, 0.3]]))
+        tris.append(s + np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]))
+        parts += [name] * 4
+    return np.concatenate(pts), np.concatenate(tris), np.array(parts)
+
+
+def ground_self_test():
+    pts, tri, part = wheel_on_lawn()
+    n, cen = face_normals(pts, tri)
+    wheel = part == "wheel"
+    bottom = wheel & (cen[:, 1] < cen[wheel, 1].min() + 0.005)
+    assert np.all(n[bottom, 1] < -0.9), "the tyre's tread faces down"
+    opts = {"cell": 0.03, "band": 0.025, "slope": 0.4, "rise": 0.1, "up": 0.5}
+    # The floor follows the lawn (within its bumps) and runs under the tyre from the lawn around it.
+    flat, height = ground_faces(pts, tri, opts)
+    assert np.all(flat[part == "lawn"]) and not np.any(flat[wheel])
+    assert np.all(np.abs(height[part == "lawn"]) < 0.02)
+    # Without the cleanup the lawn stays: it is fused to the tyre, the largest piece.
+    assert face_mask(pts, tri, min_component=0.02)[part == "lawn"].all()
+    keep = face_mask(pts, tri, ground_cleanup=opts)
+    for name, kept in (("lawn", False), ("tuft", False), ("wheel", True), ("high", True)):
+        assert np.all(keep[part == name] == kept), f"{name}: expected kept={kept}"
+    # One floor sample in a line of cells: the floor rises from it at `slope` and never above a cell's own sample.
+    cen = np.array([[0.015, 0.0, 0.0], [0.315, 0.3, 0.0], [0.615, 0.05, 0.0], [0.915, 1.0, 0.0]])
+    assert np.allclose(floor_heights(cen, np.array([True, True, True, False]), 0.03, 0.4), [0.0, 0.12, 0.05, 0.17])
+    assert floor_heights(cen, np.zeros(4, dtype=bool), 0.03, 0.4) is None
 
 
 def load(path):
@@ -164,7 +294,11 @@ def crop(obj, job, report):
         dist = job["keepNear"]["distance"]
         near = np.array([tree.find(p)[2] <= dist for p in pts])
         log(f"keepNear: {int(near.sum())} of {len(pts)} vertices within {dist * 1000:.0f} mm of {len(ref)} reference points")
-    keep = face_mask(pts, tri, job.get("box"), job.get("ground"), near, job.get("minComponent", 0.0))
+    args = (pts, tri, job.get("box"), job.get("ground"), near, job.get("minComponent", 0.0))
+    keep = face_mask(*args, job.get("groundCleanup"))
+    if job.get("groundCleanup"):
+        report["groundRemoved"] = int(face_mask(*args).sum() - keep.sum())
+        log(f"groundCleanup: {report['groundRemoved']} triangles of ground removed")
     log(f"crop: {len(tri)} → {int(keep.sum())} triangles")
     if not keep.any():
         raise SystemExit("the crop removed every triangle: check transform/box/keepNear")

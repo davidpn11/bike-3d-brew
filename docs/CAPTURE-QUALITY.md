@@ -80,8 +80,9 @@ Checks on the measurements:
    - On the Hook the yard and the wall are gone and the tyre bottoms stay. The rear tyre touches the wall and
      loses its last ~4–5 cm.
    - The yard isn't level: it is 5–9 cm higher under and in front of the front wheel and 1–4 cm higher
-     behind the rear one, so a ground sheet stays there. A flat box bottom can't follow that; removing it
-     needs a mesh step that follows the local floor.
+     behind the rear one, so a ground sheet stays there. A flat box bottom can't follow that. **Done:** the
+     web step's `groundCleanup` follows the local floor and removes it
+     ([how](RECONSTRUCTION.md#ground-cleanup), [v3 below](#web-model-v3-measured-not-published)).
 4. **High-confidence depth only.** Keep depth for scale, but drop the low-confidence fork and rotor pixels that
    cause drips.
    - **Done:** confidence-2 depth only by default (`--depth-confidence`).
@@ -140,6 +141,38 @@ same time.
 Left as is: the bike still fills 40% of the atlas (Blender's packer; 56% at best with no gutters), the dense
 rebuild has no roughness map (constant 0.6 instead of Apple's map), a few dark specks remain on the front rotor,
 and the crop holes at the tyre bottoms and the rear tyre stay until the automatic bike box lands.
+
+## Web model v3 (measured, not published)
+
+v3 was built from the bike-box rebuilds with the web step and its new `groundCleanup`. It was compared with v2 in
+the built site, from the same views and positioned relative to the bike: side, drivetrain, fork, cockpit, front
+wheel, tyre contacts, the six areas, phone views, and untextured renders. **v2 stays published.** v3 fixes the
+ground but is softer where buyers look closest, and its rear tyre is visibly cut.
+
+| | v2 (published) | v3 from `raw` in the box | v3 from `custom` in the box |
+|---|---|---|---|
+| Source → on the bike | earlier `raw` run, hand crop: 420k | 551k → **ground cleanup −133k** → 418k | 250k → ground cleanup −65k → 185k |
+| Shipped | 150k triangles, 4096² color + 2048² normal and AO, KTX2 | same | same |
+| Download / phone GPU | 8.3 MB / 18.7 MB | **7.7 MB** / 18.7 MB | 7.7 MB / 18.7 MB |
+| Lawn sheet, holes at the front tyre | yes | **gone, tyre bottoms whole** | gone |
+| Rear tyre | whole | **last 5.7 cm cut** (it touched the wall) | cut |
+| Rotor and fork drips | large blob on the rotor | smaller, rotor arms and holes open | smaller |
+| Texture detail vs v2 (drivetrain, fork, cockpit, front wheel) | 1 | **0.70, 0.94, 0.85, 1.26** | 0.70, 0.85, 0.73, 0.96 |
+
+What the numbers mean:
+- **The softness comes from the rebuild, not the web step.** The v3 web model keeps all the detail of its own
+  dense source: 1.06 by the [v2 measure](#web-model-v2-measured). The new `raw` rebuild's own texture is softer
+  than the earlier run's: 0.69 at the drivetrain and 0.72 at the cockpit. Both have the same texel density
+  (0.22 vs 0.24 mm per texel), so RealityKit's texturing of the boxed run is the difference.
+- **Up close it is visible.** On v3, the crank lettering, the "3" badge and the chainring teeth blur.
+- **The lower chain run breaks near the derailleur in both new rebuilds.**
+- **The areas fit both models unchanged.** v3 stands in v2's frame (the bike box's orientation, then ICP, 2.9 mm
+  median), with the wheels on y = 0. Gravity is 7.8° off that frame: the bike leans 7.3° on its stand and the
+  uneven yard pitches it 2.7°. Centring moves v3 by 2.9 cm, so all six areas still frame the same parts.
+
+A v3 that beats v2 needs a rebuild with textures as sharp as the earlier run's and a rear tyre clear of the
+wall. That likely means a re-capture with the bike ≥ 1 m from walls ([recording](#recording-app-and-how-to)),
+then the default rebuild plus `groundCleanup`.
 
 ## Suggested order
 
