@@ -42,11 +42,10 @@ app.configure(view);
 const testHook = import.meta.env.DEV || params.has('e2e') ? { app, store, viewer, pivotAt: (x: number, y: number) => viewer.pivotAt(x, y), ready: false } : null;
 if (testHook) (window as unknown as { __bike: typeof testHook }).__bike = testHook;
 
-boot()
-  .catch((err) => app.toast(err instanceof Error ? err.message : String(err), 'error', 0))
-  .finally(() => {
-    if (testHook) testHook.ready = true;
-  });
+// Ready once the scene is open and the Bike picker has settled the top bar (it can resize the stage on phones).
+Promise.all([boot().catch((err) => app.toast(err instanceof Error ? err.message : String(err), 'error', 0)), app.bikesLoaded]).finally(() => {
+  if (testHook) testHook.ready = true;
+});
 
 async function boot(): Promise<void> {
   if (sceneUrl) {
