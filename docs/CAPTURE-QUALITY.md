@@ -33,6 +33,8 @@ How it was done:
   - At 2048² that's 1.0 mm per texel, against 0.45 mm captured; close views keep 54–62% of their fine detail at
     2048 and 75–80% at 4096.
   - The ambient-occlusion and displacement maps were dropped at the crop step.
+  - **Fixed for the web model** (v2, [measured below](#web-model-v2-measured)): close views now keep about all of
+    the dense rebuild's texture detail, against about half in v1.
 
 ## Causes, ranked
 
@@ -40,7 +42,7 @@ How it was done:
 |---|---|---|---|
 | Soft "wax" | **Triangle budget of `full` detail** | 78k tris, 6.5 mm edges vs 471k / 3.0 mm at `raw`; untextured `full` mesh already melted | Rebuild at `raw` (or `.custom` with a high polygon count), then simplify for the web and bake a normal map from the dense mesh |
 | Soft "wax" | Glossy paint and black parts under sun | Same point's brightness varies 2.8× (blue paint) and 3.9× (black parts) across views, vs 1.3× for the matte bag, tape and saddle, which look best | Overcast light or shade; lock exposure and white balance |
-| Soft "wax" | Web texture size and atlas | Bike uses 40% of the atlas; 2048² keeps 54–62% of close-view detail, 4096² keeps 75–80% | Re-bake a bike-only atlas; ship 4096² (KTX2 to save phone memory) |
+| Soft "wax" | Web texture size and atlas | Bike uses 40% of the atlas; 2048² keeps 54–62% of close-view detail, 4096² keeps 75–80% | Re-bake a bike-only atlas; ship 4096² (KTX2 to save phone memory). **Done (v2)** |
 | Soft "wax" (minor) | Out-of-focus close-ups | 44 of 309 frames soft, mostly cockpit close-ups at 0.2–0.35 m; motion blur is negligible (exposure ≈ 1/1400 s) | Keep close-ups ≥ 0.4 m, or lock focus for close-ups |
 | Holes | **Crop cuts** at the ground and the wall | 3.5 of 4.4 m of open edges are at the tyre bottoms; the wall cut removed 830 faces from the rear tyre | Bike ≥ 1 m from walls; automatic bike box instead of a manual crop |
 | Holes | Coverage gaps | No frames within ±30° of directly behind; 59% of downward- and 24% of rear-facing surfaces have < 3 views | Add a low pass and a rear pass (if the stand allows) |
@@ -62,12 +64,30 @@ Checks on the measurements:
    **baking a normal map** from it, plus the AO map we were dropping. This keeps the sharper silhouette and
    surface detail at a phone-friendly triangle count. Apple's `.custom` (macOS 14+) sets
    `maximumPolygonCount`, `maximumTextureDimension` and the texture maps.
+   - **Rebuild side: done.** Recordings rebuild at `custom` by default, with 250k triangles and 8K diffuse,
+     normal and AO maps. 250k is the most `.custom` makes: asked for 1.5M, RealityKit returned exactly 250,000.
+     Inside the bike box all of them land on the bike: 250k triangles and a 4.4 mm median edge, against ~80k
+     and 6.5 mm before. `--detail raw` in the same box gives 551k triangles and a 3.1 mm edge, without normal
+     or AO maps.
+   - **Web side: done.** `tools/reconstruct/web-model.mjs` ([RECONSTRUCTION.md](RECONSTRUCTION.md#web-model))
+     simplifies and bakes normal and AO from the dense mesh, so a `raw` source works too.
 2. **A bike-only texture atlas at 4096²**, in KTX2, so close views keep most of the captured detail without
-   256 MB of GPU memory on phones.
+   256 MB of GPU memory on phones. **Done:** RealityKit now textures only what is inside the bike box, and
+   the web step re-bakes a bike-only 4096² atlas in KTX2 (v2 below).
 3. **An automatic bike box** from the poses, so nothing is cut at the ground or the wall and runs are bike-only.
-   This is already on the roadmap.
+   - **Done:** from ARKit poses and LiDAR, mapped into RealityKit's frame once the cameras are posed
+     ([how](RECONSTRUCTION.md#recordings-dense-mesh-bike-box-high-confidence-depth)).
+   - On the Hook the yard and the wall are gone and the tyre bottoms stay. The rear tyre touches the wall and
+     loses its last ~4–5 cm.
+   - The yard isn't level: it is 5–9 cm higher under and in front of the front wheel and 1–4 cm higher
+     behind the rear one, so a ground sheet stays there. A flat box bottom can't follow that. **Done:** the
+     web step's `groundCleanup` follows the local floor and removes it
+     ([how](RECONSTRUCTION.md#ground-cleanup), [v3 below](#web-model-v3-measured-not-published)).
 4. **High-confidence depth only.** Keep depth for scale, but drop the low-confidence fork and rotor pixels that
    cause drips.
+   - **Done:** confidence-2 depth only by default (`--depth-confidence`).
+   - The scale stays metric: ARKit and RealityKit cameras agree to a 0.991 scale with an 8.4 mm median
+     residual.
 5. **Synthetic spokes in the viewer:** draw the spokes as thin cylinders between the fitted hub and rim circles
    (the hub radius is 0.345 m on this bike). It's honest geometry the photos show and photogrammetry can't
    produce. It should be labelled as added, not scanned.
@@ -94,11 +114,72 @@ Checks on the measurements:
     - **Try it first:** scan the bike with Scaniverse or Polycam in splat mode (an afternoon) to see whether
       splats handle this bike before building the pipeline.
 
+## Web model v2 (measured)
+
+The Bombtrack Hook was re-published from the existing `raw` rebuild with `tools/reconstruct/web-model.mjs`,
+using v1's crop and upright transform (the raw rebuild lines up with v1 to 1.25 mm median). Same file name and
+scene; the model frame moved by under 4 mm, so the areas and views still fit.
+
+| | v1 (published before) | v2 |
+|---|---|---|
+| Source | `full` rebuild, 78k triangles on the bike | `raw` rebuild, 420k triangles after the crop |
+| Triangles shipped | 77,966 | **150,000** (normal map from the dense mesh) |
+| Maps | color, Apple's normal map, roughness: 2048² WebP; no AO | **color 4096² (ETC1S), normal 2048² (UASTC), AO 2048² (ETC1S)**, KTX2 with mips |
+| Atlas | Apple's, bike on 40%: ~1.0 mm per texel | bike-only, 40% used at 4096²: **~0.5 mm per texel** (4× the texels) |
+| Download | 1.9 MB | **8.3 MB** (budget ≲ 10 MB) |
+| Texture GPU memory | 64 MB (three RGBA8 2048² with mips) | **18.7 MB** on phones (ASTC / ETC2); ≤ 32 MB where ETC1S becomes BC7 |
+| Close-view texture detail kept | **0.54** (0.46–0.62) | **0.96** (0.84–1.02) |
+
+How detail was measured: the same close views (drivetrain, fork, cockpit, front wheel) at 1440×900 in the built
+site, texture only (unlit), Laplacian energy on pixels that are bike in every version, divided by the same for the
+cropped dense mesh with its own two 8K textures. v2's number is for its lossless maps; the shipped KTX2 scores
+1.01 because ETC1S block noise adds energy of its own. Side by side, v2 shows the chainring teeth, crank and
+caliper lettering, cassette cogs, rotor holes and chain links that v1 smears, on phone views too
+(images in the owner's `~/Downloads/bombtrack-build/v2-web/compare/`). Loading in the E2E browser took about the
+same time.
+
+Left as is: the bike still fills 40% of the atlas (Blender's packer; 56% at best with no gutters), the dense
+rebuild has no roughness map (constant 0.6 instead of Apple's map), a few dark specks remain on the front rotor,
+and the crop holes at the tyre bottoms and the rear tyre stay until the automatic bike box lands.
+
+## Web model v3 (measured, not published)
+
+v3 was built from the bike-box rebuilds with the web step and its new `groundCleanup`. It was compared with v2 in
+the built site, from the same views and positioned relative to the bike: side, drivetrain, fork, cockpit, front
+wheel, tyre contacts, the six areas, phone views, and untextured renders. **v2 stays published.** v3 fixes the
+ground but is softer where buyers look closest, and its rear tyre is visibly cut.
+
+| | v2 (published) | v3 from `raw` in the box | v3 from `custom` in the box |
+|---|---|---|---|
+| Source → on the bike | earlier `raw` run, hand crop: 420k | 551k → **ground cleanup −133k** → 418k | 250k → ground cleanup −65k → 185k |
+| Shipped | 150k triangles, 4096² color + 2048² normal and AO, KTX2 | same | same |
+| Download / phone GPU | 8.3 MB / 18.7 MB | **7.7 MB** / 18.7 MB | 7.7 MB / 18.7 MB |
+| Lawn sheet, holes at the front tyre | yes | **gone, tyre bottoms whole** | gone |
+| Rear tyre | whole | **last 5.7 cm cut** (it touched the wall) | cut |
+| Rotor and fork drips | large blob on the rotor | smaller, rotor arms and holes open | smaller |
+| Texture detail vs v2 (drivetrain, fork, cockpit, front wheel) | 1 | **0.70, 0.94, 0.85, 1.26** | 0.70, 0.85, 0.73, 0.96 |
+
+What the numbers mean:
+- **The softness comes from the rebuild, not the web step.** The v3 web model keeps all the detail of its own
+  dense source: 1.06 by the [v2 measure](#web-model-v2-measured). The new `raw` rebuild's own texture is softer
+  than the earlier run's: 0.69 at the drivetrain and 0.72 at the cockpit. Both have the same texel density
+  (0.22 vs 0.24 mm per texel), so RealityKit's texturing of the boxed run is the difference.
+- **Up close it is visible.** On v3, the crank lettering, the "3" badge and the chainring teeth blur.
+- **The lower chain run breaks near the derailleur in both new rebuilds.**
+- **The areas fit both models unchanged.** v3 stands in v2's frame (the bike box's orientation, then ICP, 2.9 mm
+  median), with the wheels on y = 0. Gravity is 7.8° off that frame: the bike leans 7.3° on its stand and the
+  uneven yard pitches it 2.7°. Centring moves v3 by 2.9 cm, so all six areas still frame the same parts.
+
+A v3 that beats v2 needs a rebuild with textures as sharp as the earlier run's and a rear tyre clear of the
+wall. That likely means a re-capture with the bike ≥ 1 m from walls ([recording](#recording-app-and-how-to)),
+then the default rebuild plus `groundCleanup`.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
    KTX2 atlas, high-confidence depth, and the automatic bike box. Re-publish the Bombtrack Hook from the
-   **existing recording** and compare.
+   **existing recording** and compare. *Normal and AO bake, the 4096 KTX2 atlas and the re-publish are done
+   ([above](#web-model-v2-measured)).*
 2. **Recording how-to and app tweaks (1 day):** light and placement guidance, a low and a rear pass, close-up
    distance, exposure and white-balance lock, and high-res stills on the shutter. Then **re-capture** the bike.
 3. **Synthetic spokes (½–1 day)**, behind a viewer option.

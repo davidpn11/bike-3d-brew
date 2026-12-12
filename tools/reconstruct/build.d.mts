@@ -6,3 +6,9 @@ export function buildVerdict(
   warnings: string[],
   error?: string,
 ): string;
+export function reconstructionSettings(options: Record<string, string | boolean | undefined>, recording: boolean): {
+  detail: string;
+  custom: Record<'max-polygons' | 'texture-size' | 'texture-maps', string> | null;
+  depthConfidence: string | null;
+  args: string[];
+};

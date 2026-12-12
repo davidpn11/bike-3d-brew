@@ -15,8 +15,19 @@ const HELP = `Usage: node tools/reconstruct/cli.mjs <command> [options]
 Commands:
   build    capture or recording bundle, photo folders or video → validated *.bikecapture.zip (macOS 14+)
            build <inputs...> -o <out.bikecapture.zip>
-           --detail full|raw|medium|reduced|preview  (default: full)
+           --detail custom|full|raw|medium|reduced|preview
+                               (default: custom for iOS recordings, full otherwise)
+           --max-polygons <n>  custom: polygon budget (default: 250000, the most RealityKit makes)
+           --texture-size <px> custom: 1024|2048|4096|8192 (default: 8192)
+           --texture-maps <m>  custom: diffuse,normal,ao,roughness,displacement or all
+                               (default: diffuse,normal,ao)
+           --depth-confidence high|medium|off  recording depth to keep (default: high)
+           --obb=<box>         recording: cx,cy,cz,length,height,width,yawDegrees in the ARKit
+                               frame instead of the automatic bike box (see the report)
+           --no-auto-box       recording: rebuild the whole scene, no bike box
            --work <dir>        keep or resume a named work directory
+           --resume            with --work: reuse its staged frames and a model RealityKit
+                               already finished with the same settings
            --keep-work         retain the automatic work directory after success
            --name <bike>       override the capture name
            --sensitivity normal|high  (default: normal)
@@ -35,9 +46,12 @@ Commands:
            --images <dir>             HEIC or JPEG input folder
            --recording                --images names a staged recording folder instead
            --no-depth                 omit LiDAR depth in recording mode
+           --depth-confidence high|medium|off  recording depth to keep (default: high)
+           --obb=<box>                recording: crop to cx,cy,cz,length,height,width,yawDegrees
            -o, --out <file>            model.usdz to write
            --backend object-capture   optional, the default backend
-           --detail preview|reduced|medium|full|raw  (default: full)
+           --detail preview|reduced|medium|full|raw|custom  (default: full)
+           --max-polygons, --texture-size, --texture-maps   custom detail, as for build
            --ordering unordered|sequential          (default: unordered)
            --sensitivity normal|high                (default: normal)
            --no-masking               disable object masking
@@ -65,6 +79,11 @@ Commands:
 
 const captureOptions = {
   detail: { type: 'string' },
+  'max-polygons': { type: 'string' },
+  'texture-size': { type: 'string' },
+  'texture-maps': { type: 'string' },
+  'depth-confidence': { type: 'string' },
+  obb: { type: 'string' },
   ordering: { type: 'string' },
   sensitivity: { type: 'string' },
   'no-masking': { type: 'boolean' },
@@ -89,6 +108,8 @@ const options = {
   name: { type: 'string' },
   work: { type: 'string' },
   'keep-work': { type: 'boolean' },
+  'no-auto-box': { type: 'boolean' },
+  resume: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   ...captureOptions,
 };

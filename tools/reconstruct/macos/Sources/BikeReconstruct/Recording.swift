@@ -4,6 +4,7 @@ import CoreVideo
 import Foundation
 import ImageIO
 import RealityKit
+import simd
 
 final class Recording: Sequence {
     private struct Poses: Decodable {
@@ -38,15 +39,28 @@ final class Recording: Sequence {
     private let folder: URL
     private let frames: [Frame]
     private let includeDepth: Bool
+    private let minConfidence: UInt8
     private(set) var failure: Error?
     private(set) var depthPixels: [Int: Int] = [:]
     var totalDepthPixels: Int { frames.reduce(0) { $0 + $1.depth.width * $1.depth.height } }
     var count: Int { frames.count }
     var filenames: [Int: String] { Dictionary(uniqueKeysWithValues: frames.enumerated().map { ($0.offset, $0.element.file) }) }
+    /// ARKit camera-to-world transforms by sample ID (invalid ones are left out; their samples fail on load).
+    var transforms: [Int: simd_float4x4] {
+        var result: [Int: simd_float4x4] = [:]
+        for (id, frame) in frames.enumerated() where frame.transform.count == 16 && frame.transform.allSatisfy(\.isFinite) {
+            let m = frame.transform.map(Float.init)
+            result[id] = simd_float4x4(SIMD4(m[0], m[1], m[2], m[3]), SIMD4(m[4], m[5], m[6], m[7]),
+                                       SIMD4(m[8], m[9], m[10], m[11]), SIMD4(m[12], m[13], m[14], m[15]))
+        }
+        return result
+    }
 
-    init(folder: URL, includeDepth: Bool) throws {
+    /// `minConfidence` is ARKit's 0 low, 1 medium, 2 high; pixels below it are passed as NaN.
+    init(folder: URL, includeDepth: Bool, minConfidence: UInt8) throws {
         self.folder = folder
         self.includeDepth = includeDepth
+        self.minConfidence = minConfidence
         let posesURL = folder.appendingPathComponent("poses.json")
         guard let size = try posesURL.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 16 << 20 else {
             throw CLIError("recording poses.json is too large")
@@ -145,7 +159,7 @@ final class Recording: Sequence {
                         let i = y * depth.width + x
                         let bits = source.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self)
                         let meters = Float32(bitPattern: UInt32(littleEndian: bits))
-                        if (1...2).contains(confidence[i]) && meters.isFinite && meters > 0 {
+                        if (minConfidence...2).contains(confidence[i]) && meters.isFinite && meters > 0 {
                             row[x] = meters
                             valid += 1
                         } else {

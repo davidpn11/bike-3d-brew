@@ -16,7 +16,13 @@ private struct Options {
 
       --recording                               Input folder contains images/, depth/ and poses.json
       --no-depth                                Omit recording depth for comparison
-      --detail preview|reduced|medium|full|raw    Default: full
+      --depth-confidence high|medium|off        Recording depth to keep: high only (default), medium and high, or all
+      --obb cx,cy,cz,length,height,width,yaw    Recording only: crop to this box in the ARKit frame (meters, yaw in
+                                                degrees about +Y; length runs along the box's +X before the yaw)
+      --detail preview|reduced|medium|full|raw|custom    Default: full
+      --max-polygons <n>                        custom: polygon budget (default 250000; RealityKit makes no more)
+      --texture-size 1024|2048|4096|8192        custom: texture edge in pixels (default 8192)
+      --texture-maps diffuse,normal,ao,roughness,displacement|all   custom (default diffuse,normal,ao)
       --ordering unordered|sequential           Default: unordered
       --sensitivity normal|high                  Default: normal
       --no-masking                              Disable object masking
@@ -25,7 +31,13 @@ private struct Options {
       --json                                    Write JSON Lines to stdout
     """
     private static let details: [String: Session.Request.Detail] = [
-        "preview": .preview, "reduced": .reduced, "medium": .medium, "full": .full, "raw": .raw,
+        "preview": .preview, "reduced": .reduced, "medium": .medium, "full": .full, "raw": .raw, "custom": .custom,
+    ]
+    private typealias Spec = Session.Configuration.CustomDetailSpecification
+    private static let textureSizes: [String: Spec.TextureDimension] = ["1024": .oneK, "2048": .twoK, "4096": .fourK, "8192": .eightK]
+    private static let textureMaps: [String: Spec.TextureMapOutputs] = [
+        "diffuse": .diffuseColor, "normal": .normal, "ao": .ambientOcclusion, "roughness": .roughness,
+        "displacement": .displacement, "all": .all,
     ]
 
     let images: URL
@@ -37,6 +49,9 @@ private struct Options {
     var json = false
     var recording = false
     var includeDepth = true
+    var depthConfidence = "high"
+    var box: RecordingBox?
+    var custom: [String: Any] = [:]
 
     init(_ args: [String]) throws {
         guard let input = args.first, !input.isEmpty, !input.hasPrefix("-") else {
@@ -46,12 +61,22 @@ private struct Options {
         configuration.isObjectMaskingEnabled = true
         configuration.sampleOrdering = .unordered
         configuration.featureSensitivity = .normal
+        var spec = Spec()
+        spec.maximumPolygonCount = 250_000
+        spec.maximumTextureDimension = .eightK
+        spec.outputTextureMaps = [.diffuseColor, .normal, .ambientOcclusion]
+        // Lossless maps: the web step re-bakes and compresses them.
+        spec.textureFormat = .png
+        var customNames = (polygons: "250000", size: "8192", maps: "diffuse,normal,ao")
+        var customFlag: String?
 
         var output: URL?
         var flags = args.dropFirst().makeIterator()
         while let flag = flags.next() {
             func value() throws -> String {
-                guard let value = flags.next(), !value.isEmpty, !value.hasPrefix("-") else {
+                // A leading "-" means a missing value, unless it starts a number (an --obb coordinate).
+                guard let value = flags.next(), !value.isEmpty,
+                      !value.hasPrefix("-") || value.dropFirst().first.map({ $0.isNumber || $0 == "." }) == true else {
                     throw CLIError("missing value for \(flag)")
                 }
                 return value
@@ -64,6 +89,35 @@ private struct Options {
                 recording = true
             case "--no-depth":
                 includeDepth = false
+            case "--depth-confidence":
+                depthConfidence = try value()
+                guard ["high", "medium", "off"].contains(depthConfidence) else {
+                    throw CLIError("unknown depth confidence '\(depthConfidence)' (expected high, medium or off)")
+                }
+            case "--obb":
+                box = try RecordingBox(try value())
+            case "--max-polygons":
+                customFlag = flag
+                customNames.polygons = try value()
+                guard let count = UInt(customNames.polygons), (1_000...50_000_000).contains(count) else {
+                    throw CLIError("--max-polygons must be an integer from 1000 to 50000000")
+                }
+                spec.maximumPolygonCount = count
+            case "--texture-size":
+                customFlag = flag
+                customNames.size = try value()
+                guard let size = Self.textureSizes[customNames.size] else {
+                    throw CLIError("--texture-size must be 1024, 2048, 4096 or 8192")
+                }
+                spec.maximumTextureDimension = size
+            case "--texture-maps":
+                customFlag = flag
+                customNames.maps = try value()
+                let maps = customNames.maps.split(separator: ",").map { Self.textureMaps[String($0)] }
+                guard !maps.isEmpty, maps.allSatisfy({ $0 != nil }) else {
+                    throw CLIError("--texture-maps takes diffuse, normal, ao, roughness, displacement or all, comma-separated")
+                }
+                spec.outputTextureMaps = Spec.TextureMapOutputs(maps.compactMap { $0 })
             case "--detail":
                 detailName = try value()
                 guard let selected = Self.details[detailName] else {
@@ -103,6 +157,12 @@ private struct Options {
         }
         if recording { configuration.sampleOrdering = .sequential }
         if !recording && !includeDepth { throw CLIError("--no-depth requires --recording") }
+        if !recording && box != nil { throw CLIError("--obb requires --recording (the box is in the ARKit frame)") }
+        if let customFlag, detailName != "custom" { throw CLIError("\(customFlag) requires --detail custom") }
+        if detailName == "custom" {
+            configuration.customDetailSpecification = spec
+            custom = ["maxPolygons": spec.maximumPolygonCount, "textureSize": Int(customNames.size)!, "textureMaps": customNames.maps]
+        }
         self.output = output
     }
 }
@@ -147,6 +207,7 @@ private func reconstruct(_ options: Options) async -> Bool {
     var poses: PosesFile?
     var bytes = 0
     var warnings: [String] = []
+    var boxInfo: [String: Any]?
 
     func event(_ name: String, _ fields: [String: Any] = [:]) {
         guard options.json else { return }
@@ -174,7 +235,8 @@ private func reconstruct(_ options: Options) async -> Bool {
             throw CLIError("this Mac does not support RealityKit Object Capture")
         }
         if options.recording {
-            let input = try Recording(folder: options.images, includeDepth: options.includeDepth)
+            let minConfidence: UInt8 = ["high": 2, "medium": 1, "off": 0][options.depthConfidence]!
+            let input = try Recording(folder: options.images, includeDepth: options.includeDepth, minConfidence: minConfidence)
             recording = input
             images = input.count
         } else {
@@ -212,9 +274,19 @@ private func reconstruct(_ options: Options) async -> Bool {
         } else {
             session = try Session(input: options.images, configuration: options.configuration)
         }
-        let modelRequest = Session.Request.modelFile(url: model, detail: options.detail)
-        let requests: [Session.Request] = options.poses == nil ? [modelRequest] : [modelRequest, .poses]
-        try session.process(requests: requests)
+        var modelRequest = Session.Request.modelFile(url: model, detail: options.detail)
+        // The box is in the recording's ARKit frame. RealityKit's frame is only known once it has posed the
+        // cameras, so a boxed run asks for the poses first and queues the model on the same session afterwards.
+        var modelQueued = options.box == nil
+        if modelQueued {
+            try session.process(requests: options.poses == nil ? [modelRequest] : [modelRequest, .poses])
+        } else {
+            try session.process(requests: [.poses])
+        }
+        func requestName(_ request: Session.Request) -> String {
+            if case .poses = request { return "poses" }
+            return "model"
+        }
 
         var modelComplete = false
         var processingComplete = false
@@ -228,7 +300,7 @@ private func reconstruct(_ options: Options) async -> Bool {
                 event("inputComplete")
             case .requestProgress(let request, let fraction):
                 guard fraction.isFinite else { continue }
-                let name = request == modelRequest ? "model" : "poses"
+                let name = requestName(request)
                 var fields: [String: Any] = ["request": name, "fraction": fraction]
                 var progress = "\(name) \(String(format: "%.1f", fraction * 100))%"
                 if let remaining = eta[request] {
@@ -240,20 +312,44 @@ private func reconstruct(_ options: Options) async -> Bool {
             case .requestProgressInfo(let request, let info):
                 let remaining = info.estimatedRemainingTime.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
                 eta[request] = remaining
-                var fields: [String: Any] = ["request": request == modelRequest ? "model" : "poses"]
+                var fields: [String: Any] = ["request": requestName(request)]
                 fields["stage"] = info.processingStage.map { String(describing: $0) }
                 fields["etaSeconds"] = remaining
                 event("requestProgressInfo", fields)
             case .requestComplete(let request, let result):
-                event("requestComplete", ["request": request == modelRequest ? "model" : "poses"])
+                event("requestComplete", ["request": requestName(request)])
                 if case .modelFile = result { modelComplete = true }
-                if case .poses(let cameraPoses) = result { poses = PosesFile(cameraPoses, filenames: filenames) }
+                if case .poses(let cameraPoses) = result {
+                    poses = PosesFile(cameraPoses, filenames: filenames)
+                    if !modelQueued, let box = options.box, let recording {
+                        guard let similarity = Similarity(recording: recording.transforms, session: cameraPoses.posesBySample) else {
+                            throw CLIError("could not align the recording's ARKit poses with RealityKit's poses for --obb")
+                        }
+                        let bounds = similarity.orientedBounds(box)
+                        modelRequest = .modelFile(url: model, detail: options.detail, geometry: .init(orientedBounds: bounds))
+                        let floats = { (v: [Float]) in v.map(Double.init) }
+                        let q = bounds.orientation.vector
+                        boxInfo = [
+                            "recording": ["center": floats([box.center.x, box.center.y, box.center.z]),
+                                          "size": floats([box.size.x, box.size.y, box.size.z]), "yawDegrees": Double(box.yawDegrees)],
+                            "session": ["orientation": floats([q.x, q.y, q.z, q.w]),
+                                        "min": floats([bounds.boundingBox.min.x, bounds.boundingBox.min.y, bounds.boundingBox.min.z]),
+                                        "max": floats([bounds.boundingBox.max.x, bounds.boundingBox.max.y, bounds.boundingBox.max.z])],
+                            "alignment": ["scale": Double(similarity.scale), "medianResidualMeters": Double(similarity.medianResidual),
+                                          "frames": similarity.frames],
+                            "posesSeconds": ProcessInfo.processInfo.systemUptime - start,
+                        ]
+                        stderr(String(format: "box: ARKit → RealityKit scale %.4f, median camera residual %.1f mm over %d frames",
+                                      similarity.scale, similarity.medianResidual * 1000, similarity.frames))
+                        event("box", boxInfo!)
+                    }
+                }
             case .requestError(let request, let error):
-                let name = request == modelRequest ? "model" : "poses"
+                let name = requestName(request)
                 let message = describe(error)
                 stderr("error: \(name) request failed: \(message)")
                 event("requestError", ["request": name, "message": message])
-                if requestFailure == nil || request == modelRequest {
+                if requestFailure == nil || name == "model" {
                     requestFailure = "\(name) request failed: \(message)"
                 }
             case .invalidSample(let id, let reason):
@@ -267,8 +363,14 @@ private func reconstruct(_ options: Options) async -> Bool {
             case .stitchingIncomplete:
                 warning("stitchingIncomplete", "RealityKit could not stitch all input photos")
             case .processingComplete:
-                processingComplete = true
                 event("processingComplete")
+                if !modelQueued && requestFailure == nil {
+                    guard boxInfo != nil else { throw CLIError("RealityKit returned no camera poses to place the --obb box") }
+                    modelQueued = true
+                    try session.process(requests: [modelRequest])
+                    continue
+                }
+                processingComplete = true
                 break outputs
             case .processingCancelled:
                 event("processingCancelled")
@@ -311,11 +413,14 @@ private func reconstruct(_ options: Options) async -> Bool {
         "skipped": rejected.count, "seconds": ProcessInfo.processInfo.systemUptime - start,
         "output": options.output.path, "bytes": bytes, "warnings": warnings,
     ]
+    if !options.custom.isEmpty { summary["custom"] = options.custom }
+    summary["box"] = boxInfo
     if let recording {
         let supplied = recording.depthPixels.filter { $0.value > 0 }
         let posedIDs = poses.map { Set($0.samples.map(\.sample)) }
         summary["depth"] = [
             "enabled": options.includeDepth,
+            "confidence": options.depthConfidence,
             "framesSupplied": supplied.count,
             "posedFramesWithDepth": posedIDs.map { $0.intersection(supplied.keys).count as Any } ?? NSNull(),
             "validPixelsSupplied": supplied.values.reduce(0, +),

@@ -56,7 +56,10 @@ Notes:
 1. **Default: Object Capture on a Mac** (`tools/reconstruct/macos/` Swift CLI over an image folder,
    then package to `bike-capture/1` with `poses.json` from the `.poses` request). It is free, gives the
    best masked, textured mesh for this object class, and works with photos from any camera and
-   with frames pulled from a video. Detail `.full` for the web (then GLB + decimate), `.raw` only for archiving.
+   with frames pulled from a video. iOS recordings rebuild at a dense `.custom` detail inside an automatic bike box
+   ([below](#recordings-dense-mesh-bike-box-high-confidence-depth)); other photo sets at `.full`. For the sharpest web
+   model, rebuild at `.raw` (551k triangles in the box on the Bombtrack Hook) and run [`web-model.mjs`](#web-model),
+   which simplifies it and bakes normal and AO maps.
 2. **Fallback: COLMAP + OpenMVS in Docker** (Linux / CI / a rented GPU box) for when no Mac is
    available: same `ingest` → `reconstruct` → `package` flow, plus mesh cropping to the bike.
    Expect worse wheels and paint.
@@ -188,8 +191,9 @@ bun run rebuild -- capture.bikecapture.zip -o capture-full.bikecapture.zip
 node tools/reconstruct/cli.mjs build orbit.mov -o orbit.bikecapture.zip --target 150
 ```
 
-The command stages original photos or selects sharp recording or video frames, then runs RealityKit at
-`full` detail. Choose `--detail reduced` for a smaller bundle, or `--detail raw` for offline
+The command stages original photos or selects sharp recording or video frames, then runs RealityKit.
+iOS recordings default to `custom` detail inside an automatic bike box ([below](#recordings-dense-mesh-bike-box-high-confidence-depth));
+other inputs default to `full`. Choose `--detail reduced` for a smaller bundle, or `--detail raw` for offline
 processing or archiving. Use `--name` to set the viewer title, `--sensitivity high` for
 low-feature photos, or `--no-masking` to let background features contribute. Use
 `--min-sharpness` to adjust the cutoff for recording or video frames.
@@ -200,7 +204,7 @@ it as a fresh scene.
 
 A recording bundle starts with JPEGs and LiDAR data from the iPhone. In sequential mode the Mac
 passes each aligned Float32 depth map and camera-frame gravity vector to RealityKit. It masks out
-low-confidence and invalid depth pixels. RealityKit can use depth to recover metric scale.
+depth pixels below the chosen confidence and invalid ones. RealityKit can use depth to recover metric scale.
 Use `--no-depth` to compare the same frames and gravity without LiDAR depth. Keep the source ZIP
 if you need the original ARKit poses and depth again. The rebuilt ZIP contains the new model,
 posed JPEGs and the original recording's app version, mode and checklist. [Apple's depth input reference](https://developer.apple.com/documentation/realitykit/photogrammetrysample/depthdatamap)
@@ -214,7 +218,10 @@ and vertex counts, X/Y/Z bounds in meters, and the number of packed textures bou
 It also gives the input and pose counts, Object Capture warnings, and estimated azimuth
 coverage. For recordings, it counts depth maps and valid pixels supplied to RealityKit
 and how many of those frames have output poses. RealityKit reports poses but exposes no
-per-pixel depth contribution. Texture inspection checks the asset bindings. Open the bundle
+per-pixel depth contribution. Each run records its settings (`detail`, `custom`, `depthConfidence`),
+the `box` it used, and for the model the median edge length (`medianEdgeMeters`), the size along the box's
+axes (`orientedSizeMeters`: length, height, width) and `trianglesOnObject` (all of them when the box
+cropped the run). Texture inspection checks the asset bindings. Open the bundle
 to check the texture appearance and the completeness of thin parts such as spokes. A **usable with
 warnings** verdict still writes the bundle. **Failed** exits nonzero.
 
@@ -222,7 +229,165 @@ Use `--work <dir>` to retain staged photos and checkpoints. To resume an interru
 repeat the command with the same inputs and settings, pointing `--work` at the path printed
 when the run started. Resume uses the staged copies. Choose a new work directory for changed
 inputs or concurrent runs. By default, the command cleans up its temporary work directory
-after success. `--keep-work` retains it.
+after success. `--keep-work` retains it. `--resume` (with `--work`) also reuses a model that
+RealityKit already finished in that work directory with the same settings, see [checkpoints](#checkpoints-and---resume).
+
+### Recordings: dense mesh, bike box, high-confidence depth
+
+These defaults come from the first real bike ([CAPTURE-QUALITY.md](CAPTURE-QUALITY.md)): `full` detail
+melted it, the whole yard was rebuilt around it, and wrong LiDAR depth added drips.
+
+**Detail.** `custom` with `--max-polygons 250000`, `--texture-size 8192` and diffuse, normal and
+ambient-occlusion maps (`--texture-maps`, also `roughness`, `displacement` or `all`), written as PNG
+(RealityKit's `CustomDetailSpecification`, macOS 14+). `full` spreads its 250k triangles over the whole
+reconstruction: the Bombtrack Hook got about 80k of them (6.5 mm edges) and looked melted. With the bike box
+all 250k land on the bike, and RealityKit bakes normal and AO maps from its dense internal mesh. 250k is also
+the most `custom` makes: asked for 1,500,000 on macOS 26.7.3, RealityKit returned exactly 250,000 triangles,
+while a 5,000 budget gave exactly 5,000. For the densest geometry use `--detail raw` (the box applies too),
+which keeps RealityKit's undecimated mesh but bakes only diffuse textures. The web step simplifies either
+for phones.
+
+**Bike box.** Before RealityKit starts, `box.mjs` estimates an oriented box from the recording's ARKit
+poses and LiDAR depth (medium and high confidence, every second pixel), in ARKit's frame (meters, +Y up):
+
+- *Centre*: the point closest to every camera's optical axis, moved onto the bike's centre plane.
+- *Heading*: the 1° step and 2 cm offset whose 12 cm wide, 1.7 m long band holds the most depth points
+  25 cm to 1.2 m above the floor within 1 m of the centre. Points next to anything taller than 1.4 m
+  (walls) don't count.
+- *Floor*: the densest 1 cm level layer of depth below the centre that reaches more than 1 m from it;
+  gravity makes it level. With no floor in view, the bottom goes 2 cm under the lowest depth point.
+- *Size*: 2.1 × 1.35 × 0.8 m (length × height × width) with its bottom 1 cm above the floor, so tyre
+  bottoms stay. Each end and side stops 1 cm before the nearest thing taller than 1.4 m (a wall), but
+  never shorter than 1.5 m or narrower than 0.6 m.
+
+The Mac tool asks RealityKit for the camera poses first, fits ARKit → RealityKit from the camera pairs
+(rotation from the pose pairs, scale and offset from the camera centres), turns the box into RealityKit's
+frame and requests the model with `Request.Geometry(orientedBounds:)` on the same session. RealityKit turns
+an oriented box about the box's own centre, which a synthetic run confirmed. The report has the box in both
+frames, the fit (`scale` should be 1.00: the model is metric) and the `--obb` value.
+
+Override it with `--obb=cx,cy,cz,length,height,width,yawDegrees` in the ARKit frame (meters; the yaw turns
+the box's length axis from +X toward −Z about +Y; write `--obb=` because values can start with `-`), or
+rebuild the whole scene with `--no-auto-box`. Limits: a tyre touching a wall loses its tip or keeps a sliver
+of wall, anything lower than 1.4 m beside the bike stays in the box, ground higher than the floor around the
+bike stays as a sheet (the web step's [ground cleanup](#ground-cleanup) removes it), and a bike on a stand
+higher than about 20 cm needs `--obb`.
+
+**Depth confidence.** `--depth-confidence high` (default) passes only ARKit's confidence-2 pixels, the
+others become NaN. `medium` adds confidence 1 (the old behaviour) and `off` passes all valid depth. On the
+Bombtrack Hook 88% of the bike's depth pixels were low confidence and 81% of the fork's depth was wrong.
+High-confidence depth lands mostly on the floor and walls, which is enough for metric scale: the fit's
+`scale` checks it, and the build warns when it is more than 2% off.
+
+**Measured on the Bombtrack Hook** (309 frames at 3840 × 2160, M4 Pro with 24 GB, macOS 26.7.3). The box came
+out as `--obb=-0.6231,-0.6256,-0.2223,1.8,1.35,0.6665,35`: heading within 1° of the hand crop, and the rear end
+trimmed by the wall.
+
+| Run | RealityKit time | Triangles on the bike | Median edge | Maps | Bundle |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Before: `full`, no box, medium + high depth | 18.4 min | ~80k (250k over a 4.9 × 2.6 × 5.0 m yard) | 6.5 mm | diffuse, normal, AO, roughness, displacement | 1.42 GB |
+| Default: `custom`, box, high depth | 15.8 min (6.2 posing) | 250,000 | 4.4 mm | 8K diffuse, normal, AO | 1.25 GB |
+| `--detail raw`, box, high depth | 17.7 min (6.3 posing) | 551,038 | 3.1 mm | 2 diffuse atlases | 1.21 GB |
+
+In both boxed runs the ARKit → RealityKit fit has a scale of 0.991–0.992 with an 8.3–8.4 mm median camera
+residual: RealityKit's scale agrees with ARKit's to within 1%. The bars measure 0.51 m and the bike stands about 1.1 m tall.
+
+- **Wall:** gone. The rear tyre touches it and loses its last ~4–5 cm.
+- **Floor:** cut cleanly under the middle of the bike, and the tyre bottoms stay.
+- **Lawn:** the yard is 5–9 cm higher under and in front of the front wheel and 1–4 cm higher behind the
+  rear one, so a ground sheet stays there until the web step's [ground cleanup](#ground-cleanup).
+
+### Checkpoints and `--resume`
+
+RealityKit writes checkpoints only for folder inputs. A recording reaches it as a sequence of
+`PhotogrammetrySample`s (each with its depth map and gravity), and for such a session RealityKit leaves
+`checkpointDirectory` empty, which is why the first rebuild's checkpoint folder was empty. Measured with
+synthetic recordings (empty after 6 runs) and the real one. So a recording rerun at other settings
+reconstructs from scratch: the `raw` rerun above repeated all 6.3 minutes of posing. The build no longer
+passes a checkpoint for recordings.
+
+For photo and video folders the build keeps one `checkpoint/` per work directory, since RealityKit keys
+its entries by input and settings. A folder session fills it during preprocessing and alignment and keeps
+it after success. In a test with the 309 real frames as a folder, a second session at another detail level
+still repeated preprocessing and image alignment, so it doesn't save time across detail levels.
+
+`--resume` needs `--work`. It reuses the staged frames and, when an earlier attempt in that work directory
+finished RealityKit with exactly the same settings (`run-*/settings.json`), that model and its poses: a run
+that failed after RealityKit, or a re-package, takes seconds instead of 20 minutes. Re-packaging the
+Bombtrack Hook that way took 31 s. Other settings reconstruct again.
+
+## Web model
+
+`tools/reconstruct/web-model.mjs` turns a dense rebuild (a `raw` or high `.custom` USDZ, or a GLB) into the
+model the site publishes: sharp up close, light enough for a phone. It needs Blender (`/Applications/Blender.app`,
+`--blender <path>` or `BLENDER`) and, for KTX2, Basis Universal's `basisu` (`brew install basis_universal`).
+
+```sh
+node tools/reconstruct/web-model.mjs model.usdz bike.glb --params crop.json        # 150k triangles, KTX2
+node tools/reconstruct/web-model.mjs model.usdz bike.glb --triangles 100000 --work /tmp/wm   # keep the maps
+```
+
+What it does (Blender part: `tools/reconstruct/web-model/bake.py`):
+
+1. **Crop and stand up.** `crop.json` (all optional) holds a `transform` `{R, t}` from the file's frame to the
+   bike frame (x forward, y up, z drive side; `R` may carry a uniform scale), a `box` `{min, max}` in that frame
+   (so an oriented box of the input), a `ground` height below which triangles are dropped, and
+   `keepNear` `{model, distance}`: keep only what lies within `distance` meters of an earlier model in the bike
+   frame, which re-uses a crop that was already checked. Small loose pieces go (`minComponent`, default 2% of
+   the largest). `groundCleanup` removes ground that isn't level ([below](#ground-cleanup)). The result is
+   centred on X/Z with its lowest point on y = 0.
+2. **Simplify** to `--triangles` (default 150k) with Blender's edge-collapse decimation, after welding the
+   importer's UV-seam splits. UVs are thrown away first, so seams don't constrain the silhouette.
+3. **New bike-only atlas and bakes.** Smart UV Project, then a tight pack (2 px gutters at the color size).
+   From the dense mesh: base color at `--color-size` (4096²), a tangent-space normal map at `--normal-size`
+   (2048²; the dense mesh's 3 mm edges are already resolved at ~1 mm per texel), and ambient occlusion at
+   `--ao-size` (2048², 15 cm reach). Rays start 4 mm out from the simplified surface; texels that missed get a
+   second pass from 16 mm out. Normals still turned more than 84° are flattened, and AO is computed on the
+   simplified mesh itself, ignoring texels occluded within 2 mm (thin rotors and chainrings rebuilt as
+   overlapping layers): both used to show up as black blotches.
+4. **Encode** with `tools/optimize-glb.mjs`: KTX2 per texture use (UASTC for the normal map, ETC1S for color
+   and AO, all with mips), Meshopt geometry, tangents kept. It prints the download size and the GPU memory a
+   phone needs for the textures; `--textures png` skips KTX2.
+
+The work directory keeps `job.json`, the low mesh, the three PNG maps, `report.json` (triangles at each step,
+atlas use, re-baked texels) and `summary.json` (adds download bytes and per-texture GPU memory).
+
+Measured on the Bombtrack Hook (`raw` rebuild, 1.27M triangles, 471k on the bike; Blender 5.1 on an M4 Pro,
+about 100 s): see [CAPTURE-QUALITY.md](CAPTURE-QUALITY.md#web-model-v2-measured). 100k, 150k and 250k
+triangles looked the same at the close views once the normal map was on (250k used less of the atlas, 35%, and
+baked one bad patch), so 150k is the default.
+
+Known limits: Blender's packer fills about 40% of the atlas on a photogrammetry mesh (56% with no gutters), so
+a 4096² atlas gives the bike ~0.5 mm per texel, not the 0.4 mm a tighter packer (xatlas) would. Dense rebuilds
+have no roughness map: the material gets a constant `roughness` (crop.json, default 0.6).
+
+### Ground cleanup
+
+A flat box bottom can't follow a yard that isn't level, so a sheet of lawn stays around the tyres.
+`"groundCleanup": true` in `crop.json` removes it in the bike frame (so the `transform` has to stand the bike
+upright first). How it works:
+
+- **Floor samples.** In each 3 cm cell of the floor plan, the lowest triangle facing up (normal y > 0.5) is a
+  floor sample.
+- **Local floor.** The floor is the lower envelope of the samples, rising at most 0.4 m per m away from each
+  one. A cell whose lowest upward face belongs to the bike takes its neighbours' floor instead of its own. That
+  covers the rim bed above a tyre's contact patch, where the grass is hidden, and a chainstay over ground the box
+  already cut.
+- **Removal.** Upward-facing triangles within 2.5 cm of that floor go. Then every connected piece that never
+  rises 10 cm above the floor goes too, which takes the grass tufts and the lawn's sides.
+- **Tyres stay.** Their bottoms face down or sideways, and the rim bed sits 6.5 cm or more up.
+
+The defaults can be overridden as `{cell, band, slope, rise, up}` (meters, normal y). The Blender self-test
+checks this on a synthetic wheel sunk into a bumpy, sloping lawn with no lawn under the tyre.
+
+On the Bombtrack Hook's `raw` rebuild in the bike box, the lawn was up to 9 cm high and tilted 7° against the
+bike's own frame, because the bike leans on its stand. The cleanup removed 132,768 of 551,038 triangles in
+1 s, and nothing more than 12 cm up. What stays below 3 cm is all within the tyres' width.
+
+Limits:
+- Walls and objects beside the bike aren't ground; the bike box removes those.
+- A rim bed lower than `band` above the ground (tyres under ~30 mm) needs a smaller `band`.
+- Lawn fused to a tyre's side stays as a small fringe.
 
 ## Object Capture on the Mac
 
@@ -245,13 +410,16 @@ Pass `--help` to see the same options on the standalone `bike-reconstruct` execu
 | `-o <model.usdz>` | Where to write the textured USDZ. The wrapper also accepts `--out`. |
 | `--recording` | Point `--images` at a staged recording folder with `images/`, `depth/` and `poses.json`. Uses sequential ordering and gravity from ARKit. |
 | `--no-depth` | Runs the recording path with gravity and no depth input. |
+| `--depth-confidence high\|medium\|off` | Recording depth to pass: confidence 2 only (default), 1 and 2, or all valid pixels. |
+| `--obb=cx,cy,cz,length,height,width,yaw` | Recording only: poses the cameras first, then crops the model to this box, given in the ARKit frame ([bike box](#recordings-dense-mesh-bike-box-high-confidence-depth)). |
 | `--backend object-capture` | Selects the wrapper's default reconstruction backend. |
-| `--detail preview\|reduced\|medium\|full\|raw` | Defaults to `full`. Use `preview` for a quick check, `full` as the web source before GLB conversion and optimization, and `raw` only for archiving. |
+| `--detail preview\|reduced\|medium\|full\|raw\|custom` | Defaults to `full` here (`build` uses `custom` for recordings). Use `preview` for a quick check and `raw` for archiving. |
+| `--max-polygons`, `--texture-size`, `--texture-maps` | `custom` only: polygon budget (default 250,000, the most RealityKit makes), texture edge 1024–8192 (default 8192), and maps `diffuse,normal,ao` (default), `roughness`, `displacement` or `all`. |
 | `--ordering unordered\|sequential` | Defaults to `unordered`. Use `sequential` for video frames with filenames in capture order. |
 | `--sensitivity normal\|high` | Defaults to `normal`. Try `high` when photos have few distinct features. |
 | `--no-masking` | Disables automatic object masking and lets background features contribute to the reconstruction. |
 | `--poses-out <poses.json>` | Writes `bike-poses/1` camera-to-model transforms and image basenames. RealityKit's pose result exposes transforms and URLs. |
-| `--checkpoint <dir>` | Stores RealityKit checkpoints. Reuse the directory with the same input photos and settings to try another detail level. |
+| `--checkpoint <dir>` | Stores RealityKit checkpoints for folder inputs. RealityKit writes nothing here for `--recording` ([why](#checkpoints-and---resume)). |
 | `--json` | Writes one event per line to stdout, followed by a summary. Progress and diagnostics go to stderr. |
 
 In the summary, `images` counts source files and `skipped` counts unique IDs in invalid or skipped
