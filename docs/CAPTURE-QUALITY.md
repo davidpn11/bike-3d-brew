@@ -62,12 +62,29 @@ Checks on the measurements:
    **baking a normal map** from it, plus the AO map we were dropping. This keeps the sharper silhouette and
    surface detail at a phone-friendly triangle count. Apple's `.custom` (macOS 14+) sets
    `maximumPolygonCount`, `maximumTextureDimension` and the texture maps.
+   - **Rebuild side: done.** Recordings rebuild at `custom` by default, with 250k triangles and 8K diffuse,
+     normal and AO maps. 250k is the most `.custom` makes: asked for 1.5M, RealityKit returned exactly 250,000.
+     Inside the bike box all of them land on the bike: 250k triangles and a 4.4 mm median edge, against ~80k
+     and 6.5 mm before. `--detail raw` in the same box gives 551k triangles and a 3.1 mm edge, without normal
+     or AO maps.
+   - **Open:** simplifying and baking for the web (the web-model step).
 2. **A bike-only texture atlas at 4096²**, in KTX2, so close views keep most of the captured detail without
    256 MB of GPU memory on phones.
+   - **Rebuild side: done.** RealityKit now textures only what is inside the bike box.
+   - **Open:** 4096² and KTX2 (the web-model step).
 3. **An automatic bike box** from the poses, so nothing is cut at the ground or the wall and runs are bike-only.
-   This is already on the roadmap.
+   - **Done:** from ARKit poses and LiDAR, mapped into RealityKit's frame once the cameras are posed
+     ([how](RECONSTRUCTION.md#recordings-dense-mesh-bike-box-high-confidence-depth)).
+   - On the Hook the yard and the wall are gone and the tyre bottoms stay. The rear tyre touches the wall and
+     loses its last ~4–5 cm.
+   - The yard isn't level: it is 5–9 cm higher under and in front of the front wheel and 1–4 cm higher
+     behind the rear one, so a ground sheet stays there. A flat box bottom can't follow that; removing it
+     needs a mesh step that follows the local floor.
 4. **High-confidence depth only.** Keep depth for scale, but drop the low-confidence fork and rotor pixels that
    cause drips.
+   - **Done:** confidence-2 depth only by default (`--depth-confidence`).
+   - The scale stays metric: ARKit and RealityKit cameras agree to a 0.991 scale with an 8.4 mm median
+     residual.
 5. **Synthetic spokes in the viewer:** draw the spokes as thin cylinders between the fitted hub and rim circles
    (the hub radius is 0.345 m on this bike). It's honest geometry the photos show and photogrammetry can't
    produce. It should be labelled as added, not scanned.
