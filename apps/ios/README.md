@@ -110,15 +110,21 @@ Keep captures outside the repo.
 
 ## Capturing a bike
 
-1. Put the bike on a plain matte floor in soft, even light. A stand can anchor the rear wheel.
+1. Put the bike on a plain matte floor in shade or overcast light, at least 1 m from walls, front wheel straight. A stand can anchor the rear wheel.
    Leave room on both sides and in front. Keep the bike still throughout the recording.
 2. Tap **+**, name the bike, then tap **Start recording**. The app saves JPEG frames with LiDAR
    depth and camera poses about twice per second while you move and tracking is good. When tracking
    is limited, saving pauses and the screen tells you why. Keep walking after tracking returns.
 3. Walk three horseshoe passes at hub height, at saddle height, and from above. Start beside the
    rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
+   Then walk a **low pass** (crouch, look up at the underside) and, if the stand allows, a **rear pass**.
    Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
+   About a second after recording starts the app locks exposure and white balance (autofocus stays
+   continuous) and releases them on Finish or Cancel. Diagnostics show "Exposure locked".
 4. Use **Close-up** to save an extra frame of the fork crown, dropouts, rear derailleur, or cockpit.
+   The shutter takes a full-resolution still (`captureHighResolutionFrame`, `"highRes": true` in `poses.json`),
+   falling back to the stream frame if that fails. Closer than 0.4 m (LiDAR median at the image centre) it
+   warns "Too close for focus, step back" and saves nothing; tap again within 5 s to save anyway.
    Check each part off yourself. Recorded voice clips play by default. Use the speaker icon to mute them.
 5. Tap **Finish** when you're done. It asks for confirmation below 20 frames. You can also tap **Cancel**
    and keep the frames already saved. Tap the counter to see tracking and LiDAR diagnostics.

@@ -109,7 +109,8 @@ struct CaptureScreen: View {
     private var checklist: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Horseshoe passes").font(.headline)
+                Label(CaptureGuide.shootingTip, systemImage: "sun.max").font(.caption)
+                Text("Passes").font(.headline).padding(.top, 4)
                 Label(CaptureGuide.setupTip, systemImage: "lightbulb").font(.caption)
                 ForEach(CaptureGuide.passes) { item in
                     row(item, shots: model.guide.shotCount(for: item, totalShots: model.shotCount))

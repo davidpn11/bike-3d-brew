@@ -98,12 +98,18 @@ Checks on the measurements:
 7. **Coverage:**
    - Keep the bike ≥ 1 m from walls and the front wheel straight.
    - Add a **low pass** (undersides) and, if the stand allows, a **rear pass**.
+     *App 0.1.0-alpha.1: both are checklist passes (`pass-low`, `pass-rear`) with voice cues, and the checklist opens with this setup tip.*
    - Tick the **close-ups**, especially the fork, which had none.
 8. **Close-ups in focus:** stay ≥ 0.4 m, or lock focus and exposure during close-ups. A
    `captureHighResolutionFrame` still on the shutter button would add about 12 MP stills for details
    (iOS 16+; unverified on the 18 Pro).
+   *App 0.1.0-alpha.1: below 0.4 m (LiDAR median at the image centre) the shutter warns and saves nothing unless tapped again within
+   5 s; otherwise it saves a `captureHighResolutionFrame` still (`highRes: true`) on the existing 4K stream, falling back to the stream
+   frame. The still's real size on the 18 Pro is logged and still to be checked.*
 9. **Lock exposure and white balance** for the walk (`configurableCaptureDeviceForPrimaryCamera`), so glossy
    parts don't change brightness between frames.
+   *App 0.1.0-alpha.1: one second after recording starts, exposure and white balance lock (focus stays continuous) and release on
+   Finish or Cancel; diagnostics show "Exposure locked". Nothing happens if the device does not expose a configurable camera.*
 
 ### Representation (the only route to real spokes and gloss)
 10. **Gaussian splats for display**, with the current mesh kept invisible for pins and areas.

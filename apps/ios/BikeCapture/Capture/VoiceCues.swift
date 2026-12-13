@@ -2,8 +2,8 @@ import Foundation
 
 struct VoiceCues {
     enum Clip: String, CaseIterable {
-        case start, stop, passHub, passSaddle, passTop
-        case slowDown, moveCloser, moveBack, keepInView
+        case start, stop, passHub, passSaddle, passTop, passLow, passRear
+        case slowDown, moveCloser, moveBack, keepInView, tooCloseForFocus
         case trackingLost, trackingBack, closeUpSaved, passDone, allPassesDone, lowStorage
 
         var priority: Int {
@@ -11,8 +11,8 @@ struct VoiceCues {
             case .stop: 4
             case .trackingLost, .lowStorage: 3
             case .start, .trackingBack: 2
-            case .passHub, .passSaddle, .passTop, .closeUpSaved, .passDone, .allPassesDone: 1
-            case .slowDown, .moveCloser, .moveBack, .keepInView: 0
+            case .passHub, .passSaddle, .passTop, .passLow, .passRear, .closeUpSaved, .passDone, .allPassesDone: 1
+            case .slowDown, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
             }
         }
 
@@ -21,6 +21,8 @@ struct VoiceCues {
             case "orbit-hub": .passHub
             case "orbit-saddle": .passSaddle
             case "orbit-top": .passTop
+            case "pass-low": .passLow
+            case "pass-rear": .passRear
             default: .allPassesDone
             }
         }

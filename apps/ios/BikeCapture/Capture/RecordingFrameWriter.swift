@@ -12,7 +12,8 @@ enum RecordingFrameWriter {
     private static let context = CIContext()
     private static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
-    static func write(_ frame: ARFrame, depth: ARDepthData, confidence: CVPixelBuffer, to folder: URL, sample: Int, time: Double) throws -> Result {
+    static func write(_ frame: ARFrame, depth: ARDepthData, confidence: CVPixelBuffer, to folder: URL, sample: Int, time: Double,
+                      highRes: Bool = false) throws -> Result {
         let stem = String(format: "frame_%05d", sample)
         let imageURL = folder.appending(path: "images/\(stem).jpg")
         let depthURL = folder.appending(path: "depth/\(stem).depth")
@@ -43,7 +44,8 @@ enum RecordingFrameWriter {
             time: time,
             depth: .init(file: "depth/\(depthURL.lastPathComponent)", confidence: "depth/\(confidenceURL.lastPathComponent)",
                          width: depthWidth, height: depthHeight),
-            tracking: "normal"
+            tracking: "normal",
+            highRes: highRes ? true : nil
         )
         // A JPEG commits its depth pair and recovery pose. Export can recover after an app interruption.
         let journal = folder.appending(path: "checkpoint/\(stem).json")
@@ -90,6 +92,15 @@ enum RecordingFrameWriter {
             bytes.append(base.advanced(by: row * pitch).assumingMemoryBound(to: UInt8.self), count: rowSize)
         }
         return bytes
+    }
+
+    /// Median LiDAR distance at the image centre, for the close-up focus check before anything is written.
+    static func centerDepth(_ depth: ARDepthData, confidence: CVPixelBuffer) -> Float? {
+        guard CVPixelBufferGetPixelFormatType(depth.depthMap) == kCVPixelFormatType_DepthFloat32,
+              CVPixelBufferGetPixelFormatType(confidence) == kCVPixelFormatType_OneComponent8,
+              let depths = try? packedBytes(depth.depthMap, bytesPerPixel: MemoryLayout<Float32>.size),
+              let confidences = try? packedBytes(confidence, bytesPerPixel: 1) else { return nil }
+        return medianCenterDepth(depths, confidence: confidences, width: CVPixelBufferGetWidth(depth.depthMap), height: CVPixelBufferGetHeight(depth.depthMap))
     }
 
     private static func medianCenterDepth(_ depths: Data, confidence: Data, width: Int, height: Int) -> Float? {

@@ -8,12 +8,17 @@ struct CaptureGuide {
 
     static let horseshoePath = "Start beside the rear wheel on one side, walk slowly around the front, finish beside the rear wheel on the other side."
     static let setupTip = "A trainer or stand can anchor the rear wheel. Crop the stand out after rebuilding. Expect less coverage behind the bike."
+    static let shootingTip = "Shade or overcast light, bike ≥ 1 m from walls, front wheel straight."
     static let passesDone = "All passes done. Do the close-ups, or tap Finish."
 
     static let passes = [
         Item(id: "orbit-hub", title: "Pass 1 · hub height", detail: horseshoePath),
         Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: horseshoePath),
         Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: horseshoePath),
+        Item(id: "pass-low", title: "Low pass · crouch, look up at the underside",
+             detail: "Crouch and aim up at the down tube, bottom bracket and underside of the frame. Same horseshoe, slowly."),
+        Item(id: "pass-rear", title: "Rear pass · behind the bike, if the stand allows",
+             detail: "Stand behind the bike and cover the rear wheel, seat stays and saddle. Skip it if a stand or wall is in the way."),
     ]
 
     static let closeUps = [
