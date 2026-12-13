@@ -90,6 +90,16 @@ describe('automatic bike box', () => {
     expect(obbArgument(box).split(',')).toHaveLength(7);
   });
 
+  it('ignores shelves and bikes hung on a garage wall: only walls that come down past the bike cut the box', () => {
+    const overhead: number[] = [];
+    for (const along of [-1.3, -1.1, -0.9, 0.9, 1.1, 1.3]) {
+      for (let across = -0.8; across <= 0.8; across += 0.03) for (let y = 2.0; y <= 2.45; y += 0.03) overhead.push(...at(along, across, y));
+    }
+    const box = estimateBikeBox(cameras(), [...floor(), ...bikePoints(), ...overhead])!;
+    expect(box.size).toEqual([2.1, 1.35, 0.8].map((n) => expect.closeTo(n, 6)));
+    expect(box.wallPoints).toBe(0);
+  });
+
   it('keeps the tyres when no floor is in view, and gives up without depth on the bike', () => {
     const bike = bikePoints();
     const box = estimateBikeBox(cameras(), bike)!;

@@ -13,7 +13,7 @@ export interface BikeBox {
   ground: number;
   floorFound: boolean;
   lookAt: Vec3;
-  tallPoints: number;
+  wallPoints: number;
   points: number;
 }
 

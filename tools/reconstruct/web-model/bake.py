@@ -99,13 +99,15 @@ def ground_faces(pts, tri, opts):
     return upward & (height < opts["band"]), height
 
 
-def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0, ground_cleanup=None):
-    """Which triangles stay: every corner inside the box and near the reference, not lying wholly below the
-    ground, and part of a connected piece with at least min_component of the largest piece's triangles. With
+def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0, remove=(), ground_cleanup=None):
+    """Which triangles stay: every corner inside the box, outside every remove box (stands, racks) and near the
+    reference, not lying wholly below the ground, and part of a connected piece with at least min_component of the largest piece's triangles. With
     ground_cleanup, the floor's upward faces go too, and so does every piece that never rises `rise` above it."""
     keep_v = np.ones(len(pts), dtype=bool)
     if box:
         keep_v &= np.all((pts >= np.asarray(box["min"])) & (pts <= np.asarray(box["max"])), axis=1)
+    for b in remove or ():
+        keep_v &= ~np.all((pts >= np.asarray(b["min"])) & (pts <= np.asarray(b["max"])), axis=1)
     if near is not None:
         keep_v &= near
     keep = np.all(keep_v[tri], axis=1)
@@ -140,6 +142,10 @@ def self_test():
     assert face_mask(pts, tri).tolist() == [True] * 4
     assert face_mask(pts, tri, box={"min": [-1, -2, -1], "max": [2, 3, 1]}).tolist() == [True, True, False, True]
     assert face_mask(pts, tri, ground=0.0).tolist() == [True, True, True, False]
+    stand = {"min": [4, 0, -1], "max": [7, 3, 1]}
+    assert face_mask(pts, tri, remove=[stand]).tolist() == [True, True, False, True]
+    # Only triangles with a corner inside go: one corner of the shared edge's pair, not its neighbour.
+    assert face_mask(pts, tri, remove=[{"min": [0.5, 1, -1], "max": [2, 2, 1]}]).tolist() == [True, False, True, True]
     assert face_mask(pts, tri, min_component=0.6).tolist() == [True, True, False, False]
     near = np.ones(len(pts), dtype=bool)
     near[3] = False
@@ -294,7 +300,7 @@ def crop(obj, job, report):
         dist = job["keepNear"]["distance"]
         near = np.array([tree.find(p)[2] <= dist for p in pts])
         log(f"keepNear: {int(near.sum())} of {len(pts)} vertices within {dist * 1000:.0f} mm of {len(ref)} reference points")
-    args = (pts, tri, job.get("box"), job.get("ground"), near, job.get("minComponent", 0.0))
+    args = (pts, tri, job.get("box"), job.get("ground"), near, job.get("minComponent", 0.0), job.get("remove"))
     keep = face_mask(*args, job.get("groundCleanup"))
     if job.get("groundCleanup"):
         report["groundRemoved"] = int(face_mask(*args).sum() - keep.sum())

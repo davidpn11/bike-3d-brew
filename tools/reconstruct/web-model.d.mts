@@ -12,6 +12,7 @@ export interface BakeJob {
   in: string; out: string; workDir: string;
   transform: { R: Vec3[]; t: Vec3 } | null;
   box: { min: Vec3; max: Vec3 } | null;
+  remove: { min: Vec3; max: Vec3 }[];
   ground: number | null;
   keepNear: { points: string; distance: number } | null;
   groundCleanup: { cell: number; band: number; slope: number; rise: number; up: number } | null;

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 /** Box defaults around a bike: up to ~1.9 m long, ~1.2 m tall, ~0.7 m wide with the bars, plus margins. */
 export const BIKE_BOX = { halfLength: 1.05, halfWidth: 0.4, height: 1.35, clearance: 0.01 };
 const SEARCH = { radius: 1.0, halfLength: 0.85, halfWidth: 0.06, maxOffset: 0.3, minHeight: 0.25, maxHeight: 1.2 };
-const TALL = { from: 1.4, to: 2.5, minPoints: 10, endBand: 0.15, keepAlong: 0.6, minHalfLength: 0.75, keepAcross: 0.3, gap: 0.01 };
+const TALL = { below: 1.2, from: 1.4, to: 2.5, minPoints: 10, endBand: 0.15, keepAlong: 0.6, minHalfLength: 0.75, keepAcross: 0.3, gap: 0.01 };
 const CELL = 0.1;
 const BIN = 0.02;
 
@@ -97,16 +97,24 @@ export function estimateBikeBox(samples, points, options = {}) {
   if (!center || points.length < 3 * 200) return null;
   const ground = findGround(points, center);
   if (!ground) return null;
+  // A wall is tall and also comes down past the bike's top (TALL.below–TALL.from). Shelves and bikes hanging
+  // on a garage wall are only tall, so they neither steer the heading nor cut the box.
   const tallPoints = [];
+  const tallKeys = [];
   const tallCounts = new Map();
+  const belowCounts = new Map();
   for (let i = 0; i < points.length; i += 3) {
     const h = points[i + 1] - ground.height;
-    if (h <= TALL.from || h >= TALL.to) continue;
-    tallPoints.push(points[i] - center[0], points[i + 2] - center[2]);
+    if (h <= TALL.below || h >= TALL.to) continue;
     const key = cellKey(points[i], points[i + 2]);
-    tallCounts.set(key, (tallCounts.get(key) ?? 0) + 1);
+    const counts = h > TALL.from ? tallCounts : belowCounts;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (h > TALL.from) {
+      tallPoints.push(points[i] - center[0], points[i + 2] - center[2]);
+      tallKeys.push(key);
+    }
   }
-  const tallCells = new Set([...tallCounts].filter(([, n]) => n >= TALL.minPoints).map(([key]) => key));
+  const tallCells = new Set([...tallCounts].filter(([key, n]) => n >= TALL.minPoints && (belowCounts.get(key) ?? 0) >= TALL.minPoints).map(([key]) => key));
   const nearTall = (x, z) => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (tallCells.has(cellKey(x + i * CELL, z + j * CELL))) return true;
     return false;
@@ -147,6 +155,7 @@ export function estimateBikeBox(samples, points, options = {}) {
   // beside what is left. Neither goes inside a small bike's extent, where a tall point is more likely noise.
   const tall = [];
   for (let i = 0; i < tallPoints.length; i += 2) {
+    if (!tallCells.has(tallKeys[i / 2])) continue;
     const x = tallPoints[i] + center[0] - origin[0];
     const z = tallPoints[i + 1] + center[2] - origin[1];
     tall.push([x * axis[0] + z * axis[1], z * axis[0] - x * axis[1]]);
@@ -177,7 +186,7 @@ export function estimateBikeBox(samples, points, options = {}) {
     ground: ground.height,
     floorFound: ground.floor,
     lookAt: center,
-    tallPoints: tall.length,
+    wallPoints: tall.length,
     points: points.length / 3,
   };
   if (box.yawDegrees <= -90) box.yawDegrees += 180;
