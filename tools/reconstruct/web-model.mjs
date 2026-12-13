@@ -12,6 +12,7 @@
 //   transform {R: 3x3, t: [3]}      input → bike frame (R may carry a uniform scale), e.g. from the bike box
 //   box {min, max}                  keep triangles inside this box of the bike frame (an oriented box of the input)
 //   ground                          drop triangles lying wholly below this height (bike frame)
+//   remove [{min, max}, …]          drop triangles with a corner in any of these boxes (bike frame): stands, racks
 //   keepNear {model, distance}      keep only vertices within distance (m) of an earlier GLB in the bike frame
 //   minComponent                    drop connected pieces under this fraction of the largest (default 0.02)
 //   groundCleanup                   true or {cell, band, slope, rise, up}: remove ground that isn't level (GROUND_CLEANUP)
@@ -97,6 +98,7 @@ export function bakeJob(options, params, paths) {
   };
   const { transform, box, keepNear, groundCleanup: gc } = params;
   if (transform && (!Array.isArray(transform.R) || transform.R.length !== 3)) throw new Error('transform.R: expected a 3x3 matrix');
+  if (params.remove !== undefined && !Array.isArray(params.remove)) throw new Error('remove: expected a list of {min, max} boxes');
   if (keepNear && !paths.refPoints) throw new Error('keepNear: the reference model was not read');
   if (gc !== undefined && typeof gc !== 'boolean' && (typeof gc !== 'object' || gc === null || Array.isArray(gc))) throw new Error('groundCleanup: true, false or {cell, band, slope, rise, up}');
   const groundCleanup = gc ? Object.fromEntries(Object.entries(GROUND_CLEANUP).map(([k, [d, min, max]]) => [k, num(gc[k], `groundCleanup.${k}`, min, max) ?? d])) : null;
@@ -107,6 +109,7 @@ export function bakeJob(options, params, paths) {
     transform: transform ? { R: transform.R.map((row, i) => vec3(row, `transform.R[${i}]`)), t: vec3(transform.t, 'transform.t') } : null,
     box: box ? { min: vec3(box.min, 'box.min'), max: vec3(box.max, 'box.max') } : null,
     ground: num(params.ground, 'ground', -10, 10) ?? null,
+    remove: (params.remove ?? []).map((b, i) => ({ min: vec3(b?.min, `remove[${i}].min`), max: vec3(b?.max, `remove[${i}].max`) })),
     keepNear: keepNear ? { points: paths.refPoints, distance: num(keepNear.distance, 'keepNear.distance', 0.001, 0.5) ?? 0.012 } : null,
     minComponent: num(params.minComponent, 'minComponent', 0, 1) ?? 0.02,
     groundCleanup,

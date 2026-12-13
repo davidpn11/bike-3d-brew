@@ -68,6 +68,12 @@ describe('web-model bake job', () => {
     expect(bakeJob(options, { keepNear: { model: 'v1.glb' } }, { work: '/w', refPoints: '/w/ref.f32' }).keepNear?.distance).toBe(0.012);
   });
 
+  it('passes the boxes to remove (stands, racks), none by default', () => {
+    const rack = { min: [-2, -1, 0.09], max: [-0.15, 0.32, 2] };
+    expect(bakeJob(options, { remove: [rack] }, { work: '/w' }).remove).toEqual([rack]);
+    expect(bakeJob(options, {}, { work: '/w' }).remove).toEqual([]);
+  });
+
   it('passes ground cleanup with its defaults filled in', () => {
     const defaults = { cell: 0.03, band: 0.025, slope: 0.4, rise: 0.1, up: 0.5 };
     expect(bakeJob(options, { groundCleanup: true }, { work: '/w' }).groundCleanup).toEqual(defaults);
@@ -83,6 +89,8 @@ describe('web-model bake job', () => {
     expect(bad({ transform: { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } })).toThrow(/transform\.t/);
     expect(bad({ box: { min: [0, 0], max: [1, 1, 1] } })).toThrow(/box\.min/);
     expect(bad({ ground: '0' })).toThrow(/ground/);
+    expect(bad({ remove: { min: [0, 0, 0], max: [1, 1, 1] } })).toThrow(/remove: expected a list/);
+    expect(bad({ remove: [{ min: [0, 0, 0], max: [1, 1, 1] }, null] })).toThrow(/remove\[1\]\.min/);
     expect(bad({ minComponent: 2 })).toThrow(/minComponent/);
     expect(bad({ roughness: -1 })).toThrow(/roughness/);
     expect(bad({ keepNear: { model: 'v1.glb', distance: 5 } })).toThrow(/keepNear\.distance/);
