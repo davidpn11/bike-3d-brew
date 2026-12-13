@@ -252,13 +252,15 @@ poses and LiDAR depth (medium and high confidence, every second pixel), in ARKit
 
 - *Centre*: the point closest to every camera's optical axis, moved onto the bike's centre plane.
 - *Heading*: the 1° step and 2 cm offset whose 12 cm wide, 1.7 m long band holds the most depth points
-  25 cm to 1.2 m above the floor within 1 m of the centre. Points next to anything taller than 1.4 m
-  (walls) don't count.
+  25 cm to 1.2 m above the floor within 1 m of the centre. Points next to a wall don't count.
 - *Floor*: the densest 1 cm level layer of depth below the centre that reaches more than 1 m from it;
   gravity makes it level. With no floor in view, the bottom goes 2 cm under the lowest depth point.
 - *Size*: 2.1 × 1.35 × 0.8 m (length × height × width) with its bottom 1 cm above the floor, so tyre
-  bottoms stay. Each end and side stops 1 cm before the nearest thing taller than 1.4 m (a wall), but
-  never shorter than 1.5 m or narrower than 0.6 m.
+  bottoms stay. Each end and side stops 1 cm before the nearest wall, but never shorter than 1.5 m or
+  narrower than 0.6 m.
+- *Walls*: 10 cm cells with depth both 1.4–2.5 m up and 1.2–1.4 m up, so they come down past the top of
+  any bike. Shelves and bikes hung on a garage wall only show above that, and don't count: in the first
+  alpha.1 recording (a garage) they ended the box at ±0.80 m and cut both tyres of a 1.67 m bike.
 
 The Mac tool asks RealityKit for the camera poses first, fits ARKit → RealityKit from the camera pairs
 (rotation from the pose pairs, scale and offset from the camera centres), turns the box into RealityKit's
@@ -269,7 +271,8 @@ frames, the fit (`scale` should be 1.00: the model is metric) and the `--obb` va
 Override it with `--obb=cx,cy,cz,length,height,width,yawDegrees` in the ARKit frame (meters; the yaw turns
 the box's length axis from +X toward −Z about +Y; write `--obb=` because values can start with `-`), or
 rebuild the whole scene with `--no-auto-box`. Limits: a tyre touching a wall loses its tip or keeps a sliver
-of wall, anything lower than 1.4 m beside the bike stays in the box, ground higher than the floor around the
+of wall, anything lower than 1.2 m beside the bike stays in the box (a stand or floor rack: the web step's
+`remove` boxes take it out), ground higher than the floor around the
 bike stays as a sheet (the web step's [ground cleanup](#ground-cleanup) removes it), and a bike on a stand
 higher than about 20 cm needs `--obb`.
 
@@ -333,8 +336,9 @@ What it does (Blender part: `tools/reconstruct/web-model/bake.py`):
    bike frame (x forward, y up, z drive side; `R` may carry a uniform scale), a `box` `{min, max}` in that frame
    (so an oriented box of the input), a `ground` height below which triangles are dropped, and
    `keepNear` `{model, distance}`: keep only what lies within `distance` meters of an earlier model in the bike
-   frame, which re-uses a crop that was already checked. Small loose pieces go (`minComponent`, default 2% of
-   the largest). `groundCleanup` removes ground that isn't level ([below](#ground-cleanup)). The result is
+   frame, which re-uses a crop that was already checked. `remove` is a list of `{min, max}` boxes in the bike
+   frame whose triangles go, for a stand or a floor rack the bike box keeps. Small loose pieces go
+   (`minComponent`, default 2% of the largest), which takes the rack's feet once the boxes cut them off. `groundCleanup` removes ground that isn't level ([below](#ground-cleanup)). The result is
    centred on X/Z with its lowest point on y = 0.
 2. **Simplify** to `--triangles` (default 150k) with Blender's edge-collapse decimation, after welding the
    importer's UV-seam splits. UVs are thrown away first, so seams don't constrain the silhouette.
