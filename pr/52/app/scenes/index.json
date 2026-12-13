@@ -1,0 +1,16 @@
+{
+  "schema": "bike-scenes/1",
+  "bikes": [
+    {
+      "id": "demo",
+      "name": "Demo Road Bike",
+      "scene": "scenes/demo/scene.bike.json",
+      "default": true
+    },
+    {
+      "id": "bombtrack-hook",
+      "name": "Bombtrack Hook",
+      "scene": "scenes/bombtrack-hook/scene.bike.json"
+    }
+  ]
+}

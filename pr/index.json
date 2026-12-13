@@ -1,5 +1,12 @@
 [
   {
+    "number": 52,
+    "title": "[roadmap] iOS 0.1.0-alpha.1: recording aids for glossy, thin bikes",
+    "branch": "claude/ios-alpha1",
+    "sha": "3f8ca96",
+    "updatedAt": "2026-12-13T12:26:41-06:00"
+  },
+  {
     "number": 51,
     "title": "[roadmap] Sharper rebuilds: custom detail, auto bike box, baked web model",
     "branch": "claude/sharper-rebuild",
