@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 struct FrameSelection {
@@ -19,5 +20,20 @@ struct FrameSelection {
     func angle(from other: Self) -> Float {
         let dot = abs(simd_dot(simd_quatf(transform).vector, simd_quatf(other.transform).vector))
         return 2 * acos(min(1, dot))
+    }
+}
+
+/// Close-ups need the lens to focus: the phone cannot below about 0.4 m, so the shutter warns instead of saving a soft still.
+enum CloseUpCheck {
+    static let minimumDistance: Float = 0.4
+    /// A second tap this soon after the warning saves anyway (LiDAR can misread glossy parts).
+    static let overrideWindow: TimeInterval = 5
+
+    enum Decision: Equatable { case save, warn }
+
+    static func decide(distance: Float?, warnedAt: TimeInterval?, now: TimeInterval) -> Decision {
+        guard let distance, distance < minimumDistance else { return .save }
+        if let warnedAt, now - warnedAt <= overrideWindow { return .save }
+        return .warn
     }
 }

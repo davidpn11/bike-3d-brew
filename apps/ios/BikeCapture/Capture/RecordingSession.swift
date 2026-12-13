@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import Observation
 import UIKit
 import os
@@ -21,6 +22,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     private(set) var hasDepth = false
     private(set) var diagnosticsVisible = false
     private(set) var lowStorage = false
+    private(set) var exposureLocked = false
     private(set) var feedback: String?
     private(set) var error: String?
 
@@ -32,6 +34,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     @ObservationIgnored private var previousFrame: FrameSelection?
     @ObservationIgnored private var lastStorageCheck: TimeInterval?
     @ObservationIgnored private var hasTracked = false
+    @ObservationIgnored private var closeUpWarnedAt: TimeInterval?
+    @ObservationIgnored private var exposureTask: Task<Void, Never>?
     @ObservationIgnored private var shutterRequested = false
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var previousIdleTimer: Bool?
@@ -74,6 +78,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         hasTracked = trackingNormal
         previousIdleTimer = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
+        lockExposureSoon()
         voice.activate()
         voice.play(.start, followedBy: VoiceCues.Clip.pass(guide.nextPass))
         logger.info("Recording started")
@@ -108,7 +113,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     }
 
     var diagnosticLine: String {
-        "\(shotCount) frames · \(guide.completedPasses) manual passes · \(tracking) · LiDAR \(hasDepth ? "ready" : "waiting")"
+        "\(shotCount) frames · \(guide.completedPasses) manual passes · \(tracking) · LiDAR \(hasDepth ? "ready" : "waiting")\(exposureLocked ? " · Exposure locked" : "")"
     }
 
     func tick() async {
@@ -131,6 +136,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         phase = .saving
         error = nil
         session.pause()
+        releaseExposure()
         if wasRecording { voice.play(.stop) }
         logger.info("Recording ended cancelled=\(cancelled) frames=\(self.shotCount)")
         await pendingWrite?.value
@@ -165,6 +171,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
 
     func close() {
         session.pause()
+        releaseExposure()
         session.delegate = nil
         voice.deactivate()
         if let previousIdleTimer {
@@ -212,6 +219,18 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         guard let depth, let confidence, pendingWrite == nil,
               manual || (lastAttempt.map { current.time - $0 >= 0.5 } ?? true),
               current.shouldSave(after: lastSaved, trackingNormal: normal, hasDepth: depthReady, shutter: manual) else { return }
+        if manual {
+            let decision = CloseUpCheck.decide(distance: RecordingFrameWriter.centerDepth(depth, confidence: confidence),
+                                               warnedAt: closeUpWarnedAt, now: current.time)
+            if decision == .warn {
+                shutterRequested = false
+                closeUpWarnedAt = current.time
+                feedback = "Too close for focus, step back"
+                voice.play(.tooCloseForFocus)
+                return
+            }
+            closeUpWarnedAt = nil
+        }
         lastAttempt = current.time
         shutterRequested = false
         let number = samples.count + 1
@@ -224,8 +243,14 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         pendingWrite = Task {
             defer { pendingWrite = nil }
             do {
+                // The still arrives out of band, so the continuous recording keeps running. Any failure falls back to the stream frame.
+                let still = manual ? try? await session.captureHighResolutionFrame() : nil
+                let source = still ?? frame
+                let (sourceDepth, sourceConfidence) = still?.sceneDepth.flatMap { d in d.confidenceMap.map { (d, $0) } } ?? (depth, confidence)
+                let highRes = still.map { CVPixelBufferGetWidth($0.capturedImage) > CVPixelBufferGetWidth(frame.capturedImage) } ?? false
+                if manual { logger.info("Close-up still highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))") }
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try RecordingFrameWriter.write(frame, depth: depth, confidence: confidence, to: folder, sample: number, time: time)
+                    try RecordingFrameWriter.write(source, depth: sourceDepth, confidence: sourceConfidence, to: folder, sample: number, time: time, highRes: highRes)
                 }.value
                 samples.append(result.sample)
                 shotCount = samples.count
@@ -240,6 +265,41 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 logger.error("Frame write failed: \(message, privacy: .public)")
                 self.error = "Could not save frame: \(message)"
             }
+        }
+    }
+
+    /// Glossy paint changed 2.8-3.9x in brightness between views under auto exposure. Let it settle for a second, then hold
+    /// exposure and white balance for the walk; focus stays continuous. The device is nil without an ultra-wide camera.
+    private func lockExposureSoon() {
+        exposureTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, phase == .recording else { return }
+            exposureLocked = Self.setExposureLock(true)
+            logger.info("Exposure and white balance locked=\(self.exposureLocked)")
+        }
+    }
+
+    private func releaseExposure() {
+        exposureTask?.cancel()
+        exposureTask = nil
+        guard exposureLocked else { return }
+        _ = Self.setExposureLock(false)
+        exposureLocked = false
+    }
+
+    private static func setExposureLock(_ locked: Bool) -> Bool {
+        guard let device = ARWorldTrackingConfiguration.configurableCaptureDeviceForPrimaryCamera else { return false }
+        let exposure: AVCaptureDevice.ExposureMode = locked ? .locked : .continuousAutoExposure
+        let balance: AVCaptureDevice.WhiteBalanceMode = locked ? .locked : .continuousAutoWhiteBalance
+        guard device.isExposureModeSupported(exposure), device.isWhiteBalanceModeSupported(balance) else { return false }
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.exposureMode = exposure
+            device.whiteBalanceMode = balance
+            return locked
+        } catch {
+            return false
         }
     }
 
@@ -268,7 +328,9 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         case (false, let meters?) where meters < 0.4: feedback = "Move back"; voice.play(.moveBack)
         case (false, let meters?) where meters > 3.8: feedback = "Move closer"; voice.play(.moveCloser)
         case (false, nil): feedback = "Keep the bike in view"; voice.play(.keepInView)
-        default: feedback = nil
+        default:
+            // Keep the close-up warning on screen for a few seconds.
+            if closeUpWarnedAt.map({ ProcessInfo.processInfo.systemUptime - $0 > 3 }) ?? true { feedback = nil }
         }
     }
 

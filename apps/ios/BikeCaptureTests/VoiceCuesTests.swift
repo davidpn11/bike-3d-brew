@@ -21,6 +21,14 @@ final class VoiceCuesTests: XCTestCase {
         XCTAssertFalse(cues.canPlay(.trackingBack, at: 0, current: .stop))
     }
 
+    func testTooCloseWarningIsLowPriorityAndNewPassClipsMatchPassCues() {
+        let cues = VoiceCues()
+        XCTAssertFalse(cues.canPlay(.tooCloseForFocus, at: 0, current: .passLow))
+        XCTAssertTrue(cues.canPlay(.passRear, at: 0, current: .tooCloseForFocus))
+        XCTAssertEqual(VoiceCues.Clip.pass(CaptureGuide.passes[3]), .passLow)
+        XCTAssertEqual(VoiceCues.Clip.pass(CaptureGuide.passes[4]), .passRear)
+    }
+
     @MainActor
     func testAllClipsAreBundledAndDecodable() throws {
         for clip in VoiceCues.Clip.allCases {

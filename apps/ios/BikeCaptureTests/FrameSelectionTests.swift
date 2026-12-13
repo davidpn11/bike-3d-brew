@@ -26,3 +26,17 @@ final class FrameSelectionTests: XCTestCase {
         XCTAssertFalse(next.shouldSave(after: first, trackingNormal: true, hasDepth: false, shutter: true))
     }
 }
+
+final class CloseUpCheckTests: XCTestCase {
+    func testFarEnoughOrUnknownDistanceSaves() {
+        XCTAssertEqual(CloseUpCheck.decide(distance: 0.4, warnedAt: nil, now: 10), .save)
+        XCTAssertEqual(CloseUpCheck.decide(distance: 1.2, warnedAt: nil, now: 10), .save)
+        XCTAssertEqual(CloseUpCheck.decide(distance: nil, warnedAt: nil, now: 10), .save)
+    }
+
+    func testTooCloseWarnsThenAnotherTapWithinWindowSaves() {
+        XCTAssertEqual(CloseUpCheck.decide(distance: 0.25, warnedAt: nil, now: 10), .warn)
+        XCTAssertEqual(CloseUpCheck.decide(distance: 0.25, warnedAt: 10, now: 12), .save)
+        XCTAssertEqual(CloseUpCheck.decide(distance: 0.25, warnedAt: 10, now: 15.01), .warn)
+    }
+}

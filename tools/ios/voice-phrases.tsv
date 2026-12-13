@@ -3,9 +3,12 @@ stop	Recording stopped.
 passHub	First pass, hub height. Walk slowly around the front.
 passSaddle	Second pass, saddle height. Walk slowly around the front.
 passTop	Third pass, hold the phone high and look down.
+passLow	Low pass. Crouch and look up at the underside.
+passRear	Rear pass. Go behind the bike, if the stand allows.
 slowDown	Slow down.
 moveCloser	Move closer.
 moveBack	Move back.
+tooCloseForFocus	Too close for focus. Step back.
 keepInView	Keep the bike in view.
 trackingLost	Tracking lost. Hold still.
 trackingBack	Tracking back.

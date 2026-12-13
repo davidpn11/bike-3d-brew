@@ -47,18 +47,22 @@ With a free Apple ID the app stops opening after **7 days**. Plug the phone in a
 
 Set the bike on a matte floor and leave room around both sides and the front. A trainer or stand
 can anchor the rear wheel. Use soft, even light. A polarizing filter can help with reflections.
-Keep the bike still while you walk around it.
+Keep the bike still while you walk around it. Shade or overcast light, the bike at least 1 m from walls, front wheel straight.
 
 1. Tap **+**, give the bike a name, then tap **Start recording**. The version label stays at the
    bottom left. Check it when installing a new alpha build.
 2. Make three horseshoe passes at hub height, at saddle height, and from above. Start beside the rear
    wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
-   Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
+   Then do a **low pass** (crouch, look up at the underside) and, if the stand allows, a **rear pass**
+   behind the bike. About a second after you start, the app locks exposure and white balance for the walk
+   (diagnostics show "Exposure locked"), so glossy paint keeps one brightness. Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
 3. The app saves up to two frames per second as you move, along with LiDAR depth and camera poses.
    If it loses tracking, saving pauses until tracking returns. Read the reason on screen. The app
    plays recorded instructions and feedback by default. Tap the speaker icon to mute or unmute.
-4. Tap **Close-up** for an extra shot of the fork crown, dropouts, rear derailleur, or cockpit. Check
-   off each part yourself.
+4. Tap **Close-up** for an extra shot of the fork crown, dropouts, rear derailleur, or cockpit (the fork
+   needs one). Check off each part yourself. The shutter saves a full-resolution still. If the phone is
+   closer than 0.4 m it says "Too close for focus, step back" and saves nothing; step back, or tap again
+   within 5 seconds to keep the shot anyway.
 5. Tap **Finish** to save the recording. The app asks for confirmation below 20 frames. **Cancel**
    also keeps any frames already saved. The bike detail screen shows **Rebuild on the Mac**.
 
