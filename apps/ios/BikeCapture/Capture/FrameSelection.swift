@@ -12,14 +12,26 @@ struct FrameSelection {
             (distance(from: last) >= 0.04 || angle(from: last) >= 3 * .pi / 180)
     }
 
+    /// Hand shake, not walking: ~6°/s turns a 12 MP still about 2 px during the 1/125 s shutter the recording caps exposure at.
+    static let steadyRadiansPerSecond: Float = 0.1
+    static let steadyMetersPerSecond: Float = 0.1
+
+    /// Whether the camera is still enough for a sharp photo, measured against the stream frame just before.
+    func isSteady(since previous: Self) -> Bool {
+        let dt = Float(time - previous.time)
+        guard dt > 0 else { return false }
+        return angle(from: previous) / dt < Self.steadyRadiansPerSecond && distance(from: previous) / dt < Self.steadyMetersPerSecond
+    }
+
     func distance(from other: Self) -> Float {
         let offset = transform.columns.3 - other.transform.columns.3
         return simd_length(SIMD3(offset.x, offset.y, offset.z))
     }
 
     func angle(from other: Self) -> Float {
-        let dot = abs(simd_dot(simd_quatf(transform).vector, simd_quatf(other.transform).vector))
-        return 2 * acos(min(1, dot))
+        // atan2, not acos of the dot product: acos near 1 resolves only ~0.04° in Float, too coarse for steadiness.
+        let delta = simd_quatf(transform) * simd_quatf(other.transform).inverse
+        return 2 * atan2(simd_length(delta.imag), abs(delta.real))
     }
 }
 

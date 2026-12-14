@@ -40,6 +40,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var previousIdleTimer: Bool?
     @ObservationIgnored private var voice = CaptureSpeech()
+    @ObservationIgnored private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let logger = Logger(subsystem: "com.bike3dbrew.capture", category: "capture")
 
     init(record: BikeRecord) {
@@ -63,7 +64,10 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         let configuration = ARWorldTrackingConfiguration()
         configuration.worldAlignment = .gravity
         configuration.frameSemantics = .sceneDepth
-        if let format = ARWorldTrackingConfiguration.recommendedVideoFormatFor4KResolution {
+        // Every saved frame is a still from the photo pipeline. The 4K stream format only gave 4224×2376 stills, a non-binned
+        // format gives the sensor's full still size. The stream is then only for tracking and the preview.
+        if let format = ARWorldTrackingConfiguration.recommendedVideoFormatForHighResolutionFrameCapturing
+            ?? ARWorldTrackingConfiguration.recommendedVideoFormatFor4KResolution {
             configuration.videoFormat = format
         }
         session.run(configuration)
@@ -219,6 +223,14 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         guard let depth, let confidence, pendingWrite == nil,
               manual || (lastAttempt.map { current.time - $0 >= 0.5 } ?? true),
               current.shouldSave(after: lastSaved, trackingNormal: normal, hasDepth: depthReady, shutter: manual) else { return }
+        if !manual, !(previous.map(current.isSteady) ?? false) {
+            // A photo is due but the phone is moving. Ask for the step-and-pause rhythm once none has been saved for a while.
+            if current.time - (lastSaved?.time ?? startedAt) > 2 {
+                feedback = "Hold still for each photo"
+                voice.play(.holdStill)
+            }
+            return
+        }
         if manual {
             let decision = CloseUpCheck.decide(distance: RecordingFrameWriter.centerDepth(depth, confidence: confidence),
                                                warnedAt: closeUpWarnedAt, now: current.time)
@@ -243,12 +255,15 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         pendingWrite = Task {
             defer { pendingWrite = nil }
             do {
-                // The still arrives out of band, so the continuous recording keeps running. Any failure falls back to the stream frame.
-                let still = manual ? try? await session.captureHighResolutionFrame() : nil
+                // Every frame is a photo-pipeline still (sharper, less smeared by noise reduction than the video stream). It arrives
+                // out of band, so tracking keeps running. Any failure falls back to the stream frame.
+                let still = try? await session.captureHighResolutionFrame()
                 let source = still ?? frame
                 let (sourceDepth, sourceConfidence) = still?.sceneDepth.flatMap { d in d.confidenceMap.map { (d, $0) } } ?? (depth, confidence)
                 let highRes = still.map { CVPixelBufferGetWidth($0.capturedImage) > CVPixelBufferGetWidth(frame.capturedImage) } ?? false
-                if manual { logger.info("Close-up still highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))") }
+                if manual || number == 1 || still == nil {
+                    logger.info("Frame \(number) still=\(still != nil) highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))")
+                }
                 let result = try await Task.detached(priority: .userInitiated) {
                     try RecordingFrameWriter.write(source, depth: sourceDepth, confidence: sourceConfidence, to: folder, sample: number, time: time, highRes: highRes)
                 }.value
@@ -258,6 +273,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 if manual { logger.info("Close-up saved frame=\(number)") }
                 guard phase == .recording else { return }
                 error = nil
+                // A tap per photo: the cue to take the next step.
+                haptic.impactOccurred()
                 if manual { voice.play(.closeUpSaved) }
                 updateGuidance(movingFast: movingFast, distance: result.distance)
             } catch {
@@ -269,7 +286,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     }
 
     /// Glossy paint changed 2.8-3.9x in brightness between views under auto exposure. Let it settle for a second, then hold
-    /// exposure and white balance for the walk; focus stays continuous. The device is nil without an ultra-wide camera.
+    /// exposure (at most 1/125 s) and white balance for the walk; focus stays continuous. The device is nil without an ultra-wide camera.
     private func lockExposureSoon() {
         exposureTask = Task {
             try? await Task.sleep(for: .seconds(1))
@@ -287,6 +304,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         exposureLocked = false
     }
 
+    private static let longestShutter = CMTime(value: 1, timescale: 125)
+
     private static func setExposureLock(_ locked: Bool) -> Bool {
         guard let device = ARWorldTrackingConfiguration.configurableCaptureDeviceForPrimaryCamera else { return false }
         let exposure: AVCaptureDevice.ExposureMode = locked ? .locked : .continuousAutoExposure
@@ -295,7 +314,15 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         do {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
-            device.exposureMode = exposure
+            if locked, device.isExposureModeSupported(.custom), device.exposureDuration.seconds > longestShutter.seconds {
+                // Indoors auto exposure can pick 1/30 s or longer, which smears a photo at the smallest hand shake. Same brightness at a short
+                // shutter: ISO rises by the same factor, up to the sensor's limit (photos get darker past it).
+                let format = device.activeFormat
+                let iso = device.iso * Float(device.exposureDuration.seconds / longestShutter.seconds)
+                device.setExposureModeCustom(duration: longestShutter, iso: min(format.maxISO, max(format.minISO, iso)), completionHandler: nil)
+            } else {
+                device.exposureMode = exposure
+            }
             device.whiteBalanceMode = balance
             return locked
         } catch {

@@ -6,6 +6,7 @@ merges the stack to `main`, the Unreleased block becomes a dated release.
 ## Unreleased
 
 ### Added
+- iOS 0.1.0-alpha.2 (#55): every recorded frame is a full-resolution photo from ARKit's photo pipeline (with its pose and LiDAR depth), taken while the phone is steady, with a tap per photo, a "Hold still for each photo" cue, and a shutter capped at 1/125 s. The 4K video frames it replaces were smeared by video noise reduction and often motion-blurred.
 - Bombtrack Hook v4 (#54): the site's Hook is now rebuilt from the owner's alpha.1 recording (551 frames all around the bike) with the default rebuild, the floor rack removed: crisper shape than v2 at the same texture detail, whole rear tyre and pedals, 7.4 MB. The alpha.0 model stays on the site to compare: the Bike picker lists *Bombtrack Hook v0 (alpha.0)* and *v1 (alpha.1)*.
 - Rebuilds in a garage (#53): the automatic bike box only counts walls that come down past the bike (shelves and bikes hung overhead no longer cut the tyres), and the web-model step takes `remove` boxes in crop.json for stands and floor racks.
 - iOS 0.1.0-alpha.1, recording aids from the capture-quality findings: exposure and white balance lock during the walk, a "too close for focus" check under 40 cm, high-resolution stills for shutter close-ups, Low and Rear passes in the checklist (with voice cues), and a setup tip (shade, ≥ 1 m from walls, front wheel straight). (#52)

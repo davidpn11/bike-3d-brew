@@ -30,7 +30,7 @@ targets:
       properties:
         CFBundleDisplayName: Bike Capture
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
-        BikeCaptureVersionLabel: 0.1.0-alpha.1
+        BikeCaptureVersionLabel: 0.1.0-alpha.2
         NSCameraUsageDescription: Bike Capture uses the camera and LiDAR scanner to record the bike for 3D reconstruction.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

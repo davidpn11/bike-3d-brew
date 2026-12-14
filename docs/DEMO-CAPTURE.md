@@ -52,15 +52,19 @@ Keep the bike still while you walk around it. Shade or overcast light, the bike 
 1. Tap **+**, give the bike a name, then tap **Start recording**. The version label stays at the
    bottom left. Check it when installing a new alpha build.
 2. Make three horseshoe passes at hub height, at saddle height, and from above. Start beside the rear
-   wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
+   wheel on one side, work around the front in small steps, and finish beside the rear wheel on the other side.
+   **Step, pause, wait for the tap:** from 0.1.0-alpha.2 every frame is a full-resolution photo, taken only while
+   the phone is still, and the phone taps once when it has it. If you keep walking it says "Hold still for each
+   photo" and takes nothing.
    Then do a **low pass** (crouch, look up at the underside) and, if the stand allows, a **rear pass**
    behind the bike. About a second after you start, the app locks exposure and white balance for the walk
-   (diagnostics show "Exposure locked"), so glossy paint keeps one brightness. Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
-3. The app saves up to two frames per second as you move, along with LiDAR depth and camera poses.
+   (diagnostics show "Exposure locked"), so glossy paint keeps one brightness. Indoors it also shortens the
+   shutter to 1/125 s (raising ISO) so a small shake doesn't blur the photo: give it as much light as you can. Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
+3. The app saves up to two photos per second, each with the LiDAR depth and camera pose of that moment.
    If it loses tracking, saving pauses until tracking returns. Read the reason on screen. The app
    plays recorded instructions and feedback by default. Tap the speaker icon to mute or unmute.
 4. Tap **Close-up** for an extra shot of the fork crown, dropouts, rear derailleur, or cockpit (the fork
-   needs one). Check off each part yourself. The shutter saves a full-resolution still. If the phone is
+   needs one). Check off each part yourself. The shutter saves a photo even while you move. If the phone is
    closer than 0.4 m it says "Too close for focus, step back" and saves nothing; step back, or tap again
    within 5 seconds to keep the shot anyway.
 5. Tap **Finish** to save the recording. The app asks for confirmation below 20 frames. **Cancel**

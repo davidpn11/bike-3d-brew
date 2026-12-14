@@ -3,7 +3,7 @@ import Foundation
 struct VoiceCues {
     enum Clip: String, CaseIterable {
         case start, stop, passHub, passSaddle, passTop, passLow, passRear
-        case slowDown, moveCloser, moveBack, keepInView, tooCloseForFocus
+        case slowDown, holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus
         case trackingLost, trackingBack, closeUpSaved, passDone, allPassesDone, lowStorage
 
         var priority: Int {
@@ -12,7 +12,7 @@ struct VoiceCues {
             case .trackingLost, .lowStorage: 3
             case .start, .trackingBack: 2
             case .passHub, .passSaddle, .passTop, .passLow, .passRear, .closeUpSaved, .passDone, .allPassesDone: 1
-            case .slowDown, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
+            case .slowDown, .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
             }
         }
 

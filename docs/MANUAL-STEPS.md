@@ -2,6 +2,11 @@
 
 Things an agent cannot do (hardware, accounts, decisions). Newest first.
 
+- **Record with 0.1.0-alpha.2** (needs the LiDAR iPhone): install the new build (version label bottom left),
+  record the Hook with the step-pause-tap rhythm, and export. Check: the phone taps once per photo, "Hold still
+  for each photo" appears if you keep walking, frames are 4:3 photos larger than 3840×2160, and the bundle size
+  (a 48 MP still would make it several GB). Rebuild with `bun run rebuild` and compare with v1.
+
 - **Customer link on a real phone**: open the published demo link
   (`…/app/?scene=scenes/demo/scene.bike.json&view=present`) on an iPhone, check swiping, the
   bottom sheet, pin taps and the share sheet. Real customer captures should be published to a
