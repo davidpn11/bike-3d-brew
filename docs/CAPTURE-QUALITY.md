@@ -218,6 +218,32 @@ is v2 (`scenes/bombtrack-hook-v0/`, its own scene id so local edits don't mix). 
 - **Pipeline fixes from this capture (#53):** the first bike box came out 1.60 m long, because shelves and bikes
   hung on the wall counted as walls. The floor rack needed the web step's new `remove` boxes.
 
+## Web model v5: the alpha.1 recording reprocessed (published)
+
+The owner found v4 still waxy, with spokes that barely show. Every candidate went through the same steps: the
+alpha.1 recording, a crop from its own geometry, then the web step (150k triangles, 4096 KTX2, 32-hole 3-cross
+spokes). Scores are close-view detail against v4 (drivetrain, fork, cockpit, front wheel), textured and untextured.
+*Bombtrack Hook v2 (alpha.1 reprocessed)* is the sharp + raw row (`scenes/bombtrack-hook-v2/`, 7.8 MB).
+
+| Candidate | Texture | Shape |
+|---|---|---|
+| v4 (picker v1): `custom` 250k, all 551 frames | 1 | 1 |
+| v4's mesh, texture uncompressed 4096² / 8192² | 0.97 / 0.94 | |
+| No LiDAR depth | not comparable: 18% too small, front wheel fit off | |
+| Sharp frames only (419: the 132 under 0.7× their neighbours' sharpness dropped) | 1.09 | 1.05 |
+| `raw` (663k triangles), all frames | 1.02 | 0.99 |
+| **Sharp frames + `raw`** (581k) | **1.09** | **1.14** (drivetrain 1.31) |
+
+- **The web step isn't the wax.** An uncompressed or 8K texture scores the same as the KTX2 one.
+- **Blurred frames are.** RealityKit blends them into the texture and the surface, so dropping them helps both.
+  Raw detail only pays off once they're gone.
+- **Better now:** the chainring spider has its cutouts, the derailleur and front rotor read as parts, and the fork
+  and stem are cleaner.
+- **Still soft:** dark, glossy small parts (crank arms, cassette, caliper). The 4K video frames are smeared by
+  video noise reduction, and no processing gets that back. App 0.1.0-alpha.2 saves a full-resolution photo per
+  frame for the next recording.
+- **Spokes:** added geometry, and the rebuild's stubs are cleared ([Added spokes](RECONSTRUCTION.md#added-spokes)).
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
@@ -227,7 +253,8 @@ is v2 (`scenes/bombtrack-hook-v0/`, its own scene id so local edits don't mix). 
 2. **Recording how-to and app tweaks (1 day):** light and placement guidance, a low and a rear pass, close-up
    distance, exposure and white-balance lock, and high-res stills on the shutter. Then **re-capture** the bike.
    *Done: app 0.1.0-alpha.1, re-captured and published as [v4](#web-model-v4-the-alpha1-recording-published).*
-3. **Synthetic spokes (½–1 day)**, behind a viewer option.
+3. **Synthetic spokes (½–1 day)**, behind a viewer option. *Done in the web step instead (#56), published in
+   [v5](#web-model-v5-the-alpha1-recording-reprocessed-published).*
 4. **Splat experiment (an afternoon with Scaniverse, then 2–4 days for our own pipeline),** if spokes and gloss
    matter enough.
 

@@ -16,6 +16,11 @@
       "id": "bombtrack-hook",
       "name": "Bombtrack Hook v1 (alpha.1)",
       "scene": "scenes/bombtrack-hook/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2",
+      "name": "Bombtrack Hook v2 (alpha.1 reprocessed)",
+      "scene": "scenes/bombtrack-hook-v2/scene.bike.json"
     }
   ]
 }
