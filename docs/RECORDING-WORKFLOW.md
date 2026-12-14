@@ -44,7 +44,7 @@ Voice rules: a clip never repeats within 6 s, and never interrupts one of equal 
 
 ### What went wrong in the owner's alpha.2 recording
 
-The recording: 474 photos (4032 × 3024) in 9 min 51 s, tracking normal throughout. Only 15 frames score under 0.7×
+The recording: 474 photos (4032 × 3024) in 9 min 51 s, every one saved with normal tracking (nothing saves while it's limited). Only 15 frames score under 0.7×
 their neighbours' sharpness (alpha.1: 132 of 551), so the steadiness gate works. The segments, read back from
 camera height and direction (photos stay in the owner's `~/Downloads/bombtrack-build/alpha2/`):
 
@@ -74,8 +74,8 @@ missing is guidance and labels, not image quality.
   each photo". The "Too close for focus" check only runs on the shutter, so automatic frames under 0.4 m are saved
   anyway, followed at most by a generic "Move back". "Keep the bike in view" fires when glossy black parts give no
   confident depth.
-  A camera that only sees one tube loses tracking ("Tracking lost. Hold still."), and holding still doesn't
-  bring it back; stepping back does.
+  The owner also heard "Tracking lost. Hold still." near parts: a camera that sees one tube has few features to
+  track, and holding still doesn't help there; stepping back does.
 - **"Slow down" can't fire on automatic frames.** A frame is only saved when the phone is steady, so the
   "moving fast" check after it is always false. It only runs after shutter close-ups.
 - **The checklist covers the camera.** It is a 420 pt panel, and ticking a close-up means opening it.
@@ -85,16 +85,16 @@ missing is guidance and labels, not image quality.
 A fixed order of segments. The app always knows which segment it's in and shows one thing to do.
 The checklist stays as the overview and the manual override (tick, untick, skip).
 
-| # | Segment | Ends when | Typical length |
+| # | Segment | Ends when | Length (alpha.2) |
 |---|---|---|---|
-| 0 | **Setup**: light, ≥ 1 m from walls, front wheel straight, bike still; how saving works | *Start recording* | 30 s |
-| 1 | **Pass 1 · hub height**, phone level | *✓ Pass done* | 60–90 s |
-| 2 | **Pass 2 · saddle height**, phone level | *✓ Pass done* | 60–90 s |
-| 3 | **Pass 3 · high**, phone above the head, tilted down | *✓ Pass done* | 60–90 s |
-| 4 | **Pass 4 · low**, phone at knee height, upright, tilted up | *✓ Pass done* | 60–90 s |
-| 5 | **Pass 5 · rear**, behind the bike if the stand allows | *✓ Pass done* or *Skip* | 30 s |
-| 6–11 | **Close-ups**, one part each (below) | 5th photo, *Next part* or *Skip* | 20–30 s each |
-| 12 | **Review**: frames per pass, photos per part, gaps in orange | *Finish*, or go back to a gap | 10 s |
+| 0 | **Setup**: light, ≥ 1 m from walls, front wheel straight, bike still; how saving works | *Start recording* | |
+| 1 | **Pass 1 · hub height**, phone level | *✓ Pass done* | ~100 s |
+| 2 | **Pass 2 · saddle height**, phone level | *✓ Pass done* | ~100 s |
+| 3 | **Pass 3 · high**, phone above the head, tilted down | *✓ Pass done* | 92 s |
+| 4 | **Pass 4 · low**, phone at knee height, upright, tilted up | *✓ Pass done* | 76 s |
+| 5 | **Pass 5 · rear**, behind the bike if the stand allows | *✓ Pass done* or *Skip* | 53 s |
+| 6–11 | **Close-ups**, one part each (below) | 5th photo, *Next part* or *Skip* | 157 s for all; aim for 20–30 s a part |
+| 12 | **Review**: frames per pass, photos per part, gaps in orange | *Finish*, or go back to a gap | |
 
 Every segment starts with a **4 s intro**: the corner guide expands, the step clip plays, and saving waits
 until the guide shrinks (tap to start sooner). Apple's sample does the same between scan passes: a short
