@@ -18,6 +18,14 @@ final class FrameSelectionTests: XCTestCase {
         XCTAssertTrue(frame(0.5, degrees: 4).shouldSave(after: first, trackingNormal: true, hasDepth: true, shutter: false))
     }
 
+    func testSteadyMeansHandShakeNotWalking() {
+        let previous = frame(0)
+        XCTAssertTrue(frame(1.0 / 60, distance: 0.001, degrees: 0.05).isSteady(since: previous))
+        XCTAssertFalse(frame(1.0 / 60, distance: 0.005).isSteady(since: previous), "walking at 0.3 m/s")
+        XCTAssertFalse(frame(1.0 / 60, degrees: 0.3).isSteady(since: previous), "turning at 18°/s")
+        XCTAssertFalse(frame(0, distance: 0).isSteady(since: previous), "no elapsed time")
+    }
+
     func testShutterBypassesMotionAndCadenceButRequiresTrackingAndDepth() {
         let first = frame(0)
         let next = frame(0.1)

@@ -6,6 +6,7 @@ passTop	Third pass, hold the phone high and look down.
 passLow	Low pass. Crouch and look up at the underside.
 passRear	Rear pass. Go behind the bike, if the stand allows.
 slowDown	Slow down.
+holdStill	Hold still for each photo.
 moveCloser	Move closer.
 moveBack	Move back.
 tooCloseForFocus	Too close for focus. Step back.
