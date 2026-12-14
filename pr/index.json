@@ -1,5 +1,12 @@
 [
   {
+    "number": 56,
+    "title": "[roadmap] Synthetic spokes + Bombtrack Hook v2",
+    "branch": "claude/synthetic-spokes",
+    "sha": "9af13f2",
+    "updatedAt": "2026-12-14T11:52:14-06:00"
+  },
+  {
     "number": 55,
     "title": "[roadmap] iOS 0.1.0-alpha.2: full-resolution photos for every frame",
     "branch": "claude/ios-alpha2",
