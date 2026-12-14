@@ -180,6 +180,44 @@ A v3 that beats v2 needs a rebuild with textures as sharp as the earlier run's a
 wall. That likely means a re-capture with the bike ≥ 1 m from walls ([recording](#recording-app-and-how-to)),
 then the default rebuild plus `groundCleanup`.
 
+## Web model v4: the alpha.1 recording (published)
+
+The owner re-recorded the Hook with app 0.1.0-alpha.1, in a garage with the bike in a floor rack: 551 4K frames in
+5 min 19 s, all with normal tracking, the low and rear passes done, no close-ups ticked. It was rebuilt with the
+default `bun run rebuild` (after #53), then run through the web step with a crop made from the rebuild's own
+geometry. **v4 is published next to v2**, one Bike picker entry per recording so they can be compared:
+*Bombtrack Hook v1 (alpha.1)* is v4 (`scenes/bombtrack-hook/`, the existing links), *Bombtrack Hook v0 (alpha.0)*
+is v2 (`scenes/bombtrack-hook-v0/`, its own scene id so local edits don't mix). A later recording gets its own
+`scenes/bombtrack-hook-v<N>/` folder and picker entry; the GLBs live in git, about 8 MB each.
+
+| | v2 (published before) | v4 |
+|---|---|---|
+| Recording | alpha.0: 309 frames, nothing within ±30° of the rear | alpha.1: 551 frames, 355° around, largest gap 5° |
+| Rebuild | earlier `raw` run, hand crop | default: `custom` in the automatic bike box (2.1 × 1.35 × 0.8 m), 28 min |
+| Dense mesh on the bike | 420k triangles | 250k triangles, 3.9 mm median edge (the alpha.0 box run: 4.4 mm) |
+| Cleanup | lawn left at the tyres | floor rack (four `remove` boxes) and 2k triangles of floor |
+| Shipped | 150k triangles; 4096² color, 2048² normal and AO; KTX2 | same |
+| Download / phone GPU | 8.3 MB / 18.7 MB | **7.4 MB** / 18.7 MB |
+| Texture detail vs v2 (drivetrain, fork, cockpit, front wheel) | 1 | **0.89, 0.97, 0.99, 1.09** |
+
+- **The gain is the shape.** Untextured, v4's frame bag, tubes, bar tape, tyres and crank have edges where v2
+  looks like wax. The rear tyre is whole, both pedals are there, and the tyre lettering reads.
+- **Texture detail is v2's level.** The close-view mean is 0.99, against 0.70–0.94 for v3. It's a rough measure
+  here: the masks only count pixels that are bike in both models, and the cranks and front wheel sit differently.
+- **Not better:** the front rotor and caliper still drip, since no fork close-ups were recorded. The spokes are
+  still stubs.
+- **Bike frame.** The crop's transform comes from the rebuild itself:
+  - the front is the end with the 0.49 m wide bars;
+  - z is the rear wheel's plane;
+  - "up" is gravity, made square to that plane, which removes the bike's 2.4° lean in the rack.
+
+  Aligning to v2 (ICP) couldn't tell front from back: both orientations scored within 0.001, because the stand,
+  steering and crank angle differ. The six areas still frame the same parts, on desktop and phone.
+- **Scale.** RealityKit's cameras sit 2.2% closer together than ARKit's. The model is 1.67 m long, against 1.66 m
+  for v1, so RealityKit's scale was kept.
+- **Pipeline fixes from this capture (#53):** the first bike box came out 1.60 m long, because shelves and bikes
+  hung on the wall counted as walls. The floor rack needed the web step's new `remove` boxes.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
@@ -188,6 +226,7 @@ then the default rebuild plus `groundCleanup`.
    ([above](#web-model-v2-measured)).*
 2. **Recording how-to and app tweaks (1 day):** light and placement guidance, a low and a rear pass, close-up
    distance, exposure and white-balance lock, and high-res stills on the shutter. Then **re-capture** the bike.
+   *Done: app 0.1.0-alpha.1, re-captured and published as [v4](#web-model-v4-the-alpha1-recording-published).*
 3. **Synthetic spokes (½–1 day)**, behind a viewer option.
 4. **Splat experiment (an afternoon with Scaniverse, then 2–4 days for our own pipeline),** if spokes and gloss
    matter enough.

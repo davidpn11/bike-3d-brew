@@ -6,6 +6,7 @@ merges the stack to `main`, the Unreleased block becomes a dated release.
 ## Unreleased
 
 ### Added
+- Bombtrack Hook v4 (#54): the site's Hook is now rebuilt from the owner's alpha.1 recording (551 frames all around the bike) with the default rebuild, the floor rack removed: crisper shape than v2 at the same texture detail, whole rear tyre and pedals, 7.4 MB. The alpha.0 model stays on the site to compare: the Bike picker lists *Bombtrack Hook v0 (alpha.0)* and *v1 (alpha.1)*.
 - Rebuilds in a garage (#53): the automatic bike box only counts walls that come down past the bike (shelves and bikes hung overhead no longer cut the tyres), and the web-model step takes `remove` boxes in crop.json for stands and floor racks.
 - iOS 0.1.0-alpha.1, recording aids from the capture-quality findings: exposure and white balance lock during the walk, a "too close for focus" check under 40 cm, high-resolution stills for shutter close-ups, Low and Rear passes in the checklist (with voice cues), and a setup tip (shade, ≥ 1 m from walls, front wheel straight). (#52)
 - Sharper rebuilds: recordings rebuild inside an automatic bike box at dense `custom` (or `raw`) detail with high-confidence depth; a new web-model step simplifies the dense mesh and bakes a bike-only 4096² color atlas plus normal and AO maps into a KTX2 GLB, with optional ground cleanup. The Bombtrack Hook on the site is now v2: 150k triangles, close-view detail up from 54% to 96% of the dense rebuild, 8.3 MB, 19 MB phone GPU memory. (#51)

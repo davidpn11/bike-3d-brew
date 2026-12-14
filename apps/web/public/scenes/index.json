@@ -8,8 +8,13 @@
       "default": true
     },
     {
+      "id": "bombtrack-hook-v0",
+      "name": "Bombtrack Hook v0 (alpha.0)",
+      "scene": "scenes/bombtrack-hook-v0/scene.bike.json"
+    },
+    {
       "id": "bombtrack-hook",
-      "name": "Bombtrack Hook",
+      "name": "Bombtrack Hook v1 (alpha.1)",
       "scene": "scenes/bombtrack-hook/scene.bike.json"
     }
   ]
