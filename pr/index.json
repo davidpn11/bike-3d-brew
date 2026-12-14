@@ -1,5 +1,12 @@
 [
   {
+    "number": 57,
+    "title": "[roadmap] Recording workflow + app design spec",
+    "branch": "claude/recording-workflow",
+    "sha": "97d82b7",
+    "updatedAt": "2026-12-14T17:32:42-06:00"
+  },
+  {
     "number": 56,
     "title": "[roadmap] Synthetic spokes + Bombtrack Hook v2",
     "branch": "claude/synthetic-spokes",

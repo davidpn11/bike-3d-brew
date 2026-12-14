@@ -1,0 +1,26 @@
+{
+  "schema": "bike-scenes/1",
+  "bikes": [
+    {
+      "id": "demo",
+      "name": "Demo Road Bike",
+      "scene": "scenes/demo/scene.bike.json",
+      "default": true
+    },
+    {
+      "id": "bombtrack-hook-v0",
+      "name": "Bombtrack Hook v0 (alpha.0)",
+      "scene": "scenes/bombtrack-hook-v0/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook",
+      "name": "Bombtrack Hook v1 (alpha.1)",
+      "scene": "scenes/bombtrack-hook/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2",
+      "name": "Bombtrack Hook v2 (alpha.1 reprocessed)",
+      "scene": "scenes/bombtrack-hook-v2/scene.bike.json"
+    }
+  ]
+}
