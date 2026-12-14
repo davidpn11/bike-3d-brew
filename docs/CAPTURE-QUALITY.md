@@ -223,7 +223,7 @@ is v2 (`scenes/bombtrack-hook-v0/`, its own scene id so local edits don't mix). 
 The owner found v4 still waxy, with spokes that barely show. Every candidate went through the same steps: the
 alpha.1 recording, a crop from its own geometry, then the web step (150k triangles, 4096 KTX2, 32-hole 3-cross
 spokes). Scores are close-view detail against v4 (drivetrain, fork, cockpit, front wheel), textured and untextured.
-*Bombtrack Hook v2 (alpha.1 reprocessed)* is the sharp + raw row (`scenes/bombtrack-hook-v2/`, 7.8 MB).
+*Bombtrack Hook v1.1 (alpha.1 rebuilt)* is the sharp + raw row (`scenes/bombtrack-hook-v1-1/`, 7.8 MB).
 
 | Candidate | Texture | Shape |
 |---|---|---|
