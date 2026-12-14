@@ -2,8 +2,8 @@
 
 A proposal for the iPhone app's recording screen, from the owner's first recording with app 0.1.0-alpha.2.
 Nothing here is built yet: the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the implementation items.
-The app's current screens, components and tokens are drawn in the app design spec (a private Claude design canvas,
-linked from the PR that added this page).
+The app's current screens, components, tokens, voice and haptics are drawn in the
+[app design spec](https://claude.ai/artifact/8Mh4owkPYzeaRqSB87x2MX) (a private Claude design canvas, open to the owner), with the proposed corner guide.
 
 ## Short version
 
@@ -44,6 +44,23 @@ Voice rules: a clip never repeats within 6 s, and never interrupts one of equal 
 
 ### What went wrong in the owner's alpha.2 recording
 
+The recording: 474 photos (4032 × 3024) in 9 min 51 s, tracking normal throughout. Only 15 frames score under 0.7×
+their neighbours' sharpness (alpha.1: 132 of 551), so the steadiness gate works. The segments, read back from
+camera height and direction (photos stay in the owner's `~/Downloads/bombtrack-build/alpha2/`):
+
+| Frames | Segment | Time | Distance (LiDAR centre) | Notes |
+|---|---|---|---|---|
+| 1–216 | passes 1 and 2 | 0–205 s | 0.72–3.9 m, median 1.43 | |
+| 217–300 | pass 3, high | 205–297 s | 1.23–1.73 m | |
+| 301–348 | pass 4, low | 300–376 s | 0.28–3.7 m, median 0.92 | 48 frames in 76 s, two gaps of 9 and 14 s; phone upside down |
+| 349–372 | pass 5, rear | 377–430 s | 0.81–2.05 m | |
+| 373–474 | close-ups | 434–591 s | 0.18–3.1 m, median 0.84 | 19 frames under 0.4 m |
+
+`record.json` has `pass: 6` for all four close-ups: they were all ticked after the rear pass, and nothing says
+which of the 102 close-up frames shows which part. The close-up photos are sharp (the crank lettering reads), and the
+19 under 0.4 m don't score worse than their neighbours (median 1.04×): holding still near a part works. What's
+missing is guidance and labels, not image quality.
+
 - **The low pass was unclear.** "Crouch, look up at the underside" made the owner turn the phone upside down to
   aim up. The app is portrait-only, so the screen and buttons were upside down too. The data survives (poses carry
   the orientation) but the move is awkward and the screen unreadable. Apple's sample says it plainly:
@@ -53,8 +70,10 @@ Voice rules: a clip never repeats within 6 s, and never interrupts one of equal 
 - **The close-up button went unused.** The owner held the phone still near each part, let the automatic frames
   fire (one tap each), then ticked the part. That works, but the bundle can't tell: frames carry no segment,
   ticks carry no time, and close-up ticks aren't even logged.
-- **Walk cues fire during close-ups.** Moving between parts triggers "Hold still for each photo". Near a part,
-  "Move back" fires under 0.4 m and "Keep the bike in view" fires when glossy black parts give no confident depth.
+- **Walk cues fire during close-ups, and the focus check doesn't.** Moving between parts triggers "Hold still for
+  each photo". The "Too close for focus" check only runs on the shutter, so automatic frames under 0.4 m are saved
+  anyway, followed at most by a generic "Move back". "Keep the bike in view" fires when glossy black parts give no
+  confident depth.
   A camera that only sees one tube loses tracking ("Tracking lost. Hold still."), and holding still doesn't
   bring it back; stepping back does.
 - **"Slow down" can't fire on automatic frames.** A frame is only saved when the phone is steady, so the
@@ -111,8 +130,9 @@ stays short, starting on the drive side where the passes end:
 | 5 | `front-brake` *(new)* | Front rotor and caliper | brake side (usually non-drive) | 5 |
 | 6 | `dropouts` | Front and rear axles | each side, low | 5 |
 
-**Distance 0.4–0.7 m** (LiDAR median at the image centre). Under 0.4 m the lens can't focus (measured on
-alpha.0: the soft frames were cockpit close-ups at 0.2–0.35 m). Over 0.7 m it's another pass frame. At this distance
+**Distance 0.4–0.7 m** (LiDAR median at the image centre). The 0.4 m floor comes from alpha.0's video frames (the
+soft ones were cockpit close-ups at 0.2–0.35 m); alpha.2's photos under 0.4 m look sharp, so the floor may come down
+after a check on those frames (open question 4). Over 0.7 m it's another pass frame. At this distance
 the rest of the bike stays in view, which keeps tracking; Scaniverse's advice is the same: *"Avoid capturing only
 tight close-ups without wider references."*
 
@@ -265,8 +285,8 @@ lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, a
 - **Mac rebuild:** compare close-ups' sharpness with close-ups only (the planned blur filter compares a frame with
   its neighbours); list photos per part in `.report.json`.
 - **Viewer:** an area's photo strip prefers `closeUp` frames whose `segment` matches the area (Fork, Drivetrain…).
-- **The owner's alpha.2 recording has none of this.** Its close-ups can still be found: frames whose LiDAR centre
-  depth (from `depth/`) is under about 0.7 m, in runs, with the `pass` saved for each ticked close-up as a hint.
+- **The owner's alpha.2 recording has none of this.** Its close-up segment can be found from the poses (frames
+  373–474, after the rear pass), but not which part each frame shows: all four ticks say `pass: 6`.
 - Update the bundle table in [ARCHITECTURE](ARCHITECTURE.md)
   when the app writes them.
 
@@ -283,7 +303,8 @@ Each ships as its own alpha (`0.1.0-alpha.3`, …), so the owner can record betw
 1. **The close-up parts:** the six above (two new: crankset, front brake), or fewer?
 2. **Drop the *Close-up* shutter?** With timed close-ups it's redundant; keeping it means one more button.
 3. **Pause saving during the 4 s intros?** Cleaner segments, but about 45 s of waiting over a recording.
-4. **Five photos per part and 0.6 s holds:** fine to start with, then tune on the next recording?
+4. **Five photos per part, 0.6 s holds, a 0.4 m floor:** fine to start with, then tune on the next recording? (The
+   alpha.2 close-ups under 0.4 m look sharp.)
 5. **Corner guide drawings:** simple line drawings in code (recommended), or illustrated video loops?
 
 ## Sources
