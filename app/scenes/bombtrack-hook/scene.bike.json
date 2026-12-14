@@ -1,7 +1,7 @@
 {
   "schema": "bike-scene/1",
   "id": "bombtrack-hook",
-  "name": "Bombtrack Hook",
+  "name": "Bombtrack Hook v1 (alpha.1)",
   "model": {
     "url": "bombtrack-hook.glb",
     "format": "glb",
