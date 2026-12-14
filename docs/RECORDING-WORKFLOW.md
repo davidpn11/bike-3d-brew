@@ -1,0 +1,330 @@
+# Recording workflow: segmented passes, guided close-ups, a corner guide
+
+A proposal for the iPhone app's recording screen, from the owner's first recording with app 0.1.0-alpha.2.
+Nothing here is built yet: the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the implementation items.
+The app's current screens, components, tokens, voice and haptics are drawn in the
+[app design spec](https://claude.ai/artifact/8Mh4owkPYzeaRqSB87x2MX) (a private Claude design canvas, open to the owner), with the proposed corner guide.
+
+## Short version
+
+- **Keep:** the voice cues, the checklist, step, pause, wait for the tap.
+- **Split the recording into segments** the app walks through one at a time: setup, five passes, then
+  guided close-ups part by part, then a review. Each segment starts by showing how it's done.
+- **A corner guide:** a small looping drawing of the current move, top left. It expands for 4 s when a
+  segment starts, then shrinks into the corner. The low pass shows the phone upright at knee height,
+  tilted, never turned over.
+- **Close-ups become guided and timed:** one part at a time, 0.4–0.7 m away, 5 photos, each taken
+  automatically once the phone has held still for 0.6 s (a ring fills while you hold).
+  The app moves on by itself after the fifth photo.
+- **Every frame says which segment it belongs to**, and every tick gets a time, so the rebuild and the
+  viewer can find the close-ups.
+
+## Today's flow (0.1.0-alpha.2)
+
+Library → **+** → name the bike → **Start recording** → passes and close-ups in any order, ticked by hand →
+**Finish** → bike detail → **Export capture bundle**.
+
+| Step | On screen | Voice | Haptic |
+|---|---|---|---|
+| Ready | Camera, *Cancel*, speaker, *Checklist 0/9*. Hint "Fit the whole bike in view. Start beside the rear wheel." *Start recording* | none | none |
+| Start | Frame counter and timer (tap: diagnostics). Hint: the current pass's text. *✓ Pass 1 · hub height done*, *Close-up*, *Finish* | "Recording started." then "First pass, hub height. Walk slowly around the front." | none |
+| 1 s in | Exposure and white balance lock, shutter at most 1/125 s | none | none |
+| Each frame | Count goes up. At most 2 per second, only after moving ≥ 4 cm or 3°, only while the phone is steady (under 0.1 m/s and about 6°/s) | none | one light tap |
+| Moving when a frame is due, none saved for 2 s | "Hold still for each photo" | same | none |
+| After a frame | "Move back" under 0.4 m, "Move closer" over 3.8 m, "Keep the bike in view" when the LiDAR centre has no reliable depth | same | none |
+| Tracking lost / back | "Saving paused. <reason>" | "Tracking lost. Hold still." / "Tracking back." | none |
+| Tick a pass | Checkbox, frames per pass | "Pass done." then the next pass | none |
+| Tick a close-up | Checkbox only (not logged) | none | none |
+| *Close-up* tap | Saves even while moving. Under 0.4 m: "Too close for focus, step back" and nothing saved, unless tapped again within 5 s | "Close-up saved." / "Too close for focus. Step back." | one light tap |
+| All passes ticked | "All passes done. Do the close-ups, or tap Finish." | "All passes done. Do the close-ups, or finish." | none |
+| Finish | Under 20 frames: an alert. Then "Saving recording…" | "Recording stopped." | none |
+
+Voice rules: a clip never repeats within 6 s, and never interrupts one of equal or higher priority
+(stop > tracking lost and low storage > start and tracking back > step clips > feedback).
+
+### What went wrong in the owner's alpha.2 recording
+
+The recording: 474 photos (4032 × 3024) in 9 min 51 s, every one saved with normal tracking (nothing saves while it's limited). Only 15 frames score under 0.7×
+their neighbours' sharpness (alpha.1: 132 of 551), so the steadiness gate works. The segments, read back from
+camera height and direction (photos stay in the owner's `~/Downloads/bombtrack-build/alpha2/`):
+
+| Frames | Segment | Time | Distance (LiDAR centre) | Notes |
+|---|---|---|---|---|
+| 1–216 | passes 1 and 2 | 0–205 s | 0.72–3.9 m, median 1.43 | |
+| 217–300 | pass 3, high | 205–297 s | 1.23–1.73 m | |
+| 301–348 | pass 4, low | 300–376 s | 0.28–3.7 m, median 0.92 | 48 frames in 76 s, two gaps of 9 and 14 s; phone upside down |
+| 349–372 | pass 5, rear | 377–430 s | 0.81–2.05 m | |
+| 373–474 | close-ups | 434–591 s | 0.18–3.1 m, median 0.84 | 19 frames under 0.4 m |
+
+`record.json` has `pass: 6` for all four close-ups: they were all ticked after the rear pass, and nothing says
+which of the 102 close-up frames shows which part. The close-up photos are sharp (the crank lettering reads), and the
+19 under 0.4 m don't score worse than their neighbours (median 1.04×): holding still near a part works. What's
+missing is guidance and labels, not image quality.
+
+- **The low pass was unclear.** "Crouch, look up at the underside" made the owner turn the phone upside down to
+  aim up. The app is portrait-only, so the screen and buttons were upside down too. The data survives (poses carry
+  the orientation) but the move is awkward and the screen unreadable. Apple's sample says it plainly:
+  *"Move down to be level with the base of your object and capture again."*
+- **The step clips contradict the rhythm.** Every pass clip says "Walk slowly around the front", while alpha.2
+  only saves when you stop. Nothing on screen explains step, pause, wait for the tap.
+- **The close-up button went unused.** The owner held the phone still near each part, let the automatic frames
+  fire (one tap each), then ticked the part. That works, but the bundle can't tell: frames carry no segment,
+  ticks carry no time, and close-up ticks aren't even logged.
+- **Walk cues fire during close-ups, and the focus check doesn't.** Moving between parts triggers "Hold still for
+  each photo". The "Too close for focus" check only runs on the shutter, so automatic frames under 0.4 m are saved
+  anyway, followed at most by a generic "Move back". "Keep the bike in view" fires when glossy black parts give no
+  confident depth.
+  The owner also heard "Tracking lost. Hold still." near parts: a camera that sees one tube has few features to
+  track, and holding still doesn't help there; stepping back does.
+- **"Slow down" can't fire on automatic frames.** A frame is only saved when the phone is steady, so the
+  "moving fast" check after it is always false. It only runs after shutter close-ups.
+- **The checklist covers the camera.** It is a 420 pt panel, and ticking a close-up means opening it.
+
+## Proposed flow
+
+A fixed order of segments. The app always knows which segment it's in and shows one thing to do.
+The checklist stays as the overview and the manual override (tick, untick, skip).
+
+| # | Segment | Ends when | Length (alpha.2) |
+|---|---|---|---|
+| 0 | **Setup**: light, ≥ 1 m from walls, front wheel straight, bike still; how saving works | *Start recording* | |
+| 1 | **Pass 1 · hub height**, phone level | *✓ Pass done* | ~100 s |
+| 2 | **Pass 2 · saddle height**, phone level | *✓ Pass done* | ~100 s |
+| 3 | **Pass 3 · high**, phone above the head, tilted down | *✓ Pass done* | 92 s |
+| 4 | **Pass 4 · low**, phone at knee height, upright, tilted up | *✓ Pass done* | 76 s |
+| 5 | **Pass 5 · rear**, behind the bike if the stand allows | *✓ Pass done* or *Skip* | 53 s |
+| 6–11 | **Close-ups**, one part each (below) | 5th photo, *Next part* or *Skip* | 157 s for all; aim for 20–30 s a part |
+| 12 | **Review**: frames per pass, photos per part, gaps in orange | *Finish*, or go back to a gap | |
+
+Every segment starts with a **4 s intro**: the corner guide expands, the step clip plays, and saving waits
+until the guide shrinks (tap to start sooner). Apple's sample does the same between scan passes: a short
+clip with one line of text, then capture resumes after 4 s. The pause also gives each segment a clean first
+frame, which the metadata below relies on.
+
+### Passes
+
+Same horseshoe as today: start beside the rear wheel, step around the front, finish beside the rear wheel on the
+other side. New copy, shorter and about the rhythm:
+
+| Pass | Voice and hint (proposed) |
+|---|---|
+| Intro, once | "Take a step, stop, and wait for the tap. Then the next step." |
+| 1 · hub | "Pass one. Phone at hub height, level." |
+| 2 · saddle | "Pass two. Phone at saddle height, level." |
+| 3 · high | "Pass three. Hold the phone above your head and tilt it down." |
+| 4 · low | "Pass four. Crouch, phone at knee height. Keep it upright and tilt the top toward you." |
+| 5 · rear | "Last pass. Behind the bike, if the stand allows." |
+
+### Guided close-ups
+
+The close-ups the rebuild needs most are the parts that drip or blur today: the front rotor and caliper, the fork,
+the dark glossy crankset and cassette ([CAPTURE-QUALITY](CAPTURE-QUALITY.md#causes-ranked)). Ordered so the walk
+stays short, starting on the drive side where the passes end:
+
+| # | id | Part | Where | Photos |
+|---|---|---|---|---|
+| 1 | `derailleur` | Rear derailleur and cassette | drive side, phone at hub height | 5 |
+| 2 | `crankset` *(new)* | Crankset and chainring | drive side | 5 |
+| 3 | `cockpit` | Bars, stem, levers | above the bars, looking down | 5 |
+| 4 | `fork-crown` | Fork crown and head tube | in front, then each side | 5 |
+| 5 | `front-brake` *(new)* | Front rotor and caliper | brake side (usually non-drive) | 5 |
+| 6 | `dropouts` | Front and rear axles | each side, low | 5 |
+
+**Distance 0.4–0.7 m** (LiDAR median at the image centre). The 0.4 m floor comes from alpha.0's video frames (the
+soft ones were cockpit close-ups at 0.2–0.35 m); alpha.2's photos under 0.4 m look sharp, so the floor may come down
+after a check on those frames (open question 4). Over 0.7 m it's another pass frame. At this distance
+the rest of the bike stays in view, which keeps tracking; Scaniverse's advice is the same: *"Avoid capturing only
+tight close-ups without wider references."*
+
+**Five photos in a plus:** the part centred, then the phone about 10 cm left, right, up and down, the part
+kept centred (about 11° apart at 0.5 m). The existing rule (≥ 4 cm or 3° from the last photo) stops repeats.
+
+**Timed by holding still, not by a countdown:** a ring around a centre reticle fills while the phone is steady
+(today's thresholds). After **0.6 s** steady the photo is taken, with the usual tap. Moving empties the ring.
+Under 0.4 m the ring doesn't start and the hint says "Too close for focus"; it no longer needs a second tap to override.
+
+**How the app knows a close-up is done:** the part has 5 photos tagged with its segment, each steady and between
+0.4 and 0.7 m. Then the part ticks itself, a success haptic plays, the voice says "Done. Next, the cockpit.", and
+the next part's intro starts. *Next part* ends early (the part stays unticked if it has fewer than 3 photos),
+*Skip* moves on without ticking it.
+
+**What the app shows:** the corner guide (the part highlighted on a bike outline, the plus pattern), the
+reticle and ring in the centre, and the hint "Close-up 2 of 6 · Crankset · 3 of 5". Buttons: *Next part* and
+*Finish*. The separate *Close-up* shutter goes (open question 2).
+
+### Review
+
+A sheet over the camera: each pass with its frame count, each part with its photo count, anything missing in
+orange with a *Go back* button. *Finish* saves as today (the under-20-frames alert stays).
+
+## Cue matrix
+
+✓ plays · – off · → changed. "Walk" is a pass after its intro; "Hold" is a close-up after its intro.
+
+| Cue | Setup | Pass intro | Walk | Close-up intro | Hold | Review | Change |
+|---|---|---|---|---|---|---|---|
+| `start` "Recording started." | – | ✓ first | – | – | – | – | |
+| Step clip (pass or part) | – | ✓ | – | ✓ | – | – | → new copy, a clip per part |
+| `passDone` "Pass done." | – | – | ✓ on tick | – | – | – | |
+| "Done. Next, …" *(new)* | – | – | – | – | ✓ 5th photo | – | replaces `closeUpSaved` |
+| `allPassesDone` | – | – | – | ✓ first part | – | – | → "Passes done. Now the close-ups." |
+| `holdStill` | – | – | ✓ | – | **–** | – | the ring shows it |
+| `slowDown` | – | – | – | – | – | – | dropped (can't fire) |
+| `moveBack` (< 0.4 m) | – | – | ✓ | – | **–** | – | `tooCloseForFocus` before saving instead |
+| `moveCloser` | – | – | ✓ > 3.8 m | – | ✓ > 0.7 m | – | threshold per segment |
+| `keepInView` (no centre depth) | – | – | ✓ | – | **–** | – | small glossy parts give no depth |
+| `tooCloseForFocus` | – | – | – | – | ✓ < 0.4 m | – | |
+| `trackingLost` | – | ✓ | ✓ | ✓ | → | – | in close-ups: "Tracking lost. Step back so more of the bike shows." |
+| `trackingBack` | – | ✓ | ✓ | ✓ | ✓ | – | |
+| `lowStorage` | – | ✓ | ✓ | ✓ | ✓ | – | |
+| `stop` | – | – | – | – | – | ✓ Finish | |
+| Light tap per photo | – | – | ✓ | – | ✓ | – | |
+| Success haptic *(new)* | – | – | ✓ pass tick | – | ✓ part done | – | `UINotificationFeedbackGenerator(.success)` |
+
+Saving is paused during intros, Setup and Review, so walk and hold cues can't fire there.
+
+## Corner guide
+
+### How other capture apps coach
+
+- **Apple, Object Capture sample** (WWDC23): between scan passes it plays a short transparent video per pass
+  (`ScanPasses-iPhone-FixedHeight-1/2/3`, `…-unflippable-low/high`) with one line of text, then resumes capture
+  after 4 s. During capture: a capture dial that fills as angles are covered, and short feedback ("Move Closer",
+  "Move Farther Away", "More Light Required", "Move slower", "Aim at your object"). Apple recommends three
+  passes, at three heights when the object can't be flipped. `ObjectCaptureView` can be taken down to show
+  "an app's custom tutorial pages".
+- **Apple HIG, Augmented reality:** "Hide unnecessary app UI while people are using a coaching view", "If
+  necessary, offer a custom coaching experience", plain words ("Try moving your phone more slowly", not
+  "Excessive motion detected"). **Motion:** "Make motion optional … avoid using it as the only way to
+  communicate important information." **Haptics:** "Avoid overusing haptics."
+- **Polycam:** a Guided Mode with a live point cloud; its Object Mode guide starts 3–5 ft away, then closer rings,
+  plus a high ring looking down and a low ring looking up.
+- **Luma AI:** guided capture with rings at three heights around the subject (high, middle, low), with a mark on
+  each ring where a shot is due.
+- **Scaniverse:** live meshing feedback while scanning; "Move slowly when changing elevation"; close-ups need
+  wider context.
+- **KIRI Engine:** a Timer Mode takes a photo every few seconds along a path you walk.
+
+What we take from them: **everyone uses three heights and nobody turns the phone over** (low = knee height,
+tilted up). **Show, then do:** the clip belongs at the start of a step, not on screen all the time. Live coverage
+(dial, rings, mesh) is the common signal while capturing; we have none yet (a later item, from the poses).
+
+### Design
+
+**Placement and size.** Top left, under *Cancel*, 16 pt from the edge: a 112 × 112 pt drawing plus a
+two-line caption, on `.regularMaterial` with 14 pt corners (the checklist's). The top-left column is the only free
+corner: the right holds the speaker, the checklist and the counter, and the bottom holds the hint and buttons.
+At each segment start it **expands** to 280 × 280 pt in the upper third for the 4 s intro, then shrinks into the
+corner.
+
+**Content per step** (a 2.4 s loop, drawn in strokes, the phone in the app's orange):
+
+| Step | View | Loop |
+|---|---|---|
+| Setup | top-down bike | a dot walks the horseshoe from the rear wheel around the front, stopping at each step with a pulse (the tap) |
+| Pass 1 | side view | phone at hub height, level, sight line to the hub; step, stop, pulse |
+| Pass 2 | side view | phone at saddle height, level |
+| Pass 3 | side view | phone above a head outline, tilting 30–45° down at the top tube |
+| Pass 4 | side view | a crouching figure, phone at knee height, upright, its top tilting toward the figure, sight line up to the bottom bracket. A small ✕ over an upside-down phone |
+| Pass 5 | top-down bike | a dot on an arc behind the rear wheel |
+| Close-up | side view, part highlighted | the phone at 0.5 m visits the plus: centre, left, right, up, down; a ring fills at each stop |
+
+**When it shows and hides.**
+- Expanded for the 4 s intro (tap to skip), then compact.
+- Compact: loops 3 times, then holds on its key frame. Tap it to replay. It replays once by itself when a cue
+  about that move fires (for example tracking lost in the low pass).
+- Hidden while the checklist or the review sheet is open, and while tracking is lost (the HIG's advice for
+  coaching: hide what doesn't help).
+
+**Accessibility.**
+- **VoiceOver:** the guide is one element, labelled with the step's full instruction, hint "Double-tap to replay".
+  At a step change the app posts an announcement (`AccessibilityNotification.Announcement`, iOS 17+) and skips that
+  step's voice clip, so the two don't talk over each other.
+- **Reduce Motion** (`accessibilityReduceMotion`): no loop. A still of the key pose with a motion arrow, and a
+  cross-fade instead of the expand and shrink.
+- **Not colour alone:** the highlighted part also gets a thicker stroke.
+- **Dynamic Type:** the caption is `.caption` semibold, two lines at most. The card widens to 160 pt at accessibility
+  sizes, and the bottom hint keeps the full text.
+
+### Building it natively
+
+**Recommended: SwiftUI-drawn loops.** One `CaptureGuideView(step:)` with a `TimelineView(.animation)` driving a
+`Canvas` (or `KeyframeAnimator`, iOS 17+; the app targets 18). Each step is a small value: keyframes for the phone's
+position and tilt, the highlighted part, the caption. The bike outline is a few paths (two wheels, the frame
+triangle, fork, bars); the phone is the `iphone` SF Symbol. No assets, no dependencies, tinted, sharp at every
+size, Reduce Motion is a flag, and a copy change is a code change. Pause the timeline when the guide is hidden.
+
+**Alternative: bundled video loops** (Apple's sample: transparent MP4s in an `AVPlayerLooper`). Richer pictures,
+but someone has to animate about 12 clips, re-render them for every wording change, and they can't follow Dynamic
+Type or the tint. Only worth it if an illustrator makes them.
+
+Tests: a unit test that every segment has a guide, a caption and a voice clip (next to the existing `VoiceCues`
+tests), and an Xcode preview per step.
+
+## Metadata: tick times and close-up frames
+
+Today `manifest.json` `checklist` holds `{ id, label, done }`, `record.json` adds `pass`, and the frame count per pass
+lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, and since alpha.2 every frame is
+`highRes`, so nothing marks a close-up. Proposed, all optional and additive (same schemas, `bike-capture/1` and
+`bike-poses/1`; the Mac ingest and the viewer ignore fields they don't know):
+
+```jsonc
+// poses.json, per sample
+{ "sample": 212, "file": "frame_00212.jpg", "time": 341.9, "highRes": true,
+  "segment": "derailleur",   // checklist id of the segment the frame was saved in
+  "closeUp": true }          // saved in a close-up segment; omitted otherwise
+
+// manifest.json checklist (record.json keeps the same plus `pass`)
+{ "id": "derailleur", "label": "Rear derailleur", "done": true, "kind": "closeUp",
+  "startedAt": 338.4,        // seconds since recording start, the clock of poses.json `time`
+  "checkedAt": 352.0,        // last tick; omitted when unticked
+  "frames": 5 }              // frames tagged with this segment
+```
+
+- Log every tick, close-ups too: `Check <id> checked=… t=… frames=…`.
+- **Mac rebuild:** compare close-ups' sharpness with close-ups only (the planned blur filter compares a frame with
+  its neighbours); list photos per part in `.report.json`.
+- **Viewer:** an area's photo strip prefers `closeUp` frames whose `segment` matches the area (Fork, Drivetrain…).
+- **The owner's alpha.2 recording has none of this.** Its close-up segment can be found from the poses (frames
+  373–474, after the rear pass), but not which part each frame shows: all four ticks say `pass: 6`.
+- Update the bundle table in [ARCHITECTURE](ARCHITECTURE.md)
+  when the app writes them.
+
+## Order of work
+
+1. **Tick times and close-up flags** (smallest; the rebuild can use them right away).
+2. **Segmented flow and guided close-ups**, with the new copy, clips and cue rules.
+3. **Corner guide.**
+
+Each ships as its own alpha (`0.1.0-alpha.3`, …), so the owner can record between them.
+
+## Open questions for the owner
+
+1. **The close-up parts:** the six above (two new: crankset, front brake), or fewer?
+2. **Drop the *Close-up* shutter?** With timed close-ups it's redundant; keeping it means one more button.
+3. **Pause saving during the 4 s intros?** Cleaner segments, but about 45 s of waiting over a recording.
+4. **Five photos per part, 0.6 s holds, a 0.4 m floor:** fine to start with, then tune on the next recording? (The
+   alpha.2 close-ups under 0.4 m look sharp.)
+5. **Corner guide drawings:** simple line drawings in code (recommended), or illustrated video loops?
+
+## Sources
+
+- Apple, [Meet Object Capture for iOS](https://developer.apple.com/videos/play/wwdc2023/10191/) (WWDC23) and the
+  [Scanning objects using Object Capture](https://developer.apple.com/documentation/realitykit/scanning-objects-using-object-capture)
+  sample (its tutorial views and clips read from a public fork,
+  [sfomuseum/ios-guided-capture](https://github.com/sfomuseum/ios-guided-capture): `TutorialVideoView.swift`,
+  `OnboardingTutorialView+LocalizedString.swift`, `FeedbackMessages.swift`).
+- Apple, [ObjectCaptureView](https://developer.apple.com/documentation/realitykit/objectcaptureview).
+- Apple HIG: [Augmented reality](https://developer.apple.com/design/human-interface-guidelines/augmented-reality),
+  [Motion](https://developer.apple.com/design/human-interface-guidelines/motion),
+  [Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics).
+- Apple, [accessibilityReduceMotion](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducemotion),
+  [AccessibilityNotification.Announcement](https://developer.apple.com/documentation/accessibility/accessibilitynotification/announcement),
+  [PhaseAnimator](https://developer.apple.com/documentation/swiftui/phaseanimator),
+  [AVPlayerLooper](https://developer.apple.com/documentation/avfoundation/avplayerlooper).
+- Polycam: [How to Use Guided Mode](https://learn.poly.cam/hc/en-us/articles/35619450890132-How-to-Use-Guided-Mode-in-Polycam),
+  [How to Use Object Mode](https://learn.poly.cam/photo-mode).
+- Luma AI: [Fabbaloo hands-on](https://www.fabbaloo.com/news/hands-on-with-the-luma-nerf-3d-scanner-app) (2022, rings at three heights),
+  [Tom's Guide walkthrough](https://www.tomsguide.com/how-to/how-to-take-3d-captures-smartphone-luma-ai).
+- Scaniverse (Niantic Spatial): [Scanning techniques](https://nianticspatial.com/docs/scaniverse/techniques/).
+- KIRI Engine: [Timer Mode](https://www.kiriengine.app/blog/kiri-engine-launches-the-timer-mode-to-automate-3d-scanning).
