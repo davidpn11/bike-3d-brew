@@ -3,7 +3,7 @@ import { Document } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
 import { makeKtx2 } from '../../../tools/fixtures/make-compressed-glb.mjs';
 import { createIO, ktx2Args, ktx2Info, optimizeGlb, textureGpuBytes, textureSlots } from '../../../tools/optimize-glb.mjs';
-import { GROUND_CLEANUP, attachMaps, bakeJob, glbPositions, webModelOptions } from '../../../tools/reconstruct/web-model.mjs';
+import { GROUND_CLEANUP, SPOKE_DEFAULTS, addSpokes, attachMaps, bakeJob, glbPositions, spokeMesh, webModelOptions } from '../../../tools/reconstruct/web-model.mjs';
 
 // tools/reconstruct/web-model.mjs (dense capture → web GLB) and the KTX2 / GPU-memory parts of tools/optimize-glb.mjs.
 // The Blender bake itself runs as `blender --background --python tools/reconstruct/web-model/bake.py -- --self-test`.
@@ -74,6 +74,18 @@ describe('web-model bake job', () => {
     expect(bakeJob(options, {}, { work: '/w' }).remove).toEqual([]);
   });
 
+  it('passes wheels for added spokes with their defaults, none by default', () => {
+    const wheel = { hub: [-0.5, 0.35, 0], axis: [0, 0, 2], rim: 0.3 };
+    expect(bakeJob(options, { spokes: [wheel] }, { work: '/w' }).spokes).toEqual([
+      { ...wheel, count: 32, cross: 3, flanges: [-0.03, 0.03], flangeRadius: 0.025, thickness: 0.002, phase: 0 },
+    ]);
+    expect(bakeJob(options, { spokes: [{ ...wheel, count: 28, cross: 2, flanges: [-0.035, 0.02] }] }, { work: '/w' }).spokes[0]).toMatchObject({ count: 28, cross: 2, flanges: [-0.035, 0.02] });
+    expect(bakeJob(options, {}, { work: '/w' }).spokes).toEqual([]);
+    // Bake.py empties each wheel's spoke zone of the rebuild's broken stubs.
+    expect(bakeJob(options, { spokes: [wheel] }, { work: '/w' }).hollow).toEqual([{ hub: wheel.hub, axis: wheel.axis, inner: 0.12, outer: 0.285, half: 0.02 }]);
+    expect(Object.fromEntries(Object.entries(SPOKE_DEFAULTS).map(([k, [d]]) => [k, d]))).toEqual({ count: 32, cross: 3, flangeRadius: 0.025, thickness: 0.002, phase: 0 });
+  });
+
   it('passes ground cleanup with its defaults filled in', () => {
     const defaults = { cell: 0.03, band: 0.025, slope: 0.4, rise: 0.1, up: 0.5 };
     expect(bakeJob(options, { groundCleanup: true }, { work: '/w' }).groundCleanup).toEqual(defaults);
@@ -100,6 +112,15 @@ describe('web-model bake job', () => {
     expect(bad({ groundCleanup: { cell: 0 } })).toThrow(/groundCleanup\.cell/);
     expect(bad({ groundCleanup: { up: 1.5 } })).toThrow(/groundCleanup\.up/);
     expect(bad({ groundCleanup: { band: '0.02' } })).toThrow(/groundCleanup\.band/);
+    const wheel = { hub: [0, 0.35, 0], axis: [0, 0, 1], rim: 0.3 };
+    expect(bad({ spokes: wheel })).toThrow(/spokes: expected a list/);
+    expect(bad({ spokes: [{ ...wheel, rim: undefined }] })).toThrow(/spokes\[0\]\.rim/);
+    expect(bad({ spokes: [{ ...wheel, axis: [0, 0, 0] }] })).toThrow(/spokes\[0\]\.axis/);
+    expect(bad({ spokes: [wheel, { ...wheel, hub: [0, 1] }] })).toThrow(/spokes\[1\]\.hub/);
+    expect(bad({ spokes: [{ ...wheel, count: 31 }] })).toThrow(/even integer/);
+    expect(bad({ spokes: [{ ...wheel, count: 64 }] })).toThrow(/spokes\[0\]\.count/);
+    expect(bad({ spokes: [{ ...wheel, flanges: [0.03] }] })).toThrow(/spokes\[0\]\.flanges/);
+    expect(bad({ spokes: [{ ...wheel, flanges: [0.03, 'x'] }] })).toThrow(/spokes\[0\]\.flanges\[1\]/);
   });
 
   // The crop, ground cleanup (a wheel sunk into a bumpy, sloping lawn) and component tests in bake.py, when Blender is here.
@@ -126,6 +147,59 @@ describe('web-model GLB steps', () => {
     expect([material.getMetallicFactor(), material.getRoughnessFactor()]).toEqual([0, 0.5]);
     expect(textureSlots(doc).get(material.getNormalTexture()!)).toBe('normal');
     expect(textureSlots(doc).get(material.getOcclusionTexture()!)).toBe('data');
+  });
+});
+
+describe('added spokes', () => {
+  const wheel = { hub: [-0.5, 0.35, 0.01] as [number, number, number], axis: [0, 0, 1] as [number, number, number], rim: 0.3, count: 32, cross: 3, flanges: [-0.03, 0.035] as [number, number], flangeRadius: 0.025, thickness: 0.002, phase: 0 };
+  /** Each spoke is 12 vertices, alternating hub end and rim end around a 6-sided prism: its two centre points. */
+  const ends = (positions: Float32Array) => Array.from({ length: positions.length / 36 }, (_, s) => {
+    const mean = (odd: number) => [0, 1, 2].map((k) => Array.from({ length: 6 }, (_, i) => positions[36 * s + 3 * (2 * i + odd) + k]).reduce((a, b) => a + b) / 6);
+    return { hub: mean(0), rim: mean(1) };
+  });
+
+  it('runs every spoke from a flange hole to a rim hole, rim holes evenly spaced and never shared', () => {
+    const { positions, normals, indices } = spokeMesh([wheel]);
+    expect(positions.length / 3).toBe(32 * 12);
+    expect(indices.length / 3).toBe(32 * 12);
+    expect(normals.length).toBe(positions.length);
+    const spokes = ends(positions);
+    const rimHoles = new Set<number>();
+    for (const [s, { hub, rim }] of spokes.entries()) {
+      expect(Math.hypot(hub[0] + 0.5, hub[1] - 0.35)).toBeCloseTo(0.025, 6);
+      expect(hub[2] - 0.01).toBeCloseTo(s % 2 ? 0.035 : -0.03, 6);
+      expect(Math.hypot(rim[0] + 0.5, rim[1] - 0.35)).toBeCloseTo(0.3, 6);
+      expect(rim[2]).toBeCloseTo(0.01, 6);
+      const hole = (Math.atan2(rim[1] - 0.35, rim[0] + 0.5) / (2 * Math.PI)) * 32;
+      expect(hole - Math.round(hole)).toBeCloseTo(0, 4);
+      rimHoles.add((Math.round(hole) + 32) % 32);
+    }
+    expect(rimHoles.size).toBe(32);
+    // 3-cross: the rim hole sits 3 flange holes (3 × 22.5°) round from the hub hole.
+    const turn = (p: number[]) => Math.atan2(p[1] - 0.35, p[0] + 0.5);
+    const offsets = spokes.map(({ hub, rim }) => Math.abs(((turn(rim) - turn(hub) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI));
+    for (const o of offsets) expect(o).toBeCloseTo((3 * 2 * Math.PI) / 16, 6);
+  });
+
+  it('gives spokes their thickness and moves them with the model origin', () => {
+    const { positions } = spokeMesh([wheel]);
+    const [first] = ends(positions);
+    expect(Math.hypot(positions[0] - first.hub[0], positions[1] - first.hub[1], positions[2] - first.hub[2])).toBeCloseTo(0.001, 6);
+    const moved = spokeMesh([wheel], [0.1, -0.2, 0.3]).positions;
+    expect(moved[0]).toBeCloseTo(positions[0] - 0.1, 6);
+    expect(moved[1]).toBeCloseTo(positions[1] + 0.2, 6);
+    expect(moved[2]).toBeCloseTo(positions[2] - 0.3, 6);
+  });
+
+  it('adds them to the GLB as their own untextured mesh, leaving the bike alone', async () => {
+    const bike = await attachMaps(await triangleGlb(), MAPS);
+    expect(await addSpokes(bike, [], [0, 0, 0])).toBe(bike);
+    const doc = await (await createIO()).readBinary(await addSpokes(bike, [wheel, { ...wheel, hub: [0.5, 0.35, 0] }], [0, 0, 0]));
+    const node = doc.getRoot().listNodes().find((n) => n.getName() === 'spokes (added)')!;
+    const prim = node.getMesh()!.listPrimitives()[0];
+    expect(prim.getIndices()!.getCount()).toBe(2 * 32 * 12 * 3);
+    expect(prim.getMaterial()!.getBaseColorTexture()).toBeNull();
+    expect(doc.getRoot().listMaterials().find((m) => m.getName() !== 'spokes')!.getBaseColorTexture()?.getName()).toBe('color');
   });
 });
 

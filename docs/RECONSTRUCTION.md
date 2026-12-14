@@ -349,7 +349,8 @@ What it does (Blender part: `tools/reconstruct/web-model/bake.py`):
    second pass from 16 mm out. Normals still turned more than 84° are flattened, and AO is computed on the
    simplified mesh itself, ignoring texels occluded within 2 mm (thin rotors and chainrings rebuilt as
    overlapping layers): both used to show up as black blotches.
-4. **Encode** with `tools/optimize-glb.mjs`: KTX2 per texture use (UASTC for the normal map, ETC1S for color
+4. **Spokes** (optional, [below](#added-spokes)): a separate glossy-black mesh with no textures.
+5. **Encode** with `tools/optimize-glb.mjs`: KTX2 per texture use (UASTC for the normal map, ETC1S for color
    and AO, all with mips), Meshopt geometry, tangents kept. It prints the download size and the GPU memory a
    phone needs for the textures; `--textures png` skips KTX2.
 
@@ -364,6 +365,32 @@ baked one bad patch), so 150k is the default.
 Known limits: Blender's packer fills about 40% of the atlas on a photogrammetry mesh (56% with no gutters), so
 a 4096² atlas gives the bike ~0.5 mm per texel, not the 0.4 mm a tighter packer (xatlas) would. Dense rebuilds
 have no roughness map: the material gets a constant `roughness` (crop.json, default 0.6).
+
+### Added spokes
+
+Photogrammetry can't rebuild wire spokes: they are 2 mm thin and seen against a different background in every
+photo. The rebuild leaves hollow wheels with broken stubs on the rim. `spokes` in `crop.json` replaces those
+stubs with real spoke geometry, one entry per wheel, in the bike frame:
+
+```json
+"spokes": [{ "hub": [-0.491, 0.344, -0.015], "axis": [-0.03, 0.01, 1], "rim": 0.29, "flanges": [-0.034, 0.019] }]
+```
+
+- **Required:** `hub` (the axle centre), `axis` (toward the drive side, any length) and `rim` (where spokes end:
+  about 1 cm past the rim's inner surface, so they disappear into it).
+- **Optional:** `count` (32), `cross` (3; 0 laces radially), `flanges` (the two flanges' positions along the axis,
+  relative to the rim plane, default ±3 cm; a rear wheel's drive-side flange sits nearer the middle),
+  `flangeRadius` (25 mm), `thickness` (2 mm) and `phase` (degrees, turns the pattern).
+- **Lacing:** holes alternate between the flanges, half a hole apart, and on each flange spokes alternate
+  leading and trailing. Every rim hole gets exactly one spoke.
+- **Stub cleanup:** the bake first empties each wheel's spoke zone: a 4 cm slab of the wheel plane, from
+  0.4 × `rim` to 15 mm inside it. Hubs, cassettes and rotors sit inside 0.4 × `rim` or outside the slab.
+- **Output:** spokes are their own node, `spokes (added)`, so they can be told apart from captured geometry.
+  A 32-spoke wheel adds 384 triangles.
+
+Read the values off the rebuild: fit the tyre ring for the hub and wheel plane (a steered front wheel has its own
+axis), find the rim's inner surface as the radius where the wheel-plane slab fills up, and count spokes in a
+photo (a quarter wheel against a plain wall is enough).
 
 ### Ground cleanup
 
