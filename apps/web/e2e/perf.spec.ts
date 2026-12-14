@@ -134,24 +134,33 @@ for (const [file, extension] of [
   });
 }
 
-// The published bike from tools/reconstruct/web-model.mjs: real Basis (ETC1S color and AO, UASTC normals) through
-// the built site's transcoder, with the baked normal and occlusion maps on the material.
-test('the published Bombtrack Hook renders with its compressed color, normal and AO maps', async ({ page }) => {
-  const errors = collectErrors(page);
-  await openApp(page, 'scene=scenes/bombtrack-hook/scene.bike.json');
-  await expect(page.locator('#topbar .brand strong')).toHaveText('Bombtrack Hook v1 (alpha.1)');
-  await page.waitForFunction(() => window.__bike!.viewer.modelTriangles > 100_000, null, { timeout: 60_000 });
-  const maps = await page.evaluate(() => {
-    const found: Record<string, { compressed: boolean; uv: number }> = {};
-    window.__bike!.viewer.modelRoot.traverse((o) => {
-      const material = (o as import('three').Mesh).material as import('three').MeshStandardMaterial | undefined;
-      for (const key of ['map', 'normalMap', 'aoMap'] as const) {
-        const texture = material?.[key];
-        if (texture) found[key] = { compressed: !!(texture as import('three').CompressedTexture).isCompressedTexture, uv: texture.channel };
-      }
+// The published bikes from tools/reconstruct/web-model.mjs: real Basis (ETC1S color and AO, UASTC normals) through
+// the built site's transcoder, with the baked normal and occlusion maps on the material. v2 also carries the added spokes.
+for (const [dir, name, spokes] of [
+  ['bombtrack-hook', 'Bombtrack Hook v1 (alpha.1)', false],
+  ['bombtrack-hook-v1-1', 'Bombtrack Hook v1.1 (alpha.1 rebuilt)', true],
+] as const) {
+  test(`the published ${name} renders with its compressed color, normal and AO maps`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await openApp(page, `scene=scenes/${dir}/scene.bike.json`);
+    await expect(page.locator('#topbar .brand strong')).toHaveText(name);
+    await page.waitForFunction(() => window.__bike!.viewer.modelTriangles > 100_000, null, { timeout: 60_000 });
+    const [maps, hasSpokes] = await page.evaluate(() => {
+      const found: Record<string, { compressed: boolean; uv: number }> = {};
+      let spokeNode = false;
+      window.__bike!.viewer.modelRoot.traverse((o) => {
+        // three.js sanitizes node names ("spokes (added)" → "spokes_(added)").
+        if (o.name.startsWith('spokes')) spokeNode = true;
+        const material = (o as import('three').Mesh).material as import('three').MeshStandardMaterial | undefined;
+        for (const key of ['map', 'normalMap', 'aoMap'] as const) {
+          const texture = material?.[key];
+          if (texture) found[key] = { compressed: !!(texture as import('three').CompressedTexture).isCompressedTexture, uv: texture.channel };
+        }
+      });
+      return [found, spokeNode] as const;
     });
-    return found;
+    expect(maps).toEqual({ map: { compressed: true, uv: 0 }, normalMap: { compressed: true, uv: 0 }, aoMap: { compressed: true, uv: 0 } });
+    expect(hasSpokes).toBe(spokes);
+    expect(errors).toEqual([]);
   });
-  expect(maps).toEqual({ map: { compressed: true, uv: 0 }, normalMap: { compressed: true, uv: 0 }, aoMap: { compressed: true, uv: 0 } });
-  expect(errors).toEqual([]);
-});
+}

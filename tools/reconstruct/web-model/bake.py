@@ -6,7 +6,8 @@
 job.json (written by web-model.mjs; positions in meters, frames Y-up like the input file and glTF):
   in, out (GLB: low mesh + UVs, no textures), workDir (color.png, normal.png, ao.png, report.json)
   transform {R 3x3 (may carry a uniform scale), t} input frame → bike frame (x forward, y up, z drive side)
-  box {min, max} in the bike frame, ground (drop faces entirely below this height), keepNear {points .f32,
+  box {min, max} in the bike frame, ground (drop faces entirely below this height), hollow [{hub, axis, inner, outer, half}]
+  (spoke zones to empty where web-model.mjs adds spokes), keepNear {points .f32,
   distance}, minComponent (fraction of the largest connected part kept), groundCleanup {cell, band, slope, rise,
   up} (ground that isn't level: ground_faces), triangles, colorSize, normalSize, aoSize, aoDistance, aoSamples,
   cage, rayDistance, margin
@@ -99,8 +100,10 @@ def ground_faces(pts, tri, opts):
     return upward & (height < opts["band"]), height
 
 
-def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0, remove=(), ground_cleanup=None):
-    """Which triangles stay: every corner inside the box, outside every remove box (stands, racks) and near the
+def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0, remove=(), ground_cleanup=None, hollow=()):
+    """Which triangles stay: every corner inside the box, outside every remove box (stands, racks) and every hollow
+    (a wheel's spoke zone: within `half` of the plane through `hub` square to `axis`, `inner` to `outer` from the hub, where
+    photogrammetry leaves only broken spoke stubs), near the
     reference, not lying wholly below the ground, and part of a connected piece with at least min_component of the largest piece's triangles. With
     ground_cleanup, the floor's upward faces go too, and so does every piece that never rises `rise` above it."""
     keep_v = np.ones(len(pts), dtype=bool)
@@ -108,6 +111,12 @@ def face_mask(pts, tri, box=None, ground=None, near=None, min_component=0.0, rem
         keep_v &= np.all((pts >= np.asarray(box["min"])) & (pts <= np.asarray(box["max"])), axis=1)
     for b in remove or ():
         keep_v &= ~np.all((pts >= np.asarray(b["min"])) & (pts <= np.asarray(b["max"])), axis=1)
+    for h in hollow or ():
+        axis = np.asarray(h["axis"], float) / np.linalg.norm(h["axis"])
+        d = pts - np.asarray(h["hub"], float)
+        along = d @ axis
+        radius = np.linalg.norm(d - np.outer(along, axis), axis=1)
+        keep_v &= ~((np.abs(along) < h["half"]) & (radius > h["inner"]) & (radius < h["outer"]))
     if near is not None:
         keep_v &= near
     keep = np.all(keep_v[tri], axis=1)
@@ -146,6 +155,11 @@ def self_test():
     assert face_mask(pts, tri, remove=[stand]).tolist() == [True, True, False, True]
     # Only triangles with a corner inside go: one corner of the shared edge's pair, not its neighbour.
     assert face_mask(pts, tri, remove=[{"min": [0.5, 1, -1], "max": [2, 2, 1]}]).tolist() == [True, False, True, True]
+    # A wheel facing z, hub 0.2 m left of vertex 0: vertex 0 is in its spoke zone, every other vertex beyond `outer`.
+    wheel = {"hub": [-0.2, 0.5, 0], "axis": [0, 0, 2], "inner": 0.1, "outer": 0.35, "half": 0.05}
+    assert face_mask(pts, tri, hollow=[wheel]).tolist() == [False, True, True, True]
+    assert face_mask(pts, tri, hollow=[dict(wheel, inner=0.25)]).all()  # nearer the hub than `inner`
+    assert face_mask(pts, tri, hollow=[dict(wheel, axis=[1, 0, 0])]).all()  # 0.2 m off the wheel plane
     assert face_mask(pts, tri, min_component=0.6).tolist() == [True, True, False, False]
     near = np.ones(len(pts), dtype=bool)
     near[3] = False
@@ -301,17 +315,23 @@ def crop(obj, job, report):
         near = np.array([tree.find(p)[2] <= dist for p in pts])
         log(f"keepNear: {int(near.sum())} of {len(pts)} vertices within {dist * 1000:.0f} mm of {len(ref)} reference points")
     args = (pts, tri, job.get("box"), job.get("ground"), near, job.get("minComponent", 0.0), job.get("remove"))
-    keep = face_mask(*args, job.get("groundCleanup"))
+    hollow = job.get("hollow") or ()
+    keep = face_mask(*args, job.get("groundCleanup"), hollow=hollow)
     if job.get("groundCleanup"):
-        report["groundRemoved"] = int(face_mask(*args).sum() - keep.sum())
+        report["groundRemoved"] = int(face_mask(*args, hollow=hollow).sum() - keep.sum())
         log(f"groundCleanup: {report['groundRemoved']} triangles of ground removed")
+    if hollow:
+        report["spokeStubsRemoved"] = int(face_mask(*args, job.get("groundCleanup")).sum() - keep.sum())
+        log(f"hollow: {report['spokeStubsRemoved']} triangles of broken spokes removed")
     log(f"crop: {len(tri)} → {int(keep.sum())} triangles")
     if not keep.any():
         raise SystemExit("the crop removed every triangle: check transform/box/keepNear")
     # Stand it in the bike frame: centred on X/Z, lowest kept point on y = 0.
     kept = pts[np.unique(tri[keep])]
     lo, hi = kept.min(axis=0), kept.max(axis=0)
-    pts -= np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+    origin = np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+    pts -= origin
+    report["origin"] = origin.round(6).tolist()  # bike frame → output: web-model.mjs places added spokes with it
     me.vertices.foreach_set("co", to_blender(pts).ravel())
     bm = bmesh.new()
     bm.from_mesh(me)
