@@ -185,7 +185,10 @@ then the default rebuild plus `groundCleanup`.
 The owner re-recorded the Hook with app 0.1.0-alpha.1, in a garage with the bike in a floor rack: 551 4K frames in
 5 min 19 s, all with normal tracking, the low and rear passes done, no close-ups ticked. It was rebuilt with the
 default `bun run rebuild` (after #53), then run through the web step with a crop made from the rebuild's own
-geometry. **v4 replaces v2** under the same file name and scene.
+geometry. **v4 is published next to v2**, one Bike picker entry per recording so they can be compared:
+*Bombtrack Hook v1 (alpha.1)* is v4 (`scenes/bombtrack-hook/`, the existing links), *Bombtrack Hook v0 (alpha.0)*
+is v2 (`scenes/bombtrack-hook-v0/`, its own scene id so local edits don't mix). A later recording gets its own
+`scenes/bombtrack-hook-v<N>/` folder and picker entry; the GLBs live in git, about 8 MB each.
 
 | | v2 (published before) | v4 |
 |---|---|---|

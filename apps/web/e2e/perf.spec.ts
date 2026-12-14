@@ -139,7 +139,7 @@ for (const [file, extension] of [
 test('the published Bombtrack Hook renders with its compressed color, normal and AO maps', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page, 'scene=scenes/bombtrack-hook/scene.bike.json');
-  await expect(page.locator('#topbar .brand strong')).toHaveText('Bombtrack Hook');
+  await expect(page.locator('#topbar .brand strong')).toHaveText('Bombtrack Hook v1 (alpha.1)');
   await page.waitForFunction(() => window.__bike!.viewer.modelTriangles > 100_000, null, { timeout: 60_000 });
   const maps = await page.evaluate(() => {
     const found: Record<string, { compressed: boolean; uv: number }> = {};
