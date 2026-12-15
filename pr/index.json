@@ -1,5 +1,12 @@
 [
   {
+    "number": 61,
+    "title": "[docs] How it works: Q&A + presentation",
+    "branch": "claude/how-it-works",
+    "sha": "62503f4",
+    "updatedAt": "2026-12-14T19:03:33-06:00"
+  },
+  {
     "number": 60,
     "title": "[roadmap] Segmented recording with guided close-ups (iOS 0.1.0-alpha.4)",
     "branch": "claude/recording-alpha4",
