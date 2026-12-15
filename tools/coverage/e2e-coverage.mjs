@@ -29,8 +29,9 @@ const OUT_DIR = join(root, 'coverage-all');
 /** Ratchet for the merged report, like the unit thresholds in apps/web/vite.config.ts: just under the current numbers; raise, never lower. */
 export const THRESHOLDS = { lines: 96.5, statements: 95, functions: 92, branches: 89.5 };
 
-/** App sources only: no node_modules, no type declarations, no Web Worker (V8 coverage of the page does not see it). */
-const isAppSource = (file) => file.startsWith(SRC) && !file.endsWith('.d.ts');
+/** App sources only: no node_modules, no type declarations, no Web Worker (V8 coverage of the page does not see it), and no
+ * Vite query ids such as `present.css?inline`, which a shared chunk's source map lists and an artifact path can't hold. */
+const isAppSource = (file) => file.startsWith(SRC) && !file.endsWith('.d.ts') && !file.includes('?');
 
 export async function convertE2eCoverage() {
   if (!existsSync(RAW_DIR)) return null;
