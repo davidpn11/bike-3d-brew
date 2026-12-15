@@ -5,9 +5,9 @@ struct FrameSelection {
     let time: Double
     let transform: simd_float4x4
 
-    func shouldSave(after last: Self?, trackingNormal: Bool, hasDepth: Bool, shutter: Bool) -> Bool {
+    func shouldSave(after last: Self?, trackingNormal: Bool, hasDepth: Bool) -> Bool {
         guard trackingNormal, hasDepth else { return false }
-        guard !shutter, let last else { return true }
+        guard let last else { return true }
         return time - last.time >= 0.5 &&
             (distance(from: last) >= 0.04 || angle(from: last) >= 3 * .pi / 180)
     }
@@ -32,20 +32,5 @@ struct FrameSelection {
         // atan2, not acos of the dot product: acos near 1 resolves only ~0.04° in Float, too coarse for steadiness.
         let delta = simd_quatf(transform) * simd_quatf(other.transform).inverse
         return 2 * atan2(simd_length(delta.imag), abs(delta.real))
-    }
-}
-
-/// Close-ups need the lens to focus: the phone cannot below about 0.4 m, so the shutter warns instead of saving a soft still.
-enum CloseUpCheck {
-    static let minimumDistance: Float = 0.4
-    /// A second tap this soon after the warning saves anyway (LiDAR can misread glossy parts).
-    static let overrideWindow: TimeInterval = 5
-
-    enum Decision: Equatable { case save, warn }
-
-    static func decide(distance: Float?, warnedAt: TimeInterval?, now: TimeInterval) -> Decision {
-        guard let distance, distance < minimumDistance else { return .save }
-        if let warnedAt, now - warnedAt <= overrideWindow { return .save }
-        return .warn
     }
 }

@@ -91,7 +91,7 @@ struct PosesFile: Codable {
         var tracking: String?
         /// Set on frames saved from `captureHighResolutionFrame`; omitted otherwise.
         var highRes: Bool?
-        /// Recordings: the checklist id whose tick claimed the frame, and `true` when that is a close-up.
+        /// Recordings: the checklist id of the segment the frame was saved in, and `true` in a close-up segment.
         var segment: String?
         var closeUp: Bool?
     }
