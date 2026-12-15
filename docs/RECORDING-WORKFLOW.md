@@ -287,8 +287,11 @@ lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, a
 - **Viewer:** an area's photo strip prefers `closeUp` frames whose `segment` matches the area (Fork, Drivetrain…).
 - **The owner's alpha.2 recording has none of this.** Its close-up segment can be found from the poses (frames
   373–474, after the rear pass), but not which part each frame shows: all four ticks say `pass: 6`.
-- Update the bundle table in [ARCHITECTURE](ARCHITECTURE.md)
-  when the app writes them.
+- **Shipped in app 0.1.0-alpha.3**, before the segmented flow. Until segments exist, a tick closes one: it claims
+  every frame saved since the earlier ticks that no other ticked item holds, and those frames get its id. Unticking
+  releases them to the next tick, whose `startedAt` is the latest tick still standing. Holding the phone near a part,
+  letting the automatic frames fire and ticking the part (what the owner did in alpha.2) now tags those frames with
+  the part. The [ARCHITECTURE](ARCHITECTURE.md) bundle table has the fields.
 
 ## Order of work
 

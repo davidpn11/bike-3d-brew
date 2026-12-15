@@ -95,11 +95,12 @@ final class RecordingSession: NSObject, ARSessionDelegate {
 
     func toggleChecklistItem(_ item: CaptureGuide.Item) {
         let previousPass = guide.nextPass
-        guide.toggle(item, totalShots: shotCount)
-        guard CaptureGuide.passes.contains(item) else { return }
+        let time = phase == .recording ? max(0, ProcessInfo.processInfo.systemUptime - startedAt) : 0
+        guide.toggle(item, totalShots: shotCount, at: time)
         let done = guide.isDone(item)
-        logger.info("Pass \(item.id, privacy: .public) checked=\(done) frames=\(self.shotCount)")
-        guard phase == .recording else { return }
+        let frames = done ? guide.shotCount(for: item, totalShots: shotCount) ?? 0 : 0
+        logger.info("Check \(item.id, privacy: .public) checked=\(done) t=\(time, format: .fixed(precision: 1)) frames=\(frames) total=\(self.shotCount)")
+        guard CaptureGuide.passes.contains(item), phase == .recording else { return }
         if done {
             voice.play(.passDone, followedBy: previousPass != guide.nextPass ? .pass(guide.nextPass) : nil)
         } else if previousPass != guide.nextPass {
@@ -153,7 +154,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         do {
             let folder = library.folder(for: record.id)
             let manifest = BundleExporter.manifest(for: saved, hasModel: false, hasPoses: true)
-            let poses = PosesFile(samples: samples)
+            let poses = PosesFile(samples: guide.tagged(samples))
             try await Task.detached(priority: .userInitiated) {
                 try poses.write(to: folder.appending(path: "poses.json"))
                 try manifest.write(to: folder)

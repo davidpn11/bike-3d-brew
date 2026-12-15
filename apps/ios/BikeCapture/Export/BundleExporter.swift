@@ -9,6 +9,10 @@ enum BundleExporter {
         var id: String
         var label: String
         var done: Bool
+        var kind: String?
+        var startedAt: Double?
+        var checkedAt: Double?
+        var frames: Int?
     }
 
     struct Manifest: Encodable {
@@ -74,7 +78,9 @@ enum BundleExporter {
             poses: hasPoses ? "poses.json" : nil,
             depth: recording ? "depth/" : nil,
             imageCount: record.imageCount,
-            checklist: record.checklist.isEmpty ? nil : record.checklist.map { ChecklistItem(id: $0.id, label: $0.label, done: $0.done) }
+            checklist: record.checklist.isEmpty ? nil : record.checklist.map {
+                ChecklistItem(id: $0.id, label: $0.label, done: $0.done, kind: $0.kind, startedAt: $0.startedAt, checkedAt: $0.checkedAt, frames: $0.frames)
+            }
         )
     }
 

@@ -63,4 +63,46 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(guide.checklist.prefix(5).map(\.pass), [1, 2, 3, 4, 5])
         XCTAssertEqual(guide.total, CaptureGuide.passes.count + CaptureGuide.closeUps.count)
     }
+
+    func testTicksClaimTheFramesSinceTheLastTickAndTagThem() throws {
+        var guide = CaptureGuide()
+        let hub = CaptureGuide.passes[0]
+        let derailleur = try XCTUnwrap(CaptureGuide.closeUps.first { $0.id == "derailleur" })
+        guide.toggle(hub, totalShots: 3, at: 40)
+        guide.toggle(derailleur, totalShots: 5, at: 52.5)
+
+        let pass = guide.checklist[0]
+        XCTAssertEqual(pass.kind, "pass")
+        XCTAssertEqual(pass.startedAt, 0)
+        XCTAssertEqual(pass.checkedAt, 40)
+        XCTAssertEqual(pass.frames, 3)
+        let closeUp = try XCTUnwrap(guide.checklist.first { $0.id == "derailleur" })
+        XCTAssertEqual(closeUp.kind, "closeUp")
+        XCTAssertEqual(closeUp.startedAt, 40)
+        XCTAssertEqual(closeUp.checkedAt, 52.5)
+        XCTAssertEqual(closeUp.frames, 2)
+        XCTAssertNil(guide.checklist[1].checkedAt)
+        XCTAssertNil(guide.checklist[1].frames)
+        XCTAssertEqual(guide.checklist[1].kind, "pass")
+
+        let samples = (1...6).map { PosesFile.Sample(sample: $0, transform: []) }
+        let tagged = guide.tagged(samples)
+        XCTAssertEqual(tagged.map(\.segment), ["orbit-hub", "orbit-hub", "orbit-hub", "derailleur", "derailleur", nil])
+        XCTAssertEqual(tagged.map(\.closeUp), [nil, nil, nil, true, true, nil])
+
+        // Unchecking releases the frames to the next tick, which starts at the tick still standing.
+        guide.toggle(derailleur, totalShots: 6, at: 60)
+        guide.toggle(CaptureGuide.passes[1], totalShots: 6, at: 70)
+        XCTAssertEqual(guide.checklist[1].startedAt, 40)
+        XCTAssertEqual(guide.checklist[1].frames, 3)
+        XCTAssertNil(guide.tagged(samples)[3].closeUp)
+    }
+
+    func testRecordsWithoutTickTimesStillDecode() throws {
+        let json = #"{"id":"orbit-hub","label":"Pass 1","done":true,"pass":1}"#
+        let item = try JSONDecoder().decode(BikeRecord.ChecklistItem.self, from: Data(json.utf8))
+        XCTAssertEqual(item.pass, 1)
+        XCTAssertNil(item.kind)
+        XCTAssertNil(item.checkedAt)
+    }
 }
