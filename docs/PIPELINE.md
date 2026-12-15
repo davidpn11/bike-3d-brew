@@ -22,7 +22,7 @@ Words used below:
 - **Texel.** One pixel of the model's texture. On v2.4 a texel covers 0.52 mm of the bike.
 - **Outline overlap.** The mesh's outline drawn from a photo's camera, compared with that photo's cut-out. It is the area both cover divided by the area either
   covers (IoU), so 1 is a perfect match.
-- **Published run.** The rebuild of 2026-12-14 that picker versions v2 to v2.4 use. Picker v2.4 is web model v9 in
+- **Published run.** The rebuild of 2026-12-14 that picker versions v2 to v2.5 use. Picker v2.4 is web model v9 in
   [Capture quality](CAPTURE-QUALITY.md#web-model-v9-the-bike-cut-out-of-every-photo-published).
 
 ## Stage 1. Record
@@ -122,7 +122,7 @@ ambient occlusion at 2048² from the dense model (`web-model.mjs:110-113`). Then
 ## Stage 4. Surface from the photos
 
 This stage puts colour and materials on the web model from the photos. It runs from one-off scripts outside the repo, in
-`~/Downloads/bombtrack-build/genai/scripts/` on the owner's Mac. They made picker versions v2.1 to v2.4, which all have v2's shape.
+`~/Downloads/bombtrack-build/genai/scripts/` on the owner's Mac. They made picker versions v2.1 to v2.5, which all have v2's shape.
 
 | Step | Script | What it does |
 |---|---|---|
@@ -265,6 +265,15 @@ the same outline as the real parts.
 | 4 | Brightness against the photos | 67 against 69 | [Capture quality](CAPTURE-QUALITY.md#web-model-v9-the-bike-cut-out-of-every-photo-published) |
 | 4 | Holes cut | 2.38% of texels | `alpha.py` log |
 | 5 | Download, phone GPU memory | 8.74 MB, 18.7 MB | `repack.mjs` output |
+
+## Since the baseline
+
+| Version | Stage changed | Its rows, before and after | What you see |
+|---|---|---|---|
+| v2.5 (re-aligned photos) | 2b, as stage 4b uses it: 50 close-up cameras placed again, 14 left out, one focal length of 2938 px for the 409 steady photos | Outline overlap of far photos 0.76 to 0.82, of close photos 0.77 to 0.82 | Bar tape, stem cap and front tyre tread crisper. Drivetrain unchanged. [Capture quality, v10](CAPTURE-QUALITY.md#web-model-v10-the-photos-re-aligned-with-the-model-published) |
+
+The stage 2c rows of the baseline read 0.02 to 0.07 higher through v2.5's cameras with the same shape (cockpit 0.78 to 0.85, cassette 0.69 to 0.75). Compare a
+new shape through the same cameras as the old one.
 
 ## The scorecard
 
