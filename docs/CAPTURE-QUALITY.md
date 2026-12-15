@@ -327,6 +327,55 @@ Two picker entries, so the AI part can be judged on its own:
 - The scripts are one-offs outside the repo, like v6's crop and wheel fit ("Photo texture in the web step" in the
   ROADMAP).
 
+## Web model v8: matched to the photos in the viewer (published)
+
+The owner on v2.2: "still needs a little color processing, closer to the reality… it shouldn't look like it has a
+layer of wax." v8 is picker **v2.3 (photo-matched)**. v2.2 stays in the picker for comparison.
+
+**Measuring it:**
+- The viewer renders the model from 12 of the photos' own poses: RealityKit's pose and ARKit's intrinsics become
+  the three.js camera, at 1008×756.
+- Only the model's pixels are compared with the photo.
+
+| On the model's pixels (0–255) | Photos | v2.2 | v2.3 |
+|---|---|---|---|
+| Brightness, median | 69 | 87 | 69 |
+| Darkest 10% | 24 | 40 | 28 |
+| Brightest 10% | 144 | 167 | 154 |
+| Saturation, mean | 83 | 61 | 77 |
+
+Close-view texture detail is 2.75× v2 (v2.2: 2.38×), partly from the higher contrast. The download is the same
+size (8.6 MB).
+
+**What caused the wax:**
+- Nearly all the viewer's light comes from its studio environment map. With the map off, the bike renders at
+  21/255.
+- That light goes through ACES tone mapping and glTF's default 4% reflectance at roughness 0.4–0.8, which puts a
+  grey sheen on every surface.
+- Dark parts suffer most: the tyres and the black fork turned milky grey.
+- The colour also kept highlights on the paint and fork, blended in from many photos.
+- Some silhouette texels on the tyres picked up the light concrete floor.
+
+**What v2.3 changes.** The mesh, normal map, AO and spokes are unchanged.
+- **Matte by default:** roughness now spans 0.45–0.95 (was 0.3–0.85) from the same map, plus
+  `KHR_materials_specular` 0.5 (2% reflectance, not 4%).
+  - The tyres, bar tape, bottle and bag lose the wet look.
+  - The paint still catches the light.
+- **No baked highlights:** a highlight only shows from some angles. So among each texel's agreeing photos, the
+  blend favours the darker ones (weight e^(−ΔL/10)).
+- **Wider silhouette margin:** 24 px instead of 12, weighted 3% instead of 15%.
+  - 2.8% of texels now fall back to RealityKit's colour (was 1.3%).
+  - These are mostly tyre edges that no photo sees square-on.
+- **No colour curve:** a correction fitted through the viewer's own response, from unlit renders of the texture,
+  was tried. With the matte materials it wasn't needed, so v2.3 has none.
+
+**Limits:**
+- The geometry is unchanged, so the fork blades, rotor and derailleur stay soft.
+- Some grey stays on the tyre tread. Part of it is real mud.
+- ACES still lifts the shadows a little (darkest 10%: 28 vs 24).
+- The viewer's lighting is shared by every bike. A neutral tone mapping would help all of them, but it would change
+  the older versions' look. It's a ROADMAP item.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
