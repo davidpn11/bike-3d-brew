@@ -28,6 +28,7 @@
     "docs:build": "bun run --cwd apps/docs build"
   },
   "dependencies": {
+    "@sparkjsdev/spark": "^2.4.0",
     "fflate": "^0.8.2",
     "libheif-js": "^1.23.5",
     "three": "^0.186.1",
