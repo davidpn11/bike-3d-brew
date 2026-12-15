@@ -307,8 +307,24 @@ The flow above, with these differences found while building it:
   every few frames.
 - **Buttons:** *Skip* only on the rear pass, *Next part* on close-ups (it ticks the part from 3 photos). *Finish*
   opens the review; the review's *Finish* saves.
-- **No clip for the review.** The intro is a card (the step's title, what to do, "Tap to start now") until the
-  corner guide lands.
+- **No clip for the review.** The intro is a card with the step's title, what to do and "Tap to start now".
+
+## What alpha.5 built
+
+The corner guide as designed, in `CornerGuideView.swift` (a `Canvas` in a `TimelineView`, no assets), with these
+choices:
+
+- **Side views put the phone left of the bike**, at the pass's height, with a dashed sight line to what it should
+  see (hub, saddle, top tube, bottom bracket). The high pass adds a head under the phone. The low pass has no
+  crouching figure: the phone is low and tilted, and a crossed-out upside-down phone sits in the corner.
+- **The setup guide shows before *Start recording***, and the intro card stays under the expanded guide with the
+  full text.
+- **Replays** on a tap, when a new hint shows (*Hold still*, *Too close for focus*…), and when tracking comes back
+  (the guide hides while it's lost).
+- **Short screens:** the expanded drawing shrinks (up to 280 pt) so the intro card still fits; the caption keeps
+  both lines.
+- **VoiceOver:** the guide is one button labelled with the step's instruction. At a step change the app announces
+  it and skips the step's voice clip.
 
 ## Order of work
 

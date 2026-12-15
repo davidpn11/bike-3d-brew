@@ -5,6 +5,8 @@ import SwiftUI
 struct CaptureScreen: View {
     @Environment(BikeLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var guideSpace
     @AppStorage("captureVoiceEnabled") private var voiceEnabled = true
     @State private var model: RecordingSession
     @State private var showChecklist = false
@@ -25,6 +27,12 @@ struct CaptureScreen: View {
             if model.phase == .recording, model.guide.isCloseUp, !model.inIntro { reticle }
             VStack {
                 topBar
+                if model.inIntro, let guide = cornerGuide {
+                    // The intro's big guide; it shrinks into the corner when saving starts.
+                    CornerGuideView(guide: guide, expanded: true) { model.startNow() }
+                        .matchedGeometryEffect(id: reduceMotion ? "expanded" : "guide", in: guideSpace)
+                        .padding(.top, 24)
+                }
                 if model.guide.stage == .review {
                     review
                 } else if showChecklist {
@@ -47,6 +55,12 @@ struct CaptureScreen: View {
                 controls
             }
             .padding()
+            .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4), value: model.inIntro)
+        }
+        .onChange(of: model.guide.current) { _, item in
+            // VoiceOver users hear the step from this announcement; the session skips the step's clip for them.
+            guard UIAccessibility.isVoiceOverRunning, let item, let guide = CornerGuide.step(.segment(item)) else { return }
+            AccessibilityNotification.Announcement(guide.label).post()
         }
         .task {
             model.preview(in: library.folder(for: model.record.id), voiceEnabled: voiceEnabled)
@@ -90,25 +104,40 @@ struct CaptureScreen: View {
                 .buttonStyle(.bordered)
                 .accessibilityHint(showChecklist ? "Hides the capture checklist" : "Shows the capture checklist")
             }
-            if model.phase == .recording {
-                Button { model.toggleDiagnostics() } label: {
-                    let seconds = model.elapsed
-                    Text("\(model.shotCount) frames · \(seconds / 60):\(seconds % 60, format: .number.precision(.integerLength(2)))")
-                        .font(.footnote.monospacedDigit())
-                        .padding(8)
-                        .background(.ultraThinMaterial, in: Capsule())
+            HStack(alignment: .top) {
+                if !model.inIntro, let guide = cornerGuide {
+                    CornerGuideView(guide: guide, replay: model.feedback)
+                        .matchedGeometryEffect(id: reduceMotion ? "compact" : "guide", in: guideSpace)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Toggles capture diagnostics")
-                if model.diagnosticsVisible {
-                    Text(model.diagnosticLine)
-                        .font(.caption2.monospaced())
-                        .multilineTextAlignment(.trailing)
-                        .padding(8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                Spacer(minLength: 0)
+                if model.phase == .recording {
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Button { model.toggleDiagnostics() } label: {
+                            let seconds = model.elapsed
+                            Text("\(model.shotCount) frames · \(seconds / 60):\(seconds % 60, format: .number.precision(.integerLength(2)))")
+                                .font(.footnote.monospacedDigit())
+                                .padding(8)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Toggles capture diagnostics")
+                        if model.diagnosticsVisible {
+                            Text(model.diagnosticLine)
+                                .font(.caption2.monospaced())
+                                .multilineTextAlignment(.trailing)
+                                .padding(8)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// The guide for the current step. Hidden behind the checklist and the review, and while tracking is lost, when it can't help.
+    private var cornerGuide: CornerGuide? {
+        guard !showChecklist, model.phase == .ready || (model.phase == .recording && model.trackingNormal) else { return nil }
+        return CornerGuide.step(model.phase == .ready ? .setup : model.guide.stage)
     }
 
     private var checklist: some View {

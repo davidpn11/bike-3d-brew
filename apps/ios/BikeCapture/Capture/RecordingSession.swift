@@ -341,7 +341,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         endIntro()
         resetHold()
         feedback = nil
-        let step = VoiceCues.Clip.step(guide.current)
+        // VoiceOver users hear the step from the corner guide's announcement instead, so the two don't talk over each other.
+        let step = UIAccessibility.isVoiceOverRunning ? nil : VoiceCues.Clip.step(guide.current)
         if let clip = lead ?? step { voice.play(clip, followedBy: lead == nil ? nil : step) }
         guard let item = guide.current else { return }
         logger.info("Segment \(item.id, privacy: .public) t=\(self.recordingTime, format: .fixed(precision: 1))")

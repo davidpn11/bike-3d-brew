@@ -9,7 +9,7 @@ struct CaptureGuide {
         let detail: String
     }
 
-    enum Stage: Equatable {
+    enum Stage: Hashable {
         case setup, segment(Item), review
     }
 
