@@ -108,7 +108,7 @@ and the rear tyre touched a wall and lost its last few centimetres in the rebuil
 ### Why not let Apple's Object Capture take the photos?
 
 The first app did. On a real device Object Capture shot only when it decided to, and stopped once it judged an
-area covered, so captures were unreliable. Since alpha.0 the app records the way Wes Bos' app does: one ARKit
+area covered, so captures were unreliable. Since alpha.0 the app records the way Wes Bos' app does. One ARKit
 session saves posed frames with depth for the whole walk, and nothing is rebuilt on the phone
 ([Architecture](ARCHITECTURE.md#why-object-capture-instead-of-wes-bos-room-pipeline)).
 
@@ -126,13 +126,14 @@ recording it ran at `raw` detail and took 21 minutes on an M4 Pro. The result is
 
 A box around the bike that the rebuild works out from the camera poses and depth. Without it, the first full
 run rebuilt the whole yard, 4.9 × 2.6 × 5.0 m. With it, RealityKit spends its triangles and texture on the bike
-alone. In a garage it ignores shelves and bikes hung on the wall, which once cut both tyres
+alone. In a garage it now ignores shelves and bikes hung on the wall. It used to take them for walls and cut
+both tyres
 ([Reconstruction](RECONSTRUCTION.md#recordings-dense-mesh-bike-box-high-confidence-depth)).
 
 ### Why record LiDAR depth?
 
-It gives the model its real size. Without depth, the alpha.0 model came out 1.52× off. Only high-confidence
-depth is used: at the fork, 81% of the depth pixels were wrong and added drips to the rotor
+It gives the model its real size. Without depth, the alpha.0 model came out 1.52× off. The rebuild uses only
+high-confidence depth. At the fork, 81% of the depth pixels were wrong and added drips to the rotor
 ([Capture quality](CAPTURE-QUALITY.md#causes-ranked)).
 
 ### What does the web-model step do?
@@ -198,7 +199,7 @@ each area also shows a strip of the capture photos that look at that part most d
 
 ### Does it run well on a phone?
 
-It is built for that: the viewer draws a frame only when something moves, compresses textures for the phone's
+It is built for that. The viewer draws a frame only when something moves, compresses textures for the phone's
 GPU and picks points on the model in a worker. The goal is the first view in under 3 s on iPhone Safari over 4G
 for a 20 MB model ([Goals](GOALS.md)). So far it has been measured only in headless Chromium with a CPU renderer,
 not on a real iPhone ([Performance](PERFORMANCE.md#known-gaps)).
@@ -246,7 +247,7 @@ Each version keeps its own folder under `apps/web/public/scenes/`, and no versio
 ### Why do the docs also say v2, v4, v5 and v6?
 
 Those number the web models, not the recordings. [Capture quality](CAPTURE-QUALITY.md) counts every web model
-it built: web v1 was the first 1.9 MB upload, web v2 is picker v0, web v3 was measured and not published, web
+it built. Web v1 was the first 1.9 MB upload, web v2 is picker v0, web v3 was measured and not published, web
 v4 is picker v1, web v5 is picker v1.1 and web v6 is picker v2. Older CHANGELOG lines use the web numbers.
 
 ### What still looks wrong?
@@ -275,7 +276,7 @@ docs carry numbers only. Marigold-IID runs on the Mac too, so the photos it read
 
 For each bike version: the cropped `.glb` model, its `scene.bike.json` (areas, comments, spec sheet) and its
 entry in the Bike picker. The model's texture comes from the photos, but the web step bakes only the bike's own
-surface into it and crops away everything around it. The repo's rule is generated fixtures only: no customer
+surface into it and crops away everything around it. The repo allows generated fixtures only, never customer
 captures, photos or secrets ([AGENTS.md](../AGENTS.md#conventions)).
 
 ### Does the viewer upload anything?
