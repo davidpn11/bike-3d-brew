@@ -32,6 +32,7 @@ element exposes `element.presenter` and DOM events. Details in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#embedding-on-a-shops-site).
 
 To capture a real bike and see it in the viewer, follow [docs/DEMO-CAPTURE.md](docs/DEMO-CAPTURE.md).
+How the whole pipeline works, as questions and answers: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [apps/ios/README.md](apps/ios/README.md). Inspired by
