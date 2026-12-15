@@ -8,6 +8,7 @@ Markers: `[ ]` open · `[~]` in progress (draft PR open) · `[x]` done (in an op
 ## Milestone 0: Project ops
 
 - [x] **Docs & progress site**: Fumadocs static site (`apps/docs`) generated from the repo's markdown, with a roadmap progress dashboard and a "How to test" guide, published with the viewer to GitHub Pages by `tools/publish-pages.sh` (site at `/bike-3d-brew/`, viewer at `/bike-3d-brew/app/`).
+- [ ] **Upgrade Next.js in the docs site**: `apps/docs` pins `next` 16.4.3, and its build sometimes stops with `SecurityFatalError: Your version of Next.js is affected by a known security vulnerability` (a second run passes). Upgrade to the patched release (`next upgrade`), rebuild, and check the static export and basePath still work.
 - [x] **Auto-publish on develop**: a workflow (`contents: write`) that runs `tools/publish-pages.sh --source develop` on every push to `develop`, so the site stays current even when no agent session runs.
 - [x] **PR previews**: publish each open stack PR under `/bike-3d-brew/pr/<n>/` (docs + viewer) and link them from the Progress page, so the owner can test a PR before merging it.
 - [x] **Prune stale previews**: a scheduled job that removes `/pr/<n>/` for PRs that are no longer open (a missed or failed close run leaves them behind), and squashes gh-pages history once it grows large (each preview adds a full site copy to the branch). Done: `prune-previews.yml` runs daily and removes the preview of every closed PR; when gh-pages passes 200 commits it squashes the history, pushing with `--force-with-lease` on the base it read.
