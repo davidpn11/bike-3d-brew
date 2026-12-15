@@ -8,10 +8,10 @@
   },
   {
     "number": 62,
-    "title": "[roadmap] Bombtrack Hook v2.1: texture from the 4K photos + local AI materials",
+    "title": "[roadmap] Bombtrack Hook v2.1 + v2.2: texture from the 4K photos, local AI materials",
     "branch": "claude/hook-v2-photo",
-    "sha": "543c514",
-    "updatedAt": "2026-12-14T19:05:44-06:00"
+    "sha": "a9ba8c7",
+    "updatedAt": "2026-12-14T19:34:47-06:00"
   },
   {
     "number": 61,
