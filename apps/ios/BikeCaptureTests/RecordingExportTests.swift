@@ -9,7 +9,8 @@ final class RecordingExportTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = BikeLibrary(root: folder)
-        let record = try library.create(name: UUID().uuidString, mode: .recording)
+        var record = try library.create(name: UUID().uuidString, mode: .recording)
+        record.checklist = [.init(id: "cockpit", label: "Cockpit", done: true, pass: 6, kind: "closeUp", startedAt: 0, checkedAt: 0.8, frames: 1)]
         let capture = library.folder(for: record.id)
         let images = library.imagesFolder(for: record.id)
         let stem = "frame_00001"
@@ -48,6 +49,11 @@ final class RecordingExportTests: XCTestCase {
         XCTAssertEqual(manifest["depth"] as? String, "depth/")
         XCTAssertEqual(manifest["imageCount"] as? Int, 1)
         XCTAssertTrue(manifest["model"] is NSNull)
+        let checklist = try XCTUnwrap(manifest["checklist"] as? [[String: Any]])
+        XCTAssertEqual(checklist.first?["kind"] as? String, "closeUp")
+        XCTAssertEqual(checklist.first?["checkedAt"] as? Double, 0.8)
+        XCTAssertEqual(checklist.first?["frames"] as? Int, 1)
+        XCTAssertNil(checklist.first?["pass"])
         let poses = try JSONDecoder().decode(PosesFile.self, from: Data(contentsOf: library.posesURL(for: record.id)))
         XCTAssertEqual(poses.samples.map(\.file), ["\(stem).jpg"])
         XCTAssertEqual(poses.samples.first?.depth?.width, 1)

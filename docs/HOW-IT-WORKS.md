@@ -348,16 +348,19 @@ checks, updates the docs and marks the PR ready
 
 ### What is being built right now?
 
-- *In progress:* the segmented recording. PR #59 (app alpha.3) tags every frame with its checklist segment and
-  every tick with a time, so the rebuild and the viewer can find the close-ups. PR #60 (alpha.4, draft) walks
-  the recording one segment at a time, with guided, timed close-ups part by part. Both follow the
+- *In review:* the segmented recording, following the
   [recording workflow](RECORDING-WORKFLOW.md#proposed-flow) proposal.
+  - PR #59 (app alpha.3) tags every frame with its checklist segment and every tick with a time, so the rebuild
+    and the viewer can find the close-ups.
+  - PR #60 (alpha.4) walks the recording one segment at a time, with guided, timed close-ups part by part.
+  - PR #63 (alpha.5) adds the corner guide, a small looping drawing of each move.
+- *In review:* v2.1, v2.2 and v2.3 (PR #62): texture from the 4K photos, Marigold-IID materials, and the
+  photo-matched look.
 
 ### What comes after that?
 
 From the [roadmap](../ROADMAP.md):
 
-- The corner guide in the app, a small looping drawing of each move.
 - Fitting the wheels automatically, and rebuilding bundles over 2 GB (the alpha.2 bundle's final zip fails).
 - A splat experiment for spokes and gloss.
 - Hosting and storage for shops, then a catalog page, following the phases in

@@ -3,27 +3,36 @@ import Foundation
 struct VoiceCues {
     enum Clip: String, CaseIterable {
         case start, stop, passHub, passSaddle, passTop, passLow, passRear
-        case slowDown, holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus
-        case trackingLost, trackingBack, closeUpSaved, passDone, allPassesDone, lowStorage
+        case partDerailleur, partCrankset, partCockpit, partForkCrown, partFrontBrake, partDropouts
+        case holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus
+        case trackingLost, trackingLostCloseUp, trackingBack, passDone, partDone, allPassesDone, lowStorage
 
         var priority: Int {
             switch self {
             case .stop: 4
-            case .trackingLost, .lowStorage: 3
+            case .trackingLost, .trackingLostCloseUp, .lowStorage: 3
             case .start, .trackingBack: 2
-            case .passHub, .passSaddle, .passTop, .passLow, .passRear, .closeUpSaved, .passDone, .allPassesDone: 1
-            case .slowDown, .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
+            case .passHub, .passSaddle, .passTop, .passLow, .passRear, .passDone, .partDone, .allPassesDone,
+                 .partDerailleur, .partCrankset, .partCockpit, .partForkCrown, .partFrontBrake, .partDropouts: 1
+            case .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
             }
         }
 
-        static func pass(_ item: CaptureGuide.Item?) -> Self {
+        /// The clip a segment's intro plays.
+        static func step(_ item: CaptureGuide.Item?) -> Self? {
             switch item?.id {
             case "orbit-hub": .passHub
             case "orbit-saddle": .passSaddle
             case "orbit-top": .passTop
             case "pass-low": .passLow
             case "pass-rear": .passRear
-            default: .allPassesDone
+            case "derailleur": .partDerailleur
+            case "crankset": .partCrankset
+            case "cockpit": .partCockpit
+            case "fork-crown": .partForkCrown
+            case "front-brake": .partFrontBrake
+            case "dropouts": .partDropouts
+            default: nil
             }
         }
     }
