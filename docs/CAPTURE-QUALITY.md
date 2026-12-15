@@ -281,6 +281,52 @@ The owner re-recorded the Hook with app 0.1.0-alpha.2. *Bombtrack Hook v2 (alpha
   photos go into the rebuild with the rest, and nothing marks them yet ([tick times and close-up
   flags](RECORDING-WORKFLOW.md#metadata-tick-times-and-close-up-frames)).
 
+## Web model v7: texture straight from the 4K photos, materials from a local diffusion model (published)
+
+v6's colour is RealityKit's texture, baked again into the web atlas, and RealityKit blends its views softly. v7 keeps
+v6's mesh, normal map, AO and spokes, and only replaces the colour. The owner asked for "a little image generation"
+that doesn't look AI-made, run on the Mac. Every step ran locally, and no photo left the machine (the diffusion
+model's weights were downloaded from Hugging Face).
+
+Two picker entries, so the AI part can be judged on its own:
+
+| Entry | Colour | Roughness | Close-view texture detail vs v6 |
+|---|---|---|---|
+| *v2 (alpha.2)*, v6 | RealityKit's texture | 0.6 everywhere | 1 |
+| *v2.1 (alpha.2 4K texture)* | the photos, projected | 0.6 everywhere | 2.07× (fork 2.80×, front wheel 2.49×) |
+| *v2.2 (alpha.2 + AI)* | the photos, delit with Marigold-IID | a map: highlights across views + Marigold | 2.38× (fork 3.26×) |
+
+**Projection (v2.1, no AI):**
+- RealityKit's refined pose for each photo, with ARKit's intrinsics, puts the photos on the mesh within a few pixels
+  (checked by overlaying the projected texture on the photos).
+- Each of the 6.48M texels of the 4096² atlas keeps its 6 best photos. The score rewards photo pixels per texel,
+  a square-on angle, distance from the silhouette and the image centre, and the frame's sharpness.
+- Occlusion comes from a ray cast against the web mesh.
+- Samples more than 36 levels from the texel's median drop out (21% of them): a spoke or the stand in front, or a
+  highlight. The rest blend, weighted towards the best photo.
+- 98.1% of the texels are seen by 3 or more photos. The 1.3% no photo sees keep RealityKit's colour, tone-matched.
+- The result is the real thing at the texel limit: the rim decals, crank lettering, mud on the fork and the
+  rotor's cutouts.
+
+**Materials (v2.2):**
+- [Marigold-IID](https://huggingface.co/prs-eth/marigold-iid-appearance-v1-1), a diffusion model, ran on the
+  240 photos that carry most of the texture, about 3.5 s each on the M4 Pro's GPU. It predicts albedo, roughness
+  and metalness.
+- **Delighting:** per photo, the low-frequency ratio of Marigold's albedo to the photo, normalised per view, so
+  only the garage's shading goes and the 4K detail stays. It's blended like the colour.
+- **Roughness:** 60% the spread of each texel's brightness across all 473 photos (glossy paint shows moving
+  highlights, matte rubber doesn't) and 40% Marigold's roughness, each rescaled by percentiles. It's packed with
+  the AO as glTF ORM, so the GPU memory is the same.
+- **Not used:** Marigold's metalness. It put the garage wall at 0.82 and the tyres at 0.76.
+- **What it looks like:** the blue paint and the black fork catch the viewer's studio light, while the tyres and
+  bag stay matte.
+
+**Limits:**
+- A faint light edge where a few silhouette texels picked up background.
+- The bar tape keeps the photos' highlights.
+- The scripts are one-offs outside the repo, like v6's crop and wheel fit ("Photo texture in the web step" in the
+  ROADMAP).
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
