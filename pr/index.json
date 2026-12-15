@@ -1,5 +1,12 @@
 [
   {
+    "number": 64,
+    "title": "[roadmap] Bombtrack Hook v2.4: cut-out photos",
+    "branch": "claude/hook-v2-4",
+    "sha": "98846f3",
+    "updatedAt": "2026-12-15T07:07:27-06:00"
+  },
+  {
     "number": 63,
     "title": "[roadmap] Corner guide (iOS 0.1.0-alpha.5)",
     "branch": "claude/recording-alpha5",
