@@ -1,4 +1,7 @@
-/// The manual capture checklist and the shots assigned to each checked pass.
+import Foundation
+
+/// The manual capture checklist. Until the recording has segments, a tick closes one: it claims every frame saved since the
+/// earlier ticks that no other ticked item holds, and those frames get its id as their segment.
 struct CaptureGuide {
     struct Item: Identifiable, Hashable {
         let id: String
@@ -38,46 +41,72 @@ struct CaptureGuide {
     /// a turntable spinning it would look like a moving scene and break tracking.
     static let turntableNote = "No turntable: the bike must stay still while you walk around it. Do not flip it between passes."
 
-    private var finishedPassShots: [String: Int] = [:]
+    /// A checked item: the frames (sample numbers) it claimed and when, in seconds since the recording started.
+    private struct Tick {
+        var frames: IndexSet
+        var startedAt: Double
+        var checkedAt: Double
+    }
+
+    private var ticks: [String: Tick] = [:]
     private var closeUpPasses: [String: Int] = [:]
 
-    var completedPasses: Int { finishedPassShots.count }
-    var done: Int { completedPasses + closeUpPasses.count }
+    var completedPasses: Int { Self.passes.filter(isDone).count }
+    var done: Int { ticks.count }
     var total: Int { Self.passes.count + Self.closeUps.count }
     private var nextPassIndex: Int? { Self.passes.firstIndex { !isDone($0) } }
     var nextPass: Item? { nextPassIndex.map { Self.passes[$0] } }
 
     func isDone(_ item: Item) -> Bool {
-        finishedPassShots[item.id] != nil || closeUpPasses[item.id] != nil
+        ticks[item.id] != nil
     }
 
-    mutating func toggle(_ item: Item, totalShots: Int) {
-        if Self.passes.contains(item) {
-            if finishedPassShots.removeValue(forKey: item.id) == nil {
-                finishedPassShots[item.id] = unassignedShots(totalShots: totalShots)
-            }
-        } else if closeUpPasses.removeValue(forKey: item.id) == nil {
+    mutating func toggle(_ item: Item, totalShots: Int, at time: Double = 0) {
+        if ticks.removeValue(forKey: item.id) != nil {
+            closeUpPasses[item.id] = nil
+            return
+        }
+        if !Self.passes.contains(item) {
             closeUpPasses[item.id] = (nextPassIndex ?? Self.passes.count) + 1
         }
+        // The segment starts at the latest tick still standing.
+        ticks[item.id] = Tick(frames: unassignedShots(totalShots: totalShots), startedAt: ticks.values.map(\.checkedAt).max() ?? 0, checkedAt: time)
     }
 
     func shotCount(for item: Item, totalShots: Int) -> Int? {
-        if item == nextPass { return unassignedShots(totalShots: totalShots) }
-        return finishedPassShots[item.id]
+        if item == nextPass { return unassignedShots(totalShots: totalShots).count }
+        return ticks[item.id]?.frames.count
     }
 
     var checklist: [BikeRecord.ChecklistItem] {
         let passes = Self.passes.enumerated().map { index, item in
-            BikeRecord.ChecklistItem(id: item.id, label: item.title, done: isDone(item), pass: isDone(item) ? index + 1 : nil)
+            checklistItem(item, kind: "pass", pass: isDone(item) ? index + 1 : nil)
         }
         let closeUps = Self.closeUps.map { item in
-            BikeRecord.ChecklistItem(id: item.id, label: item.title, done: isDone(item), pass: closeUpPasses[item.id])
+            checklistItem(item, kind: "closeUp", pass: closeUpPasses[item.id])
         }
         return passes + closeUps
     }
 
-    private func unassignedShots(totalShots: Int) -> Int {
-        // Unchecking a pass releases its shots back to the running count.
-        max(0, totalShots - finishedPassShots.values.reduce(0, +))
+    /// The poses with each frame's segment, and `closeUp` on the frames a close-up claimed.
+    func tagged(_ samples: [PosesFile.Sample]) -> [PosesFile.Sample] {
+        let closeUps = Set(Self.closeUps.map(\.id))
+        return samples.map { sample in
+            var sample = sample
+            sample.segment = ticks.first { $0.value.frames.contains(sample.sample) }?.key
+            sample.closeUp = closeUps.contains(sample.segment ?? "") ? true : nil
+            return sample
+        }
+    }
+
+    private func checklistItem(_ item: Item, kind: String, pass: Int?) -> BikeRecord.ChecklistItem {
+        let tick = ticks[item.id]
+        return BikeRecord.ChecklistItem(id: item.id, label: item.title, done: tick != nil, pass: pass, kind: kind,
+                                        startedAt: tick?.startedAt, checkedAt: tick?.checkedAt, frames: tick?.frames.count)
+    }
+
+    private func unassignedShots(totalShots: Int) -> IndexSet {
+        // Unchecking an item releases its frames back to the running count.
+        ticks.values.reduce(into: IndexSet(integersIn: 1..<max(1, totalShots + 1))) { $0.subtract($1.frames) }
     }
 }

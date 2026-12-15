@@ -15,6 +15,11 @@ struct BikeRecord: Codable, Identifiable, Hashable, Sendable {
         var label: String
         var done: Bool
         var pass: Int?
+        /// "pass" or "closeUp"; times are seconds since the recording started (the clock of poses.json `time`).
+        var kind: String?
+        var startedAt: Double?
+        var checkedAt: Double?
+        var frames: Int?
     }
 
     enum Status: String, Codable, Sendable {

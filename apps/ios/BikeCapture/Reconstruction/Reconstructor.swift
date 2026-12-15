@@ -89,8 +89,11 @@ struct PosesFile: Codable {
         var time: Double?
         var depth: Depth?
         var tracking: String?
-        /// Set on close-ups saved from `captureHighResolutionFrame`; omitted otherwise.
+        /// Set on frames saved from `captureHighResolutionFrame`; omitted otherwise.
         var highRes: Bool?
+        /// Recordings: the checklist id whose tick claimed the frame, and `true` when that is a close-up.
+        var segment: String?
+        var closeUp: Bool?
     }
 
     var schema = "bike-poses/1"
