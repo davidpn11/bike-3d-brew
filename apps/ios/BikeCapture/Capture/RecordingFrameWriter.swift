@@ -13,7 +13,7 @@ enum RecordingFrameWriter {
     private static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
     static func write(_ frame: ARFrame, depth: ARDepthData, confidence: CVPixelBuffer, to folder: URL, sample: Int, time: Double,
-                      highRes: Bool = false) throws -> Result {
+                      highRes: Bool = false, segment: String? = nil, closeUp: Bool = false) throws -> Result {
         let stem = String(format: "frame_%05d", sample)
         let imageURL = folder.appending(path: "images/\(stem).jpg")
         let depthURL = folder.appending(path: "depth/\(stem).depth")
@@ -45,7 +45,9 @@ enum RecordingFrameWriter {
             depth: .init(file: "depth/\(depthURL.lastPathComponent)", confidence: "depth/\(confidenceURL.lastPathComponent)",
                          width: depthWidth, height: depthHeight),
             tracking: "normal",
-            highRes: highRes ? true : nil
+            highRes: highRes ? true : nil,
+            segment: segment,
+            closeUp: closeUp ? true : nil
         )
         // A JPEG commits its depth pair and recovery pose. Export can recover after an app interruption.
         let journal = folder.appending(path: "checkpoint/\(stem).json")

@@ -11,11 +11,11 @@ final class FrameSelectionTests: XCTestCase {
 
     func testAutomaticFrameNeedsTrackingDepthAndEnoughMotion() {
         let first = frame(0)
-        XCTAssertTrue(first.shouldSave(after: nil, trackingNormal: true, hasDepth: true, shutter: false))
-        XCTAssertFalse(frame(0.49, distance: 0.1).shouldSave(after: first, trackingNormal: true, hasDepth: true, shutter: false))
-        XCTAssertFalse(frame(2, distance: 0.01, degrees: 1).shouldSave(after: first, trackingNormal: true, hasDepth: true, shutter: false))
-        XCTAssertTrue(frame(0.5, distance: 0.05).shouldSave(after: first, trackingNormal: true, hasDepth: true, shutter: false))
-        XCTAssertTrue(frame(0.5, degrees: 4).shouldSave(after: first, trackingNormal: true, hasDepth: true, shutter: false))
+        XCTAssertTrue(first.shouldSave(after: nil, trackingNormal: true, hasDepth: true))
+        XCTAssertFalse(frame(0.49, distance: 0.1).shouldSave(after: first, trackingNormal: true, hasDepth: true))
+        XCTAssertFalse(frame(2, distance: 0.01, degrees: 1).shouldSave(after: first, trackingNormal: true, hasDepth: true))
+        XCTAssertTrue(frame(0.5, distance: 0.05).shouldSave(after: first, trackingNormal: true, hasDepth: true))
+        XCTAssertTrue(frame(0.5, degrees: 4).shouldSave(after: first, trackingNormal: true, hasDepth: true))
     }
 
     func testSteadyMeansHandShakeNotWalking() {
@@ -25,26 +25,36 @@ final class FrameSelectionTests: XCTestCase {
         XCTAssertFalse(frame(1.0 / 60, degrees: 0.3).isSteady(since: previous), "turning at 18°/s")
         XCTAssertFalse(frame(0, distance: 0).isSteady(since: previous), "no elapsed time")
     }
-
-    func testShutterBypassesMotionAndCadenceButRequiresTrackingAndDepth() {
-        let first = frame(0)
-        let next = frame(0.1)
-        XCTAssertTrue(next.shouldSave(after: first, trackingNormal: true, hasDepth: true, shutter: true))
-        XCTAssertFalse(next.shouldSave(after: first, trackingNormal: false, hasDepth: true, shutter: true))
-        XCTAssertFalse(next.shouldSave(after: first, trackingNormal: true, hasDepth: false, shutter: true))
-    }
 }
 
-final class CloseUpCheckTests: XCTestCase {
-    func testFarEnoughOrUnknownDistanceSaves() {
-        XCTAssertEqual(CloseUpCheck.decide(distance: 0.4, warnedAt: nil, now: 10), .save)
-        XCTAssertEqual(CloseUpCheck.decide(distance: 1.2, warnedAt: nil, now: 10), .save)
-        XCTAssertEqual(CloseUpCheck.decide(distance: nil, warnedAt: nil, now: 10), .save)
+final class CloseUpHoldTests: XCTestCase {
+    private func frame(_ time: Double, x: Float = 0) -> FrameSelection {
+        var transform = matrix_identity_float4x4
+        transform.columns.3.x = x
+        return FrameSelection(time: time, transform: transform)
     }
 
-    func testTooCloseWarnsThenAnotherTapWithinWindowSaves() {
-        XCTAssertEqual(CloseUpCheck.decide(distance: 0.25, warnedAt: nil, now: 10), .warn)
-        XCTAssertEqual(CloseUpCheck.decide(distance: 0.25, warnedAt: 10, now: 12), .save)
-        XCTAssertEqual(CloseUpCheck.decide(distance: 0.25, warnedAt: 10, now: 15.01), .warn)
+    private func progress(_ state: CloseUpHold.State) -> Double {
+        if case .holding(let progress) = state { progress } else { -1 }
+    }
+
+    func testRingFillsOverTheHoldAndToleratesTremorButNotDrift() {
+        var hold = CloseUpHold()
+        XCTAssertEqual(hold.update(frame(0), distance: 0.5), .holding(0))
+        XCTAssertEqual(progress(hold.update(frame(0.3, x: 0.003), distance: 0.5)), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(hold.update(frame(0.6, x: -0.002), distance: nil), .holding(1), "no centre depth counts as in range")
+        XCTAssertEqual(hold.update(frame(0.7, x: 0.08), distance: 0.5), .holding(0), "drifting 8 cm starts over")
+        XCTAssertEqual(progress(hold.update(frame(1.0, x: 0.08), distance: 0.5)), 0.5, accuracy: 1e-9)
+    }
+
+    func testOutsideTheFocusBandEmptiesTheRing() {
+        var hold = CloseUpHold()
+        _ = hold.update(frame(0), distance: 0.5)
+        XCTAssertEqual(hold.update(frame(0.3), distance: 0.35), .tooClose)
+        XCTAssertEqual(hold.update(frame(0.4), distance: 0.5), .holding(0))
+        XCTAssertEqual(hold.update(frame(0.5), distance: 0.8), .tooFar)
+        XCTAssertEqual(hold.update(frame(0.6), distance: 0.4), .holding(0))
+        hold.reset()
+        XCTAssertEqual(hold.update(frame(0.9), distance: 0.7), .holding(0))
     }
 }

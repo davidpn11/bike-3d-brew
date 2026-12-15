@@ -132,7 +132,7 @@ stays short, starting on the drive side where the passes end:
 
 **Distance 0.4–0.7 m** (LiDAR median at the image centre). The 0.4 m floor comes from alpha.0's video frames (the
 soft ones were cockpit close-ups at 0.2–0.35 m); alpha.2's photos under 0.4 m look sharp, so the floor may come down
-after a check on those frames (open question 4). Over 0.7 m it's another pass frame. At this distance
+after a check on those frames (decision 4). Over 0.7 m it's another pass frame. At this distance
 the rest of the bike stays in view, which keeps tracking; Scaniverse's advice is the same: *"Avoid capturing only
 tight close-ups without wider references."*
 
@@ -150,7 +150,7 @@ the next part's intro starts. *Next part* ends early (the part stays unticked if
 
 **What the app shows:** the corner guide (the part highlighted on a bike outline, the plus pattern), the
 reticle and ring in the centre, and the hint "Close-up 2 of 6 · Crankset · 3 of 5". Buttons: *Next part* and
-*Finish*. The separate *Close-up* shutter goes (open question 2).
+*Finish*. The separate *Close-up* shutter goes (decision 2).
 
 ### Review
 
@@ -287,8 +287,44 @@ lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, a
 - **Viewer:** an area's photo strip prefers `closeUp` frames whose `segment` matches the area (Fork, Drivetrain…).
 - **The owner's alpha.2 recording has none of this.** Its close-up segment can be found from the poses (frames
   373–474, after the rear pass), but not which part each frame shows: all four ticks say `pass: 6`.
-- Update the bundle table in [ARCHITECTURE](ARCHITECTURE.md)
-  when the app writes them.
+- **Shipped in app 0.1.0-alpha.3**, before the segmented flow. Until segments exist, a tick closes one: it claims
+  every frame saved since the earlier ticks that no other ticked item holds, and those frames get its id. Unticking
+  releases them to the next tick, whose `startedAt` is the latest tick still standing. Holding the phone near a part,
+  letting the automatic frames fire and ticking the part (what the owner did in alpha.2) now tags those frames with
+  the part. The [ARCHITECTURE](ARCHITECTURE.md) bundle table has the fields.
+- **From app 0.1.0-alpha.4** a frame gets the segment it was saved in, when it is saved (so an interrupted recording
+  keeps it too). `startedAt` is when the segment first started and `frames` counts the frames saved in it.
+
+## What alpha.4 built
+
+The flow above, with these differences found while building it:
+
+- **The step-and-pause rhythm is in the start clip** ("Recording started. Take a step, stop…"), not a clip of its own.
+- **"Done." then the next part's clip** ("Close-up three. The bars and stem, from above.") instead of one clip per
+  pair of parts.
+- **The ring measures drift from where the hold began**: within 6 cm and 3.4° over the 0.6 s, today's 0.1 m/s and
+  0.1 rad/s averaged over the hold. Measured between two stream frames, as for passes, hand tremor would empty it
+  every few frames.
+- **Buttons:** *Skip* only on the rear pass, *Next part* on close-ups (it ticks the part from 3 photos). *Finish*
+  opens the review; the review's *Finish* saves.
+- **No clip for the review.** The intro is a card with the step's title, what to do and "Tap to start now".
+
+## What alpha.5 built
+
+The corner guide as designed, in `CornerGuideView.swift` (a `Canvas` in a `TimelineView`, no assets), with these
+choices:
+
+- **Side views put the phone left of the bike**, at the pass's height, with a dashed sight line to what it should
+  see (hub, saddle, top tube, bottom bracket). The high pass adds a head under the phone. The low pass has no
+  crouching figure: the phone is low and tilted, and a crossed-out upside-down phone sits in the corner.
+- **The setup guide shows before *Start recording***, and the intro card stays under the expanded guide with the
+  full text.
+- **Replays** on a tap, when a new hint shows (*Hold still*, *Too close for focus*…), and when tracking comes back
+  (the guide hides while it's lost).
+- **Short screens:** the expanded drawing shrinks (up to 280 pt) so the intro card still fits; the caption keeps
+  both lines.
+- **VoiceOver:** the guide is one button labelled with the step's instruction. At a step change the app announces
+  it and skips the step's voice clip.
 
 ## Order of work
 
@@ -298,14 +334,13 @@ lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, a
 
 Each ships as its own alpha (`0.1.0-alpha.3`, …), so the owner can record between them.
 
-## Open questions for the owner
+## Decisions (owner, 2026-12-14)
 
-1. **The close-up parts:** the six above (two new: crankset, front brake), or fewer?
-2. **Drop the *Close-up* shutter?** With timed close-ups it's redundant; keeping it means one more button.
-3. **Pause saving during the 4 s intros?** Cleaner segments, but about 45 s of waiting over a recording.
-4. **Five photos per part, 0.6 s holds, a 0.4 m floor:** fine to start with, then tune on the next recording? (The
-   alpha.2 close-ups under 0.4 m look sharp.)
-5. **Corner guide drawings:** simple line drawings in code (recommended), or illustrated video loops?
+1. **Close-up parts:** all six above, including the new `crankset` and `front-brake`.
+2. **The *Close-up* shutter goes.** Timed close-ups replace it.
+3. **Saving pauses during the 4 s intros.**
+4. **Start with 5 photos per part, a 0.6 s hold and a 0.4 m floor**, then tune them on the next recording.
+5. **The corner guide is line drawings in code**, not video loops.
 
 ## Sources
 

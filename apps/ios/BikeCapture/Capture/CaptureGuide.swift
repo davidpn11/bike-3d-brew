@@ -1,4 +1,7 @@
-/// The manual capture checklist and the shots assigned to each checked pass.
+import Foundation
+
+/// The recording's fixed order: setup, five passes, six close-up parts, review. The guide knows the current segment,
+/// counts the frames saved in each and keeps the checklist, which stays the overview and the manual override.
 struct CaptureGuide {
     struct Item: Identifiable, Hashable {
         let id: String
@@ -6,27 +9,39 @@ struct CaptureGuide {
         let detail: String
     }
 
-    static let horseshoePath = "Start beside the rear wheel on one side, walk slowly around the front, finish beside the rear wheel on the other side."
+    enum Stage: Hashable {
+        case setup, segment(Item), review
+    }
+
     static let setupTip = "A trainer or stand can anchor the rear wheel. Crop the stand out after rebuilding. Expect less coverage behind the bike."
     static let shootingTip = "Shade or overcast light, bike ≥ 1 m from walls, front wheel straight."
-    static let passesDone = "All passes done. Do the close-ups, or tap Finish."
+    static let rhythm = "Take a step, stop, and wait for the tap. Then the next step."
+    static let closeUpMethod = "Hold the phone about half a metre from the part. A photo saves after you hold still; then move about 10 cm and hold again."
 
     static let passes = [
-        Item(id: "orbit-hub", title: "Pass 1 · hub height", detail: horseshoePath),
-        Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: horseshoePath),
-        Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: horseshoePath),
-        Item(id: "pass-low", title: "Low pass · crouch, look up at the underside",
-             detail: "Crouch and aim up at the down tube, bottom bracket and underside of the frame. Same horseshoe, slowly."),
-        Item(id: "pass-rear", title: "Rear pass · behind the bike, if the stand allows",
-             detail: "Stand behind the bike and cover the rear wheel, seat stays and saddle. Skip it if a stand or wall is in the way."),
+        Item(id: "orbit-hub", title: "Pass 1 · hub height",
+             detail: "Phone at hub height, level. Start beside the rear wheel, step around the front, finish beside the rear wheel on the other side."),
+        Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: "Phone at saddle height, level. Same walk around the front."),
+        Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: "Hold the phone above your head and tilt it down. Same walk."),
+        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height. Keep it upright and tilt the top toward you."),
+        Item(id: "pass-rear", title: "Pass 5 · rear, if the stand allows", detail: "Behind the bike: rear wheel, seat stays and saddle. Skip it if a stand or wall is in the way."),
     ]
 
+    /// Ordered so the walk stays short, starting on the drive side where the passes end.
     static let closeUps = [
-        Item(id: "fork-crown", title: "Fork crown", detail: "Head tube, crown and brake from both sides."),
-        Item(id: "dropouts", title: "Dropouts", detail: "Front and rear axles, thru-axle levers."),
-        Item(id: "derailleur", title: "Rear derailleur", detail: "Cassette, mech and chain line from the drive side."),
-        Item(id: "cockpit", title: "Cockpit", detail: "Bars, stem, levers and computer mount from above."),
+        Item(id: "derailleur", title: "Rear derailleur", detail: "Cassette, mech and chain line, from the drive side at hub height."),
+        Item(id: "crankset", title: "Crankset", detail: "Crank arm and chainring, from the drive side."),
+        Item(id: "cockpit", title: "Cockpit", detail: "Bars, stem and levers, from above."),
+        Item(id: "fork-crown", title: "Fork crown", detail: "Head tube and crown, from the front, then each side."),
+        Item(id: "front-brake", title: "Front brake", detail: "Rotor and caliper, from the brake side."),
+        Item(id: "dropouts", title: "Dropouts", detail: "Front and rear axles, low on each side."),
     ]
+
+    static let segments = passes + closeUps
+
+    /// Close-ups: a part ticks itself at `closeUpPhotos`; *Next part* ticks it from `closeUpMinimumPhotos`.
+    static let closeUpPhotos = 5
+    static let closeUpMinimumPhotos = 3
 
     static let reflectiveTips = [
         "Shiny paint or chrome: a light dulling or scanning spray (if the owner allows it) gives reconstruction texture to lock on to.",
@@ -38,46 +53,117 @@ struct CaptureGuide {
     /// a turntable spinning it would look like a moving scene and break tracking.
     static let turntableNote = "No turntable: the bike must stay still while you walk around it. Do not flip it between passes."
 
-    private var finishedPassShots: [String: Int] = [:]
-    private var closeUpPasses: [String: Int] = [:]
+    private(set) var stage = Stage.setup
+    // Seconds since the recording started, the clock of poses.json `time`.
+    private var started: [String: Double] = [:]
+    private var checked: [String: Double] = [:]
+    private var frames: [String: Int] = [:]
 
-    var completedPasses: Int { finishedPassShots.count }
-    var done: Int { completedPasses + closeUpPasses.count }
-    var total: Int { Self.passes.count + Self.closeUps.count }
-    private var nextPassIndex: Int? { Self.passes.firstIndex { !isDone($0) } }
-    var nextPass: Item? { nextPassIndex.map { Self.passes[$0] } }
-
-    func isDone(_ item: Item) -> Bool {
-        finishedPassShots[item.id] != nil || closeUpPasses[item.id] != nil
+    var current: Item? {
+        if case .segment(let item) = stage { item } else { nil }
     }
 
-    mutating func toggle(_ item: Item, totalShots: Int) {
-        if Self.passes.contains(item) {
-            if finishedPassShots.removeValue(forKey: item.id) == nil {
-                finishedPassShots[item.id] = unassignedShots(totalShots: totalShots)
-            }
-        } else if closeUpPasses.removeValue(forKey: item.id) == nil {
-            closeUpPasses[item.id] = (nextPassIndex ?? Self.passes.count) + 1
-        }
+    var isCloseUp: Bool { current.map(Self.closeUps.contains) ?? false }
+    var completedPasses: Int { Self.passes.filter(isDone).count }
+    var done: Int { checked.count }
+    var total: Int { Self.segments.count }
+
+    func isDone(_ item: Item) -> Bool { checked[item.id] != nil }
+    func frames(for item: Item) -> Int { frames[item.id, default: 0] }
+
+    /// Start recording, or carry on from the review: the first segment not done.
+    mutating func start(at time: Double) {
+        stage = .setup
+        advance(at: time)
     }
 
-    func shotCount(for item: Item, totalShots: Int) -> Int? {
-        if item == nextPass { return unassignedShots(totalShots: totalShots) }
-        return finishedPassShots[item.id]
+    /// Ticks or unticks an item. Ticking the current segment moves on, and returns true.
+    @discardableResult
+    mutating func toggle(_ item: Item, at time: Double) -> Bool {
+        if checked.removeValue(forKey: item.id) != nil { return false }
+        checked[item.id] = time
+        guard item == current else { return false }
+        advance(at: time)
+        return true
     }
+
+    /// *Next part* or *Skip*: moves on. A close-up with enough photos is ticked; a pass is not.
+    mutating func next(at time: Double) {
+        guard let item = current else { return }
+        if Self.closeUps.contains(item), frames(for: item) >= Self.closeUpMinimumPhotos { checked[item.id] = time }
+        advance(at: time)
+    }
+
+    /// Counts a frame saved in `item`. Returns true when it was the close-up's last photo: the part is ticked and the guide moved on.
+    mutating func recordFrame(in item: Item, at time: Double) -> Bool {
+        frames[item.id, default: 0] += 1
+        guard item == current, Self.closeUps.contains(item), frames(for: item) >= Self.closeUpPhotos, !isDone(item) else { return false }
+        checked[item.id] = time
+        advance(at: time)
+        return true
+    }
+
+    mutating func review() { stage = .review }
+
+    /// From the review: record a gap again.
+    mutating func goBack(to item: Item, at time: Double) { begin(item, at: time) }
 
     var checklist: [BikeRecord.ChecklistItem] {
-        let passes = Self.passes.enumerated().map { index, item in
-            BikeRecord.ChecklistItem(id: item.id, label: item.title, done: isDone(item), pass: isDone(item) ? index + 1 : nil)
+        Self.segments.enumerated().map { index, item in
+            let pass = index < Self.passes.count
+            return BikeRecord.ChecklistItem(id: item.id, label: item.title, done: isDone(item), pass: pass && isDone(item) ? index + 1 : nil,
+                                            kind: pass ? "pass" : "closeUp", startedAt: started[item.id], checkedAt: checked[item.id],
+                                            frames: frames[item.id])
         }
-        let closeUps = Self.closeUps.map { item in
-            BikeRecord.ChecklistItem(id: item.id, label: item.title, done: isDone(item), pass: closeUpPasses[item.id])
-        }
-        return passes + closeUps
     }
 
-    private func unassignedShots(totalShots: Int) -> Int {
-        // Unchecking a pass releases its shots back to the running count.
-        max(0, totalShots - finishedPassShots.values.reduce(0, +))
+    private mutating func advance(at time: Double) {
+        let after = current.flatMap { Self.segments.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        if let next = Self.segments[after...].first(where: { !isDone($0) }) {
+            begin(next, at: time)
+        } else {
+            stage = .review
+        }
     }
+
+    private mutating func begin(_ item: Item, at time: Double) {
+        stage = .segment(item)
+        if started[item.id] == nil { started[item.id] = time }
+    }
+}
+
+/// Close-ups: a photo once the phone has held still for `seconds` inside the band where the lens focuses.
+struct CloseUpHold {
+    /// alpha.0's soft close-ups were at 0.2–0.35 m; over 0.7 m a frame is another pass frame.
+    static let range: ClosedRange<Float> = 0.4...0.7
+    static let seconds = 0.6
+
+    enum State: Equatable {
+        case tooClose, tooFar
+        /// 0 to 1; the photo is due at 1.
+        case holding(Double)
+    }
+
+    private var anchor: FrameSelection?
+
+    /// `distance` is the LiDAR median at the image centre; nil (glossy parts give no depth) counts as in range.
+    mutating func update(_ frame: FrameSelection, distance: Float?) -> State {
+        if let distance, distance < Self.range.lowerBound {
+            anchor = nil
+            return .tooClose
+        }
+        if let distance, distance > Self.range.upperBound {
+            anchor = nil
+            return .tooFar
+        }
+        // Today's steadiness thresholds, averaged over the hold: hand tremor between two stream frames doesn't empty the ring, drifting does.
+        if let anchor, frame.distance(from: anchor) <= FrameSelection.steadyMetersPerSecond * Float(Self.seconds),
+           frame.angle(from: anchor) <= FrameSelection.steadyRadiansPerSecond * Float(Self.seconds) {
+            return .holding(min(1, (frame.time - anchor.time) / Self.seconds))
+        }
+        anchor = frame
+        return .holding(0)
+    }
+
+    mutating func reset() { anchor = nil }
 }
