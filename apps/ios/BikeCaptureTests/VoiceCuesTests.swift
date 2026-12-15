@@ -1,4 +1,5 @@
 import AVFAudio
+import SwiftUI
 import XCTest
 @testable import BikeCapture
 
@@ -39,6 +40,28 @@ final class VoiceCuesTests: XCTestCase {
             let url = try XCTUnwrap(Bundle.main.url(forResource: clip.rawValue, withExtension: "m4a", subdirectory: "Voice"))
             let player = try AVAudioPlayer(contentsOf: url)
             XCTAssertGreaterThan(player.duration, 0, clip.rawValue)
+        }
+    }
+
+    func testEverySegmentHasAGuideACaptionAndAVoiceClip() throws {
+        for item in CaptureGuide.segments {
+            let guide = try XCTUnwrap(CornerGuide.step(.segment(item)), item.id)
+            XCTAssertEqual(guide.caption.split(separator: "\n").count, 2, item.id)
+            XCTAssertTrue(guide.label.hasPrefix(item.title), item.id)
+            XCTAssertNotNil(VoiceCues.Clip.step(item), item.id)
+            XCTAssertEqual(guide.move == .plus, !guide.parts.isEmpty, "close-ups highlight their part: \(item.id)")
+        }
+        XCTAssertEqual(CornerGuide.step(.setup)?.move, .horseshoe)
+        XCTAssertNil(CornerGuide.step(.review))
+    }
+
+    @MainActor
+    func testEveryGuideDraws() throws {
+        for stage in [CaptureGuide.Stage.setup] + CaptureGuide.segments.map({ .segment($0) }) {
+            let guide = try XCTUnwrap(CornerGuide.step(stage))
+            let renderer = ImageRenderer(content: CornerGuideView(guide: guide))
+            let image = try XCTUnwrap(renderer.uiImage, guide.caption)
+            XCTAssertGreaterThan(image.size.width, 112, guide.caption)
         }
     }
 }
