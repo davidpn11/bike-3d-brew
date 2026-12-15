@@ -25,6 +25,10 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     private(set) var exposureLocked = false
     private(set) var feedback: String?
     private(set) var error: String?
+    /// The first seconds of a segment: its clip plays and saving waits.
+    private(set) var inIntro = false
+    /// Close-ups: how far the hold before the next photo is, 0 to 1.
+    private(set) var holdProgress: Double = 0
 
     @ObservationIgnored private var samples: [PosesFile.Sample] = []
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
@@ -34,13 +38,14 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     @ObservationIgnored private var previousFrame: FrameSelection?
     @ObservationIgnored private var lastStorageCheck: TimeInterval?
     @ObservationIgnored private var hasTracked = false
-    @ObservationIgnored private var closeUpWarnedAt: TimeInterval?
     @ObservationIgnored private var exposureTask: Task<Void, Never>?
-    @ObservationIgnored private var shutterRequested = false
+    @ObservationIgnored private var introTask: Task<Void, Never>?
+    @ObservationIgnored private var hold = CloseUpHold()
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var previousIdleTimer: Bool?
     @ObservationIgnored private var voice = CaptureSpeech()
     @ObservationIgnored private let haptic = UIImpactFeedbackGenerator(style: .light)
+    @ObservationIgnored private let success = UINotificationFeedbackGenerator()
     private let logger = Logger(subsystem: "com.bike3dbrew.capture", category: "capture")
 
     init(record: BikeRecord) {
@@ -84,8 +89,9 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         UIApplication.shared.isIdleTimerDisabled = true
         lockExposureSoon()
         voice.activate()
-        voice.play(.start, followedBy: VoiceCues.Clip.pass(guide.nextPass))
         logger.info("Recording started")
+        guide.start(at: 0)
+        beginSegment(lead: .start)
     }
 
     func setVoiceEnabled(_ enabled: Bool) {
@@ -94,23 +100,41 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     }
 
     func toggleChecklistItem(_ item: CaptureGuide.Item) {
-        let previousPass = guide.nextPass
-        let time = phase == .recording ? max(0, ProcessInfo.processInfo.systemUptime - startedAt) : 0
-        guide.toggle(item, totalShots: shotCount, at: time)
-        let done = guide.isDone(item)
-        let frames = done ? guide.shotCount(for: item, totalShots: shotCount) ?? 0 : 0
-        logger.info("Check \(item.id, privacy: .public) checked=\(done) t=\(time, format: .fixed(precision: 1)) frames=\(frames) total=\(self.shotCount)")
-        guard CaptureGuide.passes.contains(item), phase == .recording else { return }
-        if done {
-            voice.play(.passDone, followedBy: previousPass != guide.nextPass ? .pass(guide.nextPass) : nil)
-        } else if previousPass != guide.nextPass {
-            voice.play(.pass(guide.nextPass))
-        }
+        let time = recordingTime
+        let advanced = guide.toggle(item, at: time)
+        logTick(item, at: time)
+        guard advanced, phase == .recording else { return }
+        success.notificationOccurred(.success)
+        moveOn(from: item, ticked: true)
     }
 
-    func shutter() {
-        guard phase == .recording, trackingNormal, hasDepth else { return }
-        shutterRequested = true
+    /// *Next part*, or *Skip* on the rear pass.
+    func next() {
+        guard phase == .recording, let previous = guide.current else { return }
+        let time = recordingTime
+        guide.next(at: time)
+        logTick(previous, at: time)
+        moveOn(from: previous, ticked: guide.isDone(previous))
+    }
+
+    /// *Finish* during a segment shows the review first.
+    func review() {
+        guard phase == .recording else { return }
+        guide.review()
+        endIntro()
+        resetHold()
+        feedback = nil
+    }
+
+    func goBack(to item: CaptureGuide.Item) {
+        guard phase == .recording else { return }
+        guide.goBack(to: item, at: recordingTime)
+        beginSegment(lead: nil)
+    }
+
+    /// A tap on the intro starts saving before its 4 s are up.
+    func startNow() {
+        endIntro()
     }
 
     func toggleDiagnostics() {
@@ -118,7 +142,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     }
 
     var diagnosticLine: String {
-        "\(shotCount) frames · \(guide.completedPasses) manual passes · \(tracking) · LiDAR \(hasDepth ? "ready" : "waiting")\(exposureLocked ? " · Exposure locked" : "")"
+        "\(shotCount) frames · \(guide.completedPasses) passes done · \(tracking) · LiDAR \(hasDepth ? "ready" : "waiting")\(exposureLocked ? " · Exposure locked" : "")"
     }
 
     func tick() async {
@@ -142,6 +166,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         error = nil
         session.pause()
         releaseExposure()
+        endIntro()
         if wasRecording { voice.play(.stop) }
         logger.info("Recording ended cancelled=\(cancelled) frames=\(self.shotCount)")
         await pendingWrite?.value
@@ -154,7 +179,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         do {
             let folder = library.folder(for: record.id)
             let manifest = BundleExporter.manifest(for: saved, hasModel: false, hasPoses: true)
-            let poses = PosesFile(samples: guide.tagged(samples))
+            let poses = PosesFile(samples: samples)
             try await Task.detached(priority: .userInitiated) {
                 try poses.write(to: folder.appending(path: "poses.json"))
                 try manifest.write(to: folder)
@@ -177,6 +202,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     func close() {
         session.pause()
         releaseExposure()
+        endIntro()
         session.delegate = nil
         voice.deactivate()
         if let previousIdleTimer {
@@ -220,11 +246,36 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         let previous = previousFrame
         previousFrame = normal ? current : nil
 
-        let manual = shutterRequested
-        guard let depth, let confidence, pendingWrite == nil,
-              manual || (lastAttempt.map { current.time - $0 >= 0.5 } ?? true),
-              current.shouldSave(after: lastSaved, trackingNormal: normal, hasDepth: depthReady, shutter: manual) else { return }
-        if !manual, !(previous.map(current.isSteady) ?? false) {
+        // Saving waits during intros and the review.
+        guard let segment = guide.current, !inIntro, let depth, let confidence, pendingWrite == nil,
+              lastAttempt.map({ current.time - $0 >= 0.5 }) ?? true else { return }
+        let closeUp = guide.isCloseUp
+        guard current.shouldSave(after: lastSaved, trackingNormal: normal, hasDepth: depthReady) else {
+            if closeUp {
+                resetHold()
+                if normal, depthReady, guide.frames(for: segment) > 0 { setFeedback("Move the phone about 10 cm, keep the part centred") }
+            }
+            return
+        }
+        if closeUp {
+            // No "Hold still", "Move back" or "Keep the bike in view" here: the ring shows the hold, and small glossy parts give no depth.
+            switch hold.update(current, distance: RecordingFrameWriter.centerDepth(depth, confidence: confidence)) {
+            case .tooClose:
+                setHold(0)
+                setFeedback("Too close for focus, step back")
+                voice.play(.tooCloseForFocus)
+                return
+            case .tooFar:
+                setHold(0)
+                setFeedback("Move closer, about half a metre")
+                voice.play(.moveCloser)
+                return
+            case .holding(let progress):
+                setHold(progress)
+                setFeedback(nil)
+                guard progress >= 1 else { return }
+            }
+        } else if !(previous.map(current.isSteady) ?? false) {
             // A photo is due but the phone is moving. Ask for the step-and-pause rhythm once none has been saved for a while.
             if current.time - (lastSaved?.time ?? startedAt) > 2 {
                 feedback = "Hold still for each photo"
@@ -232,26 +283,9 @@ final class RecordingSession: NSObject, ARSessionDelegate {
             }
             return
         }
-        if manual {
-            let decision = CloseUpCheck.decide(distance: RecordingFrameWriter.centerDepth(depth, confidence: confidence),
-                                               warnedAt: closeUpWarnedAt, now: current.time)
-            if decision == .warn {
-                shutterRequested = false
-                closeUpWarnedAt = current.time
-                feedback = "Too close for focus, step back"
-                voice.play(.tooCloseForFocus)
-                return
-            }
-            closeUpWarnedAt = nil
-        }
         lastAttempt = current.time
-        shutterRequested = false
         let number = samples.count + 1
         let time = max(0, frame.timestamp - startedAt)
-        let movingFast = previous.map { previous in
-            let dt = Float(current.time - previous.time)
-            return dt > 0 && (current.angle(from: previous) / dt > 1.1 || current.distance(from: previous) / dt > 1.6)
-        } ?? false
 
         pendingWrite = Task {
             defer { pendingWrite = nil }
@@ -262,28 +296,87 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 let source = still ?? frame
                 let (sourceDepth, sourceConfidence) = still?.sceneDepth.flatMap { d in d.confidenceMap.map { (d, $0) } } ?? (depth, confidence)
                 let highRes = still.map { CVPixelBufferGetWidth($0.capturedImage) > CVPixelBufferGetWidth(frame.capturedImage) } ?? false
-                if manual || number == 1 || still == nil {
-                    logger.info("Frame \(number) still=\(still != nil) highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))")
+                if closeUp || number == 1 || still == nil {
+                    logger.info("Frame \(number) \(segment.id, privacy: .public) still=\(still != nil) highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))")
                 }
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try RecordingFrameWriter.write(source, depth: sourceDepth, confidence: sourceConfidence, to: folder, sample: number, time: time, highRes: highRes)
+                    try RecordingFrameWriter.write(source, depth: sourceDepth, confidence: sourceConfidence, to: folder, sample: number, time: time,
+                                                   highRes: highRes, segment: segment.id, closeUp: closeUp)
                 }.value
                 samples.append(result.sample)
                 shotCount = samples.count
                 lastSaved = current
-                if manual { logger.info("Close-up saved frame=\(number)") }
+                let partDone = guide.recordFrame(in: segment, at: time)
                 guard phase == .recording else { return }
                 error = nil
                 // A tap per photo: the cue to take the next step.
                 haptic.impactOccurred()
-                if manual { voice.play(.closeUpSaved) }
-                updateGuidance(movingFast: movingFast, distance: result.distance)
+                if partDone {
+                    logTick(segment, at: time)
+                    success.notificationOccurred(.success)
+                    moveOn(from: segment, ticked: true)
+                } else if !closeUp {
+                    updateGuidance(distance: result.distance)
+                }
             } catch {
                 let message = error.localizedDescription
                 logger.error("Frame write failed: \(message, privacy: .public)")
                 self.error = "Could not save frame: \(message)"
             }
         }
+    }
+
+    private var recordingTime: Double {
+        phase == .recording ? max(0, ProcessInfo.processInfo.systemUptime - startedAt) : 0
+    }
+
+    /// Voice for the move: "Passes done…" into the close-ups, "Pass done." or "Done." after a tick, then the new segment's clip.
+    private func moveOn(from previous: CaptureGuide.Item, ticked: Bool) {
+        let fromPass = CaptureGuide.passes.contains(previous)
+        let lead: VoiceCues.Clip? = fromPass && guide.isCloseUp ? .allPassesDone : ticked ? (fromPass ? .passDone : .partDone) : nil
+        beginSegment(lead: lead)
+    }
+
+    private func beginSegment(lead: VoiceCues.Clip?) {
+        endIntro()
+        resetHold()
+        feedback = nil
+        let step = VoiceCues.Clip.step(guide.current)
+        if let clip = lead ?? step { voice.play(clip, followedBy: lead == nil ? nil : step) }
+        guard let item = guide.current else { return }
+        logger.info("Segment \(item.id, privacy: .public) t=\(self.recordingTime, format: .fixed(precision: 1))")
+        // Nothing saves while the intro plays, so every segment starts on a clean frame.
+        inIntro = true
+        introTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            inIntro = false
+        }
+    }
+
+    private func endIntro() {
+        introTask?.cancel()
+        introTask = nil
+        inIntro = false
+    }
+
+    private func resetHold() {
+        hold.reset()
+        setHold(0)
+    }
+
+    private func setHold(_ progress: Double) {
+        // Tenths are enough for the ring and redraw the view less often.
+        let rounded = (progress * 10).rounded(.down) / 10
+        if holdProgress != rounded { holdProgress = rounded }
+    }
+
+    private func setFeedback(_ text: String?) {
+        if feedback != text { feedback = text }
+    }
+
+    private func logTick(_ item: CaptureGuide.Item, at time: Double) {
+        logger.info("Check \(item.id, privacy: .public) checked=\(self.guide.isDone(item)) t=\(time, format: .fixed(precision: 1)) frames=\(self.guide.frames(for: item))")
     }
 
     /// Glossy paint changed 2.8-3.9x in brightness between views under auto exposure. Let it settle for a second, then hold
@@ -339,26 +432,22 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         logger.info("Tracking: \(message, privacy: .public)")
         if !normal {
             hasDepth = false
-            shutterRequested = false
             feedback = nil
         }
         if phase == .recording {
-            if wasNormal && !normal { voice.play(.trackingLost) }
+            if wasNormal && !normal { voice.play(guide.isCloseUp ? .trackingLostCloseUp : .trackingLost) }
             if normal && hasTracked && !wasNormal { voice.play(.trackingBack) }
             if normal { hasTracked = true }
         }
     }
 
-    private func updateGuidance(movingFast: Bool, distance: Float?) {
+    private func updateGuidance(distance: Float?) {
         guard trackingNormal else { return }
-        switch (movingFast, distance) {
-        case (true, _): feedback = "Slow down"; voice.play(.slowDown)
-        case (false, let meters?) where meters < 0.4: feedback = "Move back"; voice.play(.moveBack)
-        case (false, let meters?) where meters > 3.8: feedback = "Move closer"; voice.play(.moveCloser)
-        case (false, nil): feedback = "Keep the bike in view"; voice.play(.keepInView)
-        default:
-            // Keep the close-up warning on screen for a few seconds.
-            if closeUpWarnedAt.map({ ProcessInfo.processInfo.systemUptime - $0 > 3 }) ?? true { feedback = nil }
+        switch distance {
+        case let meters? where meters < CloseUpHold.range.lowerBound: feedback = "Move back"; voice.play(.moveBack)
+        case let meters? where meters > 3.8: feedback = "Move closer"; voice.play(.moveCloser)
+        case nil: feedback = "Keep the bike in view"; voice.play(.keepInView)
+        default: feedback = nil
         }
     }
 

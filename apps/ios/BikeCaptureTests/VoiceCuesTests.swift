@@ -5,28 +5,32 @@ import XCTest
 final class VoiceCuesTests: XCTestCase {
     func testSameClipHasSixSecondCooldown() {
         var cues = VoiceCues()
-        XCTAssertTrue(cues.canPlay(.slowDown, at: 1, current: nil))
-        cues.markPlayed(.slowDown, at: 1)
-        XCTAssertFalse(cues.canPlay(.slowDown, at: 6.99, current: nil))
-        XCTAssertTrue(cues.canPlay(.slowDown, at: 7, current: nil))
+        XCTAssertTrue(cues.canPlay(.holdStill, at: 1, current: nil))
+        cues.markPlayed(.holdStill, at: 1)
+        XCTAssertFalse(cues.canPlay(.holdStill, at: 6.99, current: nil))
+        XCTAssertTrue(cues.canPlay(.holdStill, at: 7, current: nil))
         XCTAssertTrue(cues.canPlay(.moveBack, at: 2, current: nil))
     }
 
     func testOnlyHigherPriorityClipsCanInterrupt() {
         let cues = VoiceCues()
-        XCTAssertFalse(cues.canPlay(.moveBack, at: 0, current: .slowDown))
-        XCTAssertFalse(cues.canPlay(.slowDown, at: 0, current: .passHub))
+        XCTAssertFalse(cues.canPlay(.moveBack, at: 0, current: .holdStill))
+        XCTAssertFalse(cues.canPlay(.holdStill, at: 0, current: .passHub))
+        XCTAssertTrue(cues.canPlay(.trackingLostCloseUp, at: 0, current: .partCockpit))
         XCTAssertTrue(cues.canPlay(.trackingLost, at: 0, current: .passHub))
         XCTAssertTrue(cues.canPlay(.stop, at: 0, current: .trackingLost))
         XCTAssertFalse(cues.canPlay(.trackingBack, at: 0, current: .stop))
     }
 
-    func testTooCloseWarningIsLowPriorityAndNewPassClipsMatchPassCues() {
+    func testTooCloseWarningIsLowPriorityAndEverySegmentHasItsOwnClip() {
         let cues = VoiceCues()
-        XCTAssertFalse(cues.canPlay(.tooCloseForFocus, at: 0, current: .passLow))
-        XCTAssertTrue(cues.canPlay(.passRear, at: 0, current: .tooCloseForFocus))
-        XCTAssertEqual(VoiceCues.Clip.pass(CaptureGuide.passes[3]), .passLow)
-        XCTAssertEqual(VoiceCues.Clip.pass(CaptureGuide.passes[4]), .passRear)
+        XCTAssertFalse(cues.canPlay(.tooCloseForFocus, at: 0, current: .partCrankset))
+        XCTAssertTrue(cues.canPlay(.partCrankset, at: 0, current: .tooCloseForFocus))
+        let clips = CaptureGuide.segments.compactMap(VoiceCues.Clip.step)
+        XCTAssertEqual(clips.count, CaptureGuide.segments.count)
+        XCTAssertEqual(Set(clips).count, clips.count)
+        XCTAssertEqual(VoiceCues.Clip.step(CaptureGuide.passes[3]), .passLow)
+        XCTAssertNil(VoiceCues.Clip.step(nil))
     }
 
     @MainActor

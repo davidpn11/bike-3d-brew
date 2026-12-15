@@ -22,9 +22,14 @@ struct CaptureScreen: View {
             CameraPreview(session: model.session)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+            if model.phase == .recording, model.guide.isCloseUp, !model.inIntro { reticle }
             VStack {
                 topBar
-                if showChecklist { checklist }
+                if model.guide.stage == .review {
+                    review
+                } else if showChecklist {
+                    checklist
+                }
                 Spacer(minLength: 8)
                 if let message = model.error {
                     hint(message)
@@ -113,11 +118,11 @@ struct CaptureScreen: View {
                 Text("Passes").font(.headline).padding(.top, 4)
                 Label(CaptureGuide.setupTip, systemImage: "lightbulb").font(.caption)
                 ForEach(CaptureGuide.passes) { item in
-                    row(item, shots: model.guide.shotCount(for: item, totalShots: model.shotCount))
+                    row(item, shots: model.guide.frames(for: item))
                 }
                 Text("Close-ups").font(.headline).padding(.top, 4)
                 ForEach(CaptureGuide.closeUps) { item in
-                    row(item)
+                    row(item, shots: model.guide.frames(for: item))
                 }
                 Text("Reflective paint").font(.headline).padding(.top, 4)
                 ForEach(CaptureGuide.reflectiveTips + [CaptureGuide.turntableNote], id: \.self) { tip in
@@ -144,7 +149,7 @@ struct CaptureScreen: View {
                     Text(item.detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let shots { Text("\(shots) frames").font(.caption.monospacedDigit()) }
+                if let shots { Text(shots == 1 ? "1 frame" : "\(shots) frames").font(.caption.monospacedDigit()) }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -157,26 +162,122 @@ struct CaptureScreen: View {
         model.phase == .ready || model.phase == .recording
     }
 
+    /// The close-up target: the ring fills while the phone holds still, and the photo saves when it closes.
+    private var reticle: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.4), lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: model.holdProgress)
+                .stroke(.green, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: "plus").font(.title2).foregroundStyle(.white)
+        }
+        .frame(width: 96, height: 96)
+        .animation(.linear(duration: 0.1), value: model.holdProgress)
+        .allowsHitTesting(false)
+        .accessibilityElement()
+        .accessibilityLabel("Hold still on the part")
+        .accessibilityValue("\(Int(model.holdProgress * 100)) percent")
+    }
+
+    private var review: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Review").font(.headline)
+                Text("Record any part in orange again, or tap Finish.").font(.caption)
+                ForEach(CaptureGuide.segments) { item in
+                    let done = model.guide.isDone(item)
+                    HStack {
+                        Image(systemName: done ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .foregroundStyle(done ? Color.green : Color.orange)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading) {
+                            Text(item.title).font(.subheadline.weight(.semibold))
+                            Text(count(item)).font(.caption.monospacedDigit())
+                        }
+                        Spacer()
+                        if !done {
+                            Button("Go back") { model.goBack(to: item) }
+                                .buttonStyle(.bordered)
+                                .accessibilityLabel("Go back to \(item.title)")
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(done ? "Done" : "Missing")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+        }
+        .frame(maxHeight: 420)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func count(_ item: CaptureGuide.Item) -> String {
+        let frames = model.guide.frames(for: item)
+        return CaptureGuide.closeUps.contains(item) ? "\(frames) of \(CaptureGuide.closeUpPhotos) photos" : frames == 1 ? "1 frame" : "\(frames) frames"
+    }
+
+    /// "Close-up 2 of 6 · Crankset", or the pass title.
+    private func heading(_ item: CaptureGuide.Item) -> String {
+        guard let index = CaptureGuide.closeUps.firstIndex(of: item) else { return item.title }
+        return "Close-up \(index + 1) of \(CaptureGuide.closeUps.count) · \(item.title)"
+    }
+
+    private func intro(_ item: CaptureGuide.Item) -> some View {
+        let closeUp = CaptureGuide.closeUps.contains(item)
+        return Button { model.startNow() } label: {
+            VStack(spacing: 6) {
+                Text(heading(item)).font(.title3.weight(.semibold))
+                Text(item.detail).font(.callout)
+                if closeUp || item == CaptureGuide.passes.first {
+                    Text(closeUp ? CaptureGuide.closeUpMethod : CaptureGuide.rhythm).font(.callout)
+                }
+                Text("Starts in a moment. Tap to start now.").font(.footnote).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .padding(16)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Starts saving photos now")
+    }
+
     @ViewBuilder
     private var controls: some View {
         switch model.phase {
         case .ready:
-            hint("Fit the whole bike in view. Start beside the rear wheel.")
+            hint("Fit the whole bike in view. Start beside the rear wheel. \(CaptureGuide.rhythm)")
             bigButton("Start recording") { model.start() }
                 .disabled(model.error != nil)
         case .recording:
             VStack(spacing: 10) {
-                hint(model.guide.nextPass?.detail ?? CaptureGuide.passesDone)
-                if let pass = model.guide.nextPass {
-                    bigButton("✓ \(pass.title) done") { model.toggleChecklistItem(pass) }
-                }
-                HStack(spacing: 16) {
-                    Button { model.shutter() } label: {
-                        Label("Close-up", systemImage: "camera")
+                switch model.guide.stage {
+                case .segment(let item) where model.inIntro:
+                    intro(item)
+                    bigButton("Finish") { model.review() }
+                case .segment(let item) where model.guide.isCloseUp:
+                    hint("\(heading(item)) · \(min(model.guide.frames(for: item), CaptureGuide.closeUpPhotos)) of \(CaptureGuide.closeUpPhotos)\n\(item.detail)")
+                    HStack(spacing: 16) {
+                        Button("Next part") { model.next() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                        bigButton("Finish") { model.review() }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!model.trackingNormal || !model.hasDepth)
+                case .segment(let item):
+                    hint(item.detail)
+                    bigButton("✓ \(item.title) done") { model.toggleChecklistItem(item) }
+                    HStack(spacing: 16) {
+                        if item == CaptureGuide.passes.last {
+                            Button("Skip") { model.next() }
+                                .buttonStyle(.bordered)
+                                .controlSize(.large)
+                        }
+                        bigButton("Finish") { model.review() }
+                    }
+                case .setup, .review:
                     bigButton("Finish") {
                         if model.shotCount < 20 { confirmFewFrames = true }
                         else { end(cancelled: false) }

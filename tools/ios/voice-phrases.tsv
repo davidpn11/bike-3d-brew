@@ -1,19 +1,25 @@
-start	Recording started.
+start	Recording started. Take a step, stop, and wait for the tap. Then the next step.
 stop	Recording stopped.
-passHub	First pass, hub height. Walk slowly around the front.
-passSaddle	Second pass, saddle height. Walk slowly around the front.
-passTop	Third pass, hold the phone high and look down.
-passLow	Low pass. Crouch and look up at the underside.
-passRear	Rear pass. Go behind the bike, if the stand allows.
-slowDown	Slow down.
+passHub	Pass one. Phone at hub height, level.
+passSaddle	Pass two. Phone at saddle height, level.
+passTop	Pass three. Hold the phone above your head and tilt it down.
+passLow	Pass four. Crouch, phone at knee height. Keep it upright and tilt the top toward you.
+passRear	Last pass. Behind the bike, if the stand allows.
+partDerailleur	Close-up one. The rear derailleur and cassette.
+partCrankset	Close-up two. The crankset and chainring.
+partCockpit	Close-up three. The bars and stem, from above.
+partForkCrown	Close-up four. The fork crown, from the front.
+partFrontBrake	Close-up five. The front rotor and caliper.
+partDropouts	Last close-up. The axles, low on each side.
 holdStill	Hold still for each photo.
 moveCloser	Move closer.
 moveBack	Move back.
 tooCloseForFocus	Too close for focus. Step back.
 keepInView	Keep the bike in view.
 trackingLost	Tracking lost. Hold still.
+trackingLostCloseUp	Tracking lost. Step back so more of the bike shows.
 trackingBack	Tracking back.
-closeUpSaved	Close-up saved.
 passDone	Pass done.
-allPassesDone	All passes done. Do the close-ups, or finish.
+partDone	Done.
+allPassesDone	Passes done. Now the close-ups. Hold the phone half a metre from each part, and hold still for each photo.
 lowStorage	Low storage.

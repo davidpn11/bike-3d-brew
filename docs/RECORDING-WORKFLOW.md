@@ -132,7 +132,7 @@ stays short, starting on the drive side where the passes end:
 
 **Distance 0.4–0.7 m** (LiDAR median at the image centre). The 0.4 m floor comes from alpha.0's video frames (the
 soft ones were cockpit close-ups at 0.2–0.35 m); alpha.2's photos under 0.4 m look sharp, so the floor may come down
-after a check on those frames (open question 4). Over 0.7 m it's another pass frame. At this distance
+after a check on those frames (decision 4). Over 0.7 m it's another pass frame. At this distance
 the rest of the bike stays in view, which keeps tracking; Scaniverse's advice is the same: *"Avoid capturing only
 tight close-ups without wider references."*
 
@@ -150,7 +150,7 @@ the next part's intro starts. *Next part* ends early (the part stays unticked if
 
 **What the app shows:** the corner guide (the part highlighted on a bike outline, the plus pattern), the
 reticle and ring in the centre, and the hint "Close-up 2 of 6 · Crankset · 3 of 5". Buttons: *Next part* and
-*Finish*. The separate *Close-up* shutter goes (open question 2).
+*Finish*. The separate *Close-up* shutter goes (decision 2).
 
 ### Review
 
@@ -292,6 +292,23 @@ lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, a
   releases them to the next tick, whose `startedAt` is the latest tick still standing. Holding the phone near a part,
   letting the automatic frames fire and ticking the part (what the owner did in alpha.2) now tags those frames with
   the part. The [ARCHITECTURE](ARCHITECTURE.md) bundle table has the fields.
+- **From app 0.1.0-alpha.4** a frame gets the segment it was saved in, when it is saved (so an interrupted recording
+  keeps it too). `startedAt` is when the segment first started and `frames` counts the frames saved in it.
+
+## What alpha.4 built
+
+The flow above, with these differences found while building it:
+
+- **The step-and-pause rhythm is in the start clip** ("Recording started. Take a step, stop…"), not a clip of its own.
+- **"Done." then the next part's clip** ("Close-up three. The bars and stem, from above.") instead of one clip per
+  pair of parts.
+- **The ring measures drift from where the hold began**: within 6 cm and 3.4° over the 0.6 s, today's 0.1 m/s and
+  0.1 rad/s averaged over the hold. Measured between two stream frames, as for passes, hand tremor would empty it
+  every few frames.
+- **Buttons:** *Skip* only on the rear pass, *Next part* on close-ups (it ticks the part from 3 photos). *Finish*
+  opens the review; the review's *Finish* saves.
+- **No clip for the review.** The intro is a card (the step's title, what to do, "Tap to start now") until the
+  corner guide lands.
 
 ## Order of work
 
