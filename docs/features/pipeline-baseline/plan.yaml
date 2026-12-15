@@ -22,7 +22,7 @@ tasks:
     wave: 1
     agent: general-purpose
     tier: deep
-    status: in_progress
+    status: completed   # cameras: 50 re-posed, 14 dropped; overlap of the re-posed close-ups 0.60 to 0.79 (scorecard, checked by the planner). v25.glb looks almost the same as v2.4: the suspect photos carry 3 to 6% of the paint at the front end
     dependencies: []
     context_files:
       - docs/features/pipeline-baseline/investigation-model-pipeline.md
@@ -88,7 +88,7 @@ tasks:
     wave: 2
     agent: claude-quality-engineer
     tier: standard
-    status: pending
+    status: in_progress   # v2.5 is the repaint with corrected cameras and a shared focal of 2938 px (v26.glb), done by the planner on claude/hook-v2-5 after the helpers hit the usage limit
     dependencies: [task_001]
     context_files:
       - "git diff origin/claude/hook-v2-photo..origin/claude/hook-v2-4"
@@ -106,7 +106,7 @@ tasks:
     wave: 2
     agent: claude-docs-engineer
     tier: standard
-    status: pending
+    status: completed   # written by the planner after the helpers hit the usage limit: PIPELINE.md, RECORDING-WORKFLOW.md, the roadmap and the investigation's follow-up section on the baseline branch; the v2.5 pages on claude/hook-v2-5
     dependencies: [task_001, task_002, task_003]
     context_files:
       - docs/CAPTURE-QUALITY.md (the v9 section as the pattern)
@@ -116,6 +116,25 @@ tasks:
     verification:
       - bun run docs:build
     estimated_effort: small
+
+  - id: task_006
+    title: Did the front end move during the alpha.2 recording
+    slice: hook-v2-5
+    description: |
+      task_001 found the left bar twice in the mesh and close-ups where frame and front end disagree on one camera. Test whether
+      the bars turned partway through the recording, when and by how much. It decides the advice for the next recording.
+    wave: 2
+    agent: general-purpose
+    tier: deep
+    status: completed   # no: the steering angle stays within 1.23 degrees over the recording; the helper died on the usage limit and the planner finished the analysis from its saved outputs
+    dependencies: [task_001]
+    context_files:
+      - ~/Downloads/bombtrack-build/alpha2/work/run-refined/REPORT.md
+    acceptance_criteria:
+      - a yes or no with the photo index, the angle and the confidence, or what would settle it
+    verification:
+      - the planner reads the evidence table
+    estimated_effort: medium
 
 contracts:
   - from_task: task_001

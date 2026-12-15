@@ -229,7 +229,7 @@ The close photos between those runs stayed in place. That includes the 40 drivet
 
 What follows from this `[Inferred, not measured]`. The texture step projects each photo through its camera, so a close photo with a camera 18 mm off paints its detail in the wrong place or loses to the far photos in the blend. That affects the fork, front wheel and cockpit. The splat trained on the same cameras.
 
-Why those runs move is not known. Four of the five look at the front end from straight ahead or from above, where the photo shows a thin wheel, bars and floor and little of the frame. The bars were turned 48° in this recording. My reading is that the solver has too little to tie such a photo to `[Speculative]`.
+Why those runs move is not known (the bars turning is ruled out, see "Follow-up results"). Four of the five look at the front end from straight ahead or from above, where the photo shows a thin wheel, bars and floor and little of the frame. The bars were turned 48° in this recording. My reading is that the solver has too little to tie such a photo to `[Speculative]`.
 
 ## Impact of the planned change
 
@@ -275,3 +275,16 @@ Ordered by what they should do for the drivetrain per unit of work `[Inferred th
 - Shutter and ISO of each photo.
 - Which app version is on the owner's phone.
 - Why the pedal renders light grey.
+
+## Follow-up results (2026-12-15)
+
+The owner approved suggestion 1 and the baseline. These results came after the report above and correct two of its readings.
+
+- **Suggestion 1 was built and its gain is small `[Measured]`.** Each of the 64 suspect photos was placed again against the steady photos and the dense model. 50 got a new camera and 14 were left out. The kept close-ups went from an outline overlap of 0.60 to 0.79. The repainted model changed in 5% of its texels, because the suspect photos carry 2.6% of the paint weight at the fork, 5.5% at the front hub and 6.0% at the cockpit. The inference under "Camera check" that these cameras hold the front end back was wrong.
+- **The bars did not turn `[Measured]`.** The steering angle read from the photos stays within 1.23° over the whole recording (5th to 95th percentile -0.75° to +0.66°, from 129 clear readings, 19 of them after photo 300). A steering turn explains more than half of a camera's correction in only 20 of 50 cases, and the angles it would need scatter from -3.3° to +13°. The dense model still has the left bar twice, so that comes from the rebuild (stage 2c).
+- **A steady camera is not always right `[Measured]`.** 35 of the 409 steady photos have under 15% of their tracked corners within 8 px at their published camera, the front hub close-ups 390 to 398 among them. The two-rebuild check cannot see an error both rebuilds share.
+- **The focal length is about 2% short for the far photos `[Measured]`.** The texture step projects with ARKit's value per photo (2865 to 3062 px, median 2882). On the scorecard, one shared 2938 px moves the far photos' outline overlap from 0.76 to 0.82 and leaves the close photos at 0.77. Shape overlap over the parts goes from a mean 0.772 to 0.792 with a shared 2925 px. A separate test on 24 steady photos counts 16,896 corner matches within 8 px with ARKit's values and 37,542 with a shared 2925 px. The splat trained with ARKit's values too.
+- **A repaint with both changes `[Measured]`.** Corrected cameras, 2938 px for the 409 steady photos and ARKit's value for the 50 placed again. Against v2.4 the detail number (variance of the Laplacian of a render) is 1.14 and 1.19 at the two cockpit views and between 0.98 and 1.02 at the fork, hubs and drivetrain. By eye the bar tape's wraps, the stem cap and the front tyre's tread are crisper, the false second left bar is patchier, and the drivetrain looks the same.
+- **Not known.** Whether the app's intrinsics or RealityKit's solve is off, whether a focal length per pass fits better than a shared one, and why 35 steady photos register badly.
+
+The working files are in `~/Downloads/bombtrack-build/alpha2/work/run-refined/` on the owner's Mac (`REPORT.md`, `frontend-motion/`, `compare/`).

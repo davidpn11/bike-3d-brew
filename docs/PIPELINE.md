@@ -69,7 +69,17 @@ in RealityKit's frame, which stage 4 and the splat use to project every photo.
   - The rebuild has no check of one camera against its own photo. ARKit's cameras sit a median 63 mm from RealityKit's, which is more than the 18 mm of a
     misplaced close-up, so the fit's one median cannot show it.
   - In the published run, 63 of 472 cameras land more than 5 mm away in a second rebuild of the same photos, and 49 of the 63 are close photos. Four of the five
-    batches they come in look at the front end from low in front, straight ahead or above. Nobody knows yet why those cameras move.
+    batches they come in look at the front end from low in front, straight ahead or above. The bars did not turn while recording. The steering angle read from
+    the photos stays within 1.2° from the first photo to the last, so the solver misplaced those photos on a still bike.
+  - Placing those photos again against the steady ones and the dense model fixes most of them. 50 got a new camera and 14 were left out, and the close ones
+    that were kept went from an outline overlap of 0.60 to 0.79. The repainted model changed in 5% of its texels, because those photos carry only 2.6 to 6.0% of
+    the paint weight at the front end.
+  - A camera that stays put between two rebuilds can still be wrong. 35 of the 409 steady photos have under 15% of their tracked corners within 8 px of where
+    the model puts them, the front hub's close-ups among them. No check in the repo sees that yet.
+  - `poses.json` carries no focal length from RealityKit, so stage 4 and the splat project with ARKit's (2865 to 3062 px per photo, median 2882). That is about
+    2% short for the far photos. With one shared 2938 px the far photos' outline overlap goes from 0.76 to 0.82 and the close photos' stays at 0.77. In a
+    separate test on 24 steady photos, corner matches within 8 px went from 16,896 to 37,542 with a shared 2925 px. Whether the app's value or RealityKit's own
+    solve is off is not known.
   - RealityKit's frame and scale change from run to run. One rebuild of the same photos came out 1.30 times the size of the published run, so stand boxes,
     spokes, areas and pins belong to one run's frame.
 
@@ -130,6 +140,8 @@ This stage puts colour and materials on the web model from the photos. It runs f
     [roadmap](../ROADMAP.md).
   - It cannot repair stage 2. Photos projected onto a wrong surface (2c) or through a misplaced camera (2b) land in different places, and the blend averages
     them.
+  - It projects with ARKit's focal length for each photo, which is about 2% short for the far photos (stage 2b's limits). `FOCAL_JSON` in the scripts'
+    `common.py` takes another value per photo.
   - A texel is 0.52 mm and the atlas is 38.6% used.
 
 ## Stage 5. Show
@@ -163,7 +175,7 @@ outside the repo.
 |---|---|---|
 | Chainring a solid disc, crank fused to it, cassette and derailleur one lump | 2c | The dense model already shows it in a grey render with no texture. Its triangles are 1.8 mm across, and a cassette cog is about 2 mm thick with 2 mm gaps. |
 | Smeared, glassy texture on those same parts | 4b, because of 2c | Photos projected onto a wrong surface land in different places and the blend averages them (inferred). Where the shape is right the lettering is sharp, as on the crank arm and the rim decals. |
-| Fork, front wheel and cockpit soft or doubled up close | 4b, because of 2b | 63 cameras land a median 18 mm away in a second rebuild, and 61 of them look at the front end. The cameras are measured, the effect on the texture is inferred. |
+| Fork, front wheel and cockpit soft or doubled up close | 2c, then 4b | The dense model has the left bar twice, two lobes a bar's width apart, and no repaint removes that. Placing the 63 moved cameras again (2b) changed 5% of the texels and little you can see. A shared focal length of 2938 px in the texture step raised the cockpit's detail number by 14 to 19% and left the fork, hubs and drivetrain within 2%. |
 | Gap and ragged edge under the rear tyre | 3, because of 1 | The stand boxes in `crop.json` cut the floor rack that touches the tyre. |
 | Spokes look drawn | 3 | They are added geometry. |
 | White patches in the chainring's holes | 4d | v2.4 fixed them. |

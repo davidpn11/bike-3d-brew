@@ -372,8 +372,9 @@ before, and keep some frame or wheel in the picture. In the alpha.2 recording a 
 put 63 cameras in a different place, a median 18 mm away. 49 of them are three batches of close-ups taken from
 straight ahead or from above, at 0.26 to 0.44 m, and 12 more look at the front wheel from low in front. The 40
 drivetrain close-ups taken from the drive side at 0.44 m kept their cameras (investigation, "Camera check"). The
-investigation's reading, which it did not test, is that a photo of a thin wheel, bars and floor gives the solver
-too little to tie it to the rest.
+bars did not turn during that recording. The steering angle read from the photos stays within 1.2° from start to
+end, so the solver misplaced those photos on a still bike. The investigation's reading, still untested, is that a
+photo of a thin wheel, bars and floor gives the solver too little to tie it to the rest.
 
 **Why alpha.5 allows it.** In a pass the app saves a photo whenever the phone is steady and has moved 4 cm or 3°
 since the last one, at most one every 0.5 s (`RecordingSession.swift:250-253`, `:278`, `FrameSelection.swift:8-13`).
