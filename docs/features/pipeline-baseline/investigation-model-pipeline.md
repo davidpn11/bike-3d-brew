@@ -16,7 +16,7 @@ A bike goes through five stages. The phone records it. The Mac solves the camera
 
 Stages 1, 2, 3 and 5 are code in the repo, and each run writes a report. Stage 4 made picker versions v2.1 to v2.4 and exists only as one-off scripts on the owner's Mac `[Direct, docs/CAPTURE-QUALITY.md:273-277, 327-328]`. No document lists the stages with a pass mark for each. The only quality number in the docs compares each version with a different earlier version `[Direct, docs/CAPTURE-QUALITY.md:139-142 and the per-version sections]`.
 
-Every version from v2 to v2.4 has the same shape. v2.1 to v2.4 changed stage 4 only `[Direct, docs/CAPTURE-QUALITY.md:284-411]`. The blobby drivetrain the owner sees is made in stage 2. The dense shape already has it, and the rebuild put the cameras of 40 of the 79 closest photos in the wrong place `[Measured]`. Stage 1 feeds the problem, because each drivetrain part has only 10 or 11 photos from under 0.45 m `[Measured]`. Stage 4 cannot repair it.
+Every version from v2 to v2.4 has the same shape. v2.1 to v2.4 changed stage 4 only `[Direct, docs/CAPTURE-QUALITY.md:284-411]`. The blobby drivetrain the owner sees is made in stage 2. The dense shape already has it, and the rebuild put the cameras of 40 of the 79 closest photos in the wrong place `[Measured]`. Those are mostly close-ups of the fork, front wheel and cockpit. The drivetrain's own close-ups were placed correctly. Stage 1 feeds the problem, because each drivetrain part has only 10 or 11 photos from under 0.45 m `[Measured]`. Stage 4 cannot repair it.
 
 ## Key concepts
 
@@ -144,7 +144,8 @@ The frame's 0.85 is the floor of this check. The frame's shape is right, so its 
 | What you see | Stage | Evidence |
 | --- | --- | --- |
 | Chainring a solid disc, crank fused to it, cassette and derailleur one lump | 2c | The dense model, rendered in grey from the owner's viewpoint, already shows it. Its triangles are 1.8 mm across. A cassette cog is about 2 mm thick with 2 mm gaps `[Inferred]`. |
-| Smeared, glassy texture on those same parts | 4b, because of 2c and 2b | Photos projected onto a wrong surface land in different places and the blend averages them `[Inferred]`. The closest photos carry the fine detail, and half of them have a camera that is off by a median 18 mm `[Measured, camera_check.py]`. Where the shape is right the lettering is sharp (crank arm, rim decals) `[Direct, docs/CAPTURE-QUALITY.md:284-328]`. |
+| Smeared, glassy texture on those same parts | 4b, because of 2c | Photos projected onto a wrong surface land in different places and the blend averages them `[Inferred]`. Where the shape is right the lettering is sharp (crank arm, rim decals) `[Direct, docs/CAPTURE-QUALITY.md:284-328]`. |
+| Fork, front wheel and cockpit soft or doubled up close | 4b, because of 2b | 58 close-ups of the front end have a camera that is off by a median 18 mm, so their detail lands in the wrong place or loses to the far photos `[Measured for the cameras, camera_check.py; inferred for the texture]`. |
 | Gap and ragged edge under the rear tyre | 3, because of 1 | The stand boxes in `crop.json` cut the floor rack that touches the tyre `[Direct, docs/CAPTURE-QUALITY.md:268-271]`. v2.3 has the same gap. |
 | Spokes look drawn | 3 | They are added geometry `[Direct, ROADMAP.md, "Synthetic spokes"]`. |
 | White patches in the chainring's holes | 4d | Fixed in v2.4. |
@@ -214,9 +215,21 @@ The drivetrain-only run solved all the cameras again from the same photos, so th
 - 59 of the 63 fit their cut-out better with the second run's camera and 3 fit worse. The published run placed them worse.
 - The check uses the published run's own mesh, which favours the published run's cameras.
 
-What follows from this `[Inferred, not measured]`. The texture step projects each photo through its camera, so a close photo with a camera 18 mm off paints its detail in the wrong place or loses to the far photos in the blend. The splat trained on the same cameras. RealityKit's own shape step used the same cameras for the close photos.
+The moved cameras come in five runs of consecutive photos `[Measured]`.
 
-Why the close cameras move is not known. My reading is that a close photo shows a small, repetitive part (chain, cogs, spokes) and little of the rest of the bike, so the solver has less to tie it to `[Speculative]`.
+| Photos | Count | Camera | Looks at | Distance | Outline overlap, published run |
+| --- | --- | --- | --- | --- | --- |
+| 307 to 308 | 2 | low, non-drive side | rear hub | 0.29 m | 0.55 |
+| 319 to 330 | 12 | low, in front, non-drive side | front wheel and fork | 0.70 m | 0.68 |
+| 375 to 389 | 15 | straight in front, bar height | head tube and front of the cockpit | 0.44 m | 0.52 |
+| 399 to 415 | 15 | straight in front, hub height | front wheel and fork | 0.26 m | 0.55 |
+| 456 to 474 | 19 | above the bars | cockpit from above | 0.43 m | 0.65 |
+
+The close photos between those runs stayed in place. That includes the 40 drivetrain close-ups from the drive side (photos 416 to 455, 0.44 m, overlap 0.82), the bottom bracket from below and the front hub from the drive side.
+
+What follows from this `[Inferred, not measured]`. The texture step projects each photo through its camera, so a close photo with a camera 18 mm off paints its detail in the wrong place or loses to the far photos in the blend. That affects the fork, front wheel and cockpit. The splat trained on the same cameras.
+
+Why those runs move is not known. Four of the five look at the front end from straight ahead or from above, where the photo shows a thin wheel, bars and floor and little of the frame. The bars were turned 48° in this recording. My reading is that the solver has too little to tie such a photo to `[Speculative]`.
 
 ## Impact of the planned change
 
@@ -233,8 +246,8 @@ What a stage-by-stage baseline needs that does not exist yet:
 
 Ordered by what they should do for the drivetrain per unit of work `[Inferred throughout; none is tested]`.
 
-1. **Stage 2b, the close-up cameras.** Correct the cameras of the close photos, then rerun stage 4 and the splat with them. It needs no new recording. Three ways, cheapest first. Take each camera from whichever run fits its cut-out better. Refine each close camera against the mesh and the cut-out. Solve the cameras with COLMAP, whose output the repo already converts (`tools/reconstruct/colmap.mjs`), and score it with the same check. This should sharpen the drivetrain texture. It does not change RealityKit's shape, because RealityKit solves cameras and shape in one run and takes no cameras from outside (`Recording.swift:119-126`).
-2. **Stage 1, the recording.** A drivetrain orbit with 30 to 40 photos per part from 0.3 to 0.45 m, in an arc, at three heights including from below, plus the non-drive side. Keep a wheel or a frame tube in every close photo so the solver can place it. The bike free-standing with nothing touching the tyres, a metre clear on both sides, bars straight. It can be done with the current app by walking a close arc during a pass, where photos save on their own. A guided version needs an app change, which is a part-orbit mode with a count, plus exposure and ISO written per photo.
+1. **Stage 2b, the close-up cameras.** Correct the cameras of the close photos, then rerun stage 4 and the splat with them. It needs no new recording. Three ways, cheapest first. Take each camera from whichever run fits its cut-out better. Refine each close camera against the mesh and the cut-out. Solve the cameras with COLMAP, whose output the repo already converts (`tools/reconstruct/colmap.mjs`), and score it with the same check. This should sharpen the fork, front wheel and cockpit texture. The drivetrain's close-ups were already placed correctly, so expect little change there. It does not change RealityKit's shape, because RealityKit solves cameras and shape in one run and takes no cameras from outside (`Recording.swift:119-126`).
+2. **Stage 1, the recording.** The owner wants the whole bike sharp (cockpit, wheels, fork, drivetrain), so the close photos have to cover the whole bike. Walk each of passes 1 to 4 twice before ticking it, once at about 1 m and once at about 0.5 m in 10 cm steps. That adds about 260 photos at 0.17 mm per pixel, where the median photo today has 0.41. Come around the front end from the side in small steps, and keep a wheel or a frame tube in every close photo. The bike held by something small that does not touch the tyres, 1.5 m clear on every side, bars straight. alpha.5 allows this as built, because a pass saves a photo at every step and ends only when ticked (`CaptureGuide.swift:83-90`, `RecordingSession.swift:252-253`). A guided version needs an app change, which is an inner-lap prompt with a count, plus exposure and ISO written per photo.
 3. **Stages 1 and 2b, checks on the day.** Run `coverage.py` and `camera_check.py` on a new recording while the bike is still set up, so a thin part or a batch of misplaced close-ups shows before the bike is put away.
 4. **Stage 2c, the shape.** Carve the dense model with the cut-outs by removing what several photos see background through. Experiment 2 shows the cut-outs open the chainring. Using RealityKit's smooth surface in place of the splat's depth should avoid the bumps.
 5. **Stage 2c, flat parts.** Chainring and rotors are flat discs. Replace their lumps with a disc that carries the photo and the cut-out's outline, the way the spokes were added.
