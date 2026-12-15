@@ -7,8 +7,9 @@ request names one stage ("step two has to be improved"), and that stage's number
 To use it, find what bothers you in [What you see and which stage causes it](#what-you-see-and-which-stage-causes-it) and read off the stage. Change that
 stage and nothing else. Then run [the scorecard](#the-scorecard) and compare that stage's rows with the [baseline](#baseline-bombtrack-hook-v24).
 
-The numbers come from the [pipeline investigation](features/pipeline-baseline/investigation-model-pipeline.md) of 2026-12-15, which measured the owner's alpha.2
-recording of the Bombtrack Hook, and from the code lines cited next to them. The recording and every image made from it stay on the owner's Mac, so this page
+The baseline's numbers for stages 1, 2b, 2c and 3 come from the scorecard. The other numbers come from the
+[pipeline investigation](features/pipeline-baseline/investigation-model-pipeline.md) of 2026-12-15, which measured the owner's alpha.2 recording of the Bombtrack
+Hook, and from the code lines cited next to them. The recording and every image made from it stay on the owner's Mac, so this page
 has numbers and no pictures. [How it works](HOW-IT-WORKS.md) tells the same pipeline as questions and answers, and
 [Capture quality](CAPTURE-QUALITY.md) has the history of every version.
 
@@ -36,7 +37,7 @@ parts of 5 photos each (`CaptureGuide.swift:21-44`).
 - **Checks.** The device log, `imageCount` and the photo count per segment in the manifest. The scorecard adds coverage per part.
 - **Limits today.**
   - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:43`, `:98-104`), so the two
-    drivetrain parts add 10 photos, and the alpha.2 recording already has 10 of the chainring and 11 of the cassette from under 0.45 m.
+    drivetrain parts add 10 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
   - The photos carry no exposure or ISO tags, and app versions alpha.3 to alpha.5 have not recorded a real bike.
   - [Recording workflow](RECORDING-WORKFLOW.md#recording-the-whole-bike-up-close-app-010-alpha5) has a protocol that covers the whole bike up close with the app
     as built.
@@ -167,58 +168,95 @@ outside the repo.
 | Spokes look drawn | 3 | They are added geometry. |
 | White patches in the chainring's holes | 4d | v2.4 fixed them. |
 | A layer of wax, milky tyres | 4c and 5b | v2.3 fixed it in the texture. Part of the cause is the viewer's lighting, still open as "Neutral tone mapping in the viewer". |
-| Soft when zoomed in close | 4 and 1 | A texel is 0.52 mm, and the median drivetrain photo has 0.41 mm per pixel. |
+| Soft when zoomed in close | 4 and 1 | A texel is 0.52 mm, and the median drivetrain photo has 0.42 mm per pixel. |
 | Bars turned 48° | 1 | The bike stood that way in the recording. |
 | Splat edges fuzzy and spiky | Side path | A first run with near-default settings. |
 | Pedal light grey and glassy | Not known | Nobody has looked into it. |
 
 ## Baseline: Bombtrack Hook v2.4
 
-One row per check, by stage, for the alpha.2 recording and the published run. Compare a later build with it row by row. The scripts in the last column are
-the investigation's, on the owner's Mac, and the scorecard ports `coverage.py`, `camera_check.py` and `silhouette.py`.
+The tables for stages 1, 2b, 2c and 3 are the scorecard's own output for the alpha.2 recording and the published run, so a later build compares row by row
+with the same command. The last table has the checks the scorecard does not print, with their sources.
+
+**Stage 1, record.** A photo sees a part when at least a quarter of it is in the frame and not hidden. These counts differ from the investigation's because
+the scorecard counts every vertex of the dense mesh in a part's box, where the investigation sampled the web mesh.
+
+| Check | Value |
+| --- | --- |
+| Photos | 474 |
+| Camera height, 10th / 50th / 90th percentile (m) | 0.29 / 0.83 / 1.39 |
+
+| Part | Photos that see it | Distance, 10th / 50th / 90th percentile (m) | mm per pixel, best 10% / median | Under 0.45 m | Under 0.6 m | From below |
+| --- | --- | --- | --- | --- | --- | --- |
+| chainring + crank | 250 | 0.74 / 1.20 / 1.58 | 0.25 / 0.42 | 10 | 18 | 13 |
+| cassette + rear mech | 221 | 0.62 / 1.21 / 1.85 | 0.21 / 0.42 | 8 | 22 | 8 |
+| rear rotor + caliper | 222 | 0.57 / 1.23 / 1.78 | 0.20 / 0.43 | 7 | 26 | 23 |
+| front hub + rotor | 265 | 0.56 / 1.03 / 1.42 | 0.19 / 0.36 | 16 | 31 | 20 |
+| fork + head tube | 237 | 0.69 / 0.99 / 1.15 | 0.24 / 0.34 | 3 | 10 | 39 |
+| cockpit | 258 | 0.51 / 0.95 / 1.61 | 0.17 / 0.33 | 24 | 34 | 65 |
+| frame (main tubes) | 291 | 0.79 / 1.13 / 1.40 | 0.27 / 0.39 | 4 | 5 | 45 |
+
+**Stage 2b, cameras.** The other run is a second rebuild of the same photos. A photo is close when the bike it sees is under 0.6 m away.
+
+| Check | Value |
+| --- | --- |
+| Cameras posed | 473 of 474 photos |
+| Outline overlap, far photos (visible bike over 0.6 m away) | 0.76 (median of 355) |
+| Outline overlap, close photos | 0.77 (median of 118) |
+| Cameras moved over 5 mm in the other run | 63 of 472 |
+| Movement of the moved cameras | median 18 mm, largest 55 mm |
+| Outline overlap of the moved cameras | 0.63 with `--run`, 0.72 with `--other-run` |
+
+| Photos | Count | Outline overlap, `--run` | Outline overlap, `--other-run` |
+| --- | --- | --- | --- |
+| Far, camera steady | 341 | 0.76 | 0.76 |
+| Far, camera moved | 14 | 0.67 | 0.74 |
+| Close, camera steady | 68 | 0.82 | 0.82 |
+| Close, camera moved | 49 | 0.60 | 0.71 |
+
+**Stage 2c, shape.** For each part the scorecard compares about 40 photos that look at it from within 1.3 m. "Filled" is where the mesh covers what the
+cut-out calls background. "Missing" is where the cut-out says bike and the mesh has nothing there. Both are a share of the part's pixels.
+
+| Part | Photos compared | Filled | Missing | Overlap (IoU) |
+| --- | --- | --- | --- | --- |
+| chainring + crank | 49 | 8.5% | 7.8% | 0.84 |
+| cassette + rear mech | 41 | 11.6% | 19.4% | 0.69 |
+| rear rotor + caliper | 47 | 8.7% | 11.8% | 0.80 |
+| front hub + rotor | 44 | 13.9% | 16.6% | 0.69 |
+| fork + head tube | 44 | 13.7% | 10.7% | 0.76 |
+| cockpit | 44 | 8.8% | 12.7% | 0.78 |
+| frame (main tubes) | 41 | 7.6% | 7.3% | 0.85 |
+
+The frame's 0.85 is the floor of this check, because the frame's shape is right and its 7% on each side comes from mask edges and small pose errors (the
+investigation's reading). The check sees outlines only. It rates the chainring at 0.84, as high as the frame, because a crank fused onto a solid ring has almost
+the same outline as the real parts.
+
+**Stage 3, web model.**
+
+| Check | Value |
+| --- | --- |
+| Triangles | 150,767 |
+| Median edge of low.glb | 4.9 mm |
+| Atlas used | 38.6% |
+
+**Checks the scorecard does not print.** The scripts named here are on the owner's Mac, outside the repo.
 
 | Stage | Check | Value | Source |
 |---|---|---|---|
-| 1 | Photos | 474 at 4032×3024 in 9 min 51 s | [Recording workflow](RECORDING-WORKFLOW.md#what-went-wrong-in-the-owners-alpha2-recording) |
+| 1 | Photo size and recording time | 4032×3024, 9 min 51 s | [Recording workflow](RECORDING-WORKFLOW.md#what-went-wrong-in-the-owners-alpha2-recording) |
 | 1 | Soft photos | 15 under 0.7× their neighbours' sharpness | Recording workflow |
-| 1 | Camera height | 0.29 / 0.83 / 1.39 m (10th, 50th, 90th percentile), 72 photos below hub height | `coverage.py` |
-| 1 | Distance to the drivetrain | median 1.2 m, which is 0.41 mm per pixel | `coverage.py` |
-| 1 | Photos within 0.45 m | chainring 10, cassette and derailleur 11, front hub and rotor 14, fork 4 | `coverage.py` |
-| 1 | Exposure and ISO per photo | not recorded, the JPEGs carry no exposure tags | EXIF read of one photo |
-| 2b | Cameras posed | 473 of 474 | the published run's `poses.json` |
-| 2b | ARKit against RealityKit cameras | median 63 mm apart after a plain fit | `part_box.py` |
-| 2b | Cameras in the same place in a second rebuild | 409 of 472 within 5 mm, the other 63 moved a median 18 mm | `camera_check.py` |
-| 2b | Close photos (bike under 0.6 m) whose camera moved | 49 of 117, and 40 of the 79 under 0.45 m | `camera_check.py` |
-| 2b | Outline overlap, photo against the mesh from its camera | far photos 0.76, close and steady 0.82, close and moved 0.60 | `camera_check.py` |
+| 1 | Exposure and ISO per photo | not recorded, the JPEGs carry no exposure tags | the investigation's EXIF read of one photo |
+| 2b | ARKit against RealityKit cameras | median 63 mm apart after a plain fit | the investigation's `part_box.py` |
 | 2c | Dense model | 1,228,113 triangles, 1.8 mm median edge | [Capture quality](CAPTURE-QUALITY.md#web-model-v6-the-alpha2-recording-published) |
-| 2c | Shape against the cut-outs | the next table | `silhouette.py` |
-| 3 | Web model | 150,767 triangles, 4.9 mm median edge, atlas 38.6% used | `summary.json`, edge measured |
 | 4 | Texel size | 0.52 mm median | `project.py` log |
 | 4 | Texels with 3 or more photos | 97.7% | `blend.py` log |
 | 4 | Brightness against the photos | 67 against 69 | [Capture quality](CAPTURE-QUALITY.md#web-model-v9-the-bike-cut-out-of-every-photo-published) |
 | 4 | Holes cut | 2.38% of texels | `alpha.py` log |
 | 5 | Download, phone GPU memory | 8.74 MB, 18.7 MB | `repack.mjs` output |
 
-Shape against the cut-outs, for each part from up to 40 photos that look at it from under 1.3 m. "Filled" is where the mesh covers pixels the cut-out calls
-background. "Missing" is where the cut-out says bike and the mesh has nothing. Both are a share of the part's pixels.
-
-| Part | Filled | Missing | Overlap (IoU) |
-|---|---|---|---|
-| Frame, main tubes | 7.6% | 7.3% | 0.85 |
-| Chainring and crank | 8.5% | 7.8% | 0.84 |
-| Rear rotor and caliper | 8.7% | 11.8% | 0.80 |
-| Cockpit | 8.8% | 12.7% | 0.78 |
-| Fork and head tube | 13.7% | 10.7% | 0.76 |
-| Cassette and rear derailleur | 11.6% | 19.4% | 0.69 |
-| Front hub and rotor | 13.9% | 16.6% | 0.69 |
-
-The frame's 0.85 is the floor of this check, because the frame's shape is right and its 7% on each side comes from mask edges and small pose errors (the
-investigation's reading). The check sees outlines only. It rates the chainring at 0.84, as high as the frame, because a crank fused onto a solid ring has almost
-the same outline as the real parts.
-
 ## The scorecard
 
-One command prints the scripted checks for any build, as tables grouped by stage:
+One command prints the scripted checks for any build, with one heading per stage and tables under it:
 
 ```sh
 bun run scorecard -- --capture <dir> --run <dir> --mesh <file> --crop <crop.json> [--masks <dir>] [--parts <parts.json>] [--other-run <dir>] [--web <dir>] [--out <scorecard.json>]
@@ -227,25 +265,32 @@ bun run scorecard -- --self-test
 
 | Option | What to give it |
 |---|---|
-| `--capture` | The unpacked recording |
+| `--capture` | The unpacked recording, for the intrinsics in its `poses.json` |
 | `--run` | A rebuild's folder with its `poses.json` |
-| `--mesh` | The rebuild's dense mesh, as a GLB from `tools/usdz-to-glb.py`, or PLY or OBJ |
-| `--crop` | The web step's params file, with the bike-frame transform and the stand boxes |
-| `--masks` | The bike cut-outs. Without them the scorecard skips the outline and shape checks |
-| `--parts` | Part boxes in the bike frame (example: `tools/scorecard/parts.example.json`). Without them the scorecard skips the per-part rows |
+| `--mesh` | The rebuild's dense mesh in the run's frame, as a GLB from `tools/usdz-to-glb.py`, a PLY or an OBJ, or a `<name>-pts.npy` file with its `<name>-tri.npy` twin beside it |
+| `--crop` | The web step's params file, with the transform to the bike frame and the stand boxes |
+| `--masks` | The bike cut-outs, named `<photo stem>.png` with the bike in white. Without them the scorecard skips the outline and shape checks |
+| `--parts` | Part boxes in the bike frame (example: `tools/scorecard/parts.example.json`, the Hook's seven parts). Without them the scorecard skips the per-part rows |
 | `--other-run` | A second rebuild of the same photos, for the camera comparison |
-| `--web` | The web step's work dir |
-| `--out` | Where to write the same numbers as JSON |
+| `--web` | The web step's work dir, for stage 3 |
+| `--out` | Where to write the same numbers as JSON, under the keys `stage1`, `stage2b`, `stage2c` and `stage3` |
 
-It needs Python with `tools/scorecard/requirements.txt` installed, and `SCORECARD_PYTHON` picks the interpreter. `--self-test` runs on a synthetic scene and
-reads no capture.
+It needs Python with `tools/scorecard/requirements.txt` installed, and `SCORECARD_PYTHON` picks the interpreter. Without the packages it exits with code 1 and
+an install hint. `--self-test` runs on a synthetic scene and reads no file. The scorecard's v2.4 run takes about 30 s.
 
-| Stage | Rows | How to read them |
+These two commands made the baseline above, with placeholders for the private paths:
+
+```sh
+blender --background --python tools/usdz-to-glb.py -- <published run>/model.usdz <dense>.glb
+bun run scorecard -- --capture <unpacked recording> --run <published run> --mesh <dense>.glb --crop <crop.json> --masks <cut-outs> --parts tools/scorecard/parts.example.json --other-run <second rebuild> --web <web step work dir> --out scorecard-v2-4.json
+```
+
+| Stage heading | Rows | How to read them |
 |---|---|---|
-| 1 | Photos, camera height, and per part the photos that see it, their distance, mm per pixel, and the counts under 0.45 m, under 0.6 m and from below | A part is thin when few photos see it from under 0.45 m. Fewer mm per pixel means more detail to rebuild from. |
-| 2b | Cameras posed. With `--masks`, the outline overlap of far and of close photos. With `--other-run`, the cameras that moved over 5 mm, how far, and their overlap in each run | A camera that moves between two rebuilds of the same photos is suspect. On v2.4 the steady close photos overlap at 0.82 and the moved ones at 0.60. |
-| 2c | Per part, filled, missing and overlap against the cut-outs | Compare each part with the frame's 0.85. The check sees outlines only, so a fused part can still score high. |
-| 3 | Triangles, median edge and atlas use of the web model | The edge shows how much of the dense model's 1.8 mm is left after the cut to 150,000 triangles. |
+| Stage 1 Record | Photos, camera height, and with `--parts` the photos that see each part, their distance, mm per pixel, and the counts under 0.45 m, under 0.6 m and from below | A part is thin when few photos see it from under 0.45 m. Fewer mm per pixel means more detail to rebuild from. A part is the mesh's vertices inside its box, so the counts move by a few photos when the mesh changes. |
+| Stage 2b Cameras | Cameras posed. With `--masks`, the outline overlap of far and of close photos. With `--other-run`, the cameras that moved over 5 mm and how far. With both, the overlap of far and close, steady and moved photos in each run | A camera that moves between two rebuilds of the same photos is suspect. On v2.4 the steady close photos overlap at 0.82 and the moved ones at 0.60. Both runs' cameras are scored against the mesh of `--run`, which favours `--run`. |
+| Stage 2c Shape | With `--masks` and `--parts`, the photos compared, filled, missing and overlap per part | Compare each part with the frame's 0.85. The check sees outlines only, so a fused part can still score high. |
+| Stage 3 Web model | With `--web`, the triangles, the median edge and the atlas use | The edge shows how much of the dense model's 1.8 mm is left after the cut to 150,000 triangles. |
 
 What has no script yet:
 

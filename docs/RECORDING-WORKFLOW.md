@@ -1,7 +1,8 @@
 # Recording workflow: segmented passes, guided close-ups, a corner guide
 
 A proposal for the iPhone app's recording screen, from the owner's first recording with app 0.1.0-alpha.2.
-Nothing here is built yet: the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the implementation items.
+App versions 0.1.0-alpha.3 to alpha.5 built it, with the differences listed under [What alpha.4 built](#what-alpha4-built) and
+[What alpha.5 built](#what-alpha5-built), and the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the items still open.
 The app's current screens, components, tokens, voice and haptics are drawn in the
 [app design spec](https://claude.ai/artifact/8Mh4owkPYzeaRqSB87x2MX) (a private Claude design canvas, open to the owner), with the proposed corner guide.
 
@@ -330,8 +331,8 @@ choices:
 
 This is a way to record with app 0.1.0-alpha.5 as built, so that the whole bike gets close photos and not only the
 six close-up parts. It is stage 1 of [the pipeline](PIPELINE.md#stage-1-record). The alpha.2 recording is a walk at
-about 1.2 m with 10 photos of the chainring and 11 of the cassette from under 0.45 m
-([investigation](features/pipeline-baseline/investigation-model-pipeline.md), "What the alpha.2 recording contains").
+about 1.2 m with 10 photos of the chainring and 8 of the cassette from under 0.45 m
+([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
 
 **Setup:**
 
@@ -381,7 +382,8 @@ close-up parts tick themselves, after 5 photos (`CaptureGuide.swift:98-104`). So
 keeps saving, and its photos carry that pass's `segment` (`RecordingSession.swift:303-304`).
 
 **What is unproven.** No recording with inner laps exists, so nobody has measured how much the shape gains. The
-inner laps give about 0.17 mm per pixel where the median alpha.2 photo has 0.41 (investigation, suggestion 2).
+inner laps give about 0.17 mm per pixel (investigation, suggestion 2), where the median photo of the drivetrain has 0.42
+today ([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
 That is more detail in the photos, and not yet a measured gain in the model.
 
 **Afterwards,** while the bike is still set up:
