@@ -376,6 +376,40 @@ size (8.6 MB).
 - The viewer's lighting is shared by every bike. A neutral tone mapping would help all of them, but it would change
   the older versions' look. It's a ROADMAP item.
 
+## Web model v9: the bike cut out of every photo (published)
+
+The owner zoomed into v2.3's chainring and the rim's inner edge: white patches, a glassy look, "not really high
+definition". The white patches were background. The rebuild had stretched a skin over the chainring's holes and
+the rim bed between the spoke holes, and the texture step painted it with the floor and wall seen through them.
+v9 is picker **v2.4 (cut-out photos)**. v2.3 stays.
+
+**Cut-outs:**
+- [BiRefNet](https://huggingface.co/ZhengPeng7/BiRefNet), a segmentation model built for thin structures, cut
+  the bike out of all 474 photos on the Mac's GPU. That's about 0.85 s per photo, 6.6 minutes in all.
+- The chainring's holes, the chain links and the spokes come out clean.
+- The photos stayed on the Mac, as with v7 and v8. Only the model weights were downloaded.
+
+**What v2.4 changes.** The mesh, normal map, AO, spokes and v2.3's matte material are unchanged.
+- **No background in the colour:** a photo sample that falls on background never enters the blend.
+- **Holes:** each texel counts how many of the photos that see it see background through it. Where it's over 60%
+  (and at least 4 photos), the texel is cut with the colour texture's alpha (glTF `alphaMode: MASK`). That's 2.4%
+  of the texels. At 45% the bar tape started to get holes.
+- **Colour:** still matched to the photos. Median brightness is 67 (photos 69, v2.3 69), the darkest 10% 27, the
+  brightest 10% 146 (photos 144, v2.3 154).
+- The download is 8.7 MB, and the GPU memory is the same.
+- Close-view texture detail measures 2.38× v2 (v2.3: 2.73×). The measure counted the white patches as detail.
+  The crank lettering and rim decals are as sharp as in v2.3. A tighter silhouette margin (v2.3's) measured the
+  same (2.41×), so v2.4 keeps the default margin and its better coverage.
+
+**Limits:**
+- The white patches in the chainring and around the derailleur are gone. Most chainring holes show the bike
+  behind them, though, and aren't open: from many angles the frame sits behind them, so those texels aren't
+  clearly background.
+- The shapes are the rebuild's, so the chainring teeth, the derailleur cage and the rim's inner edge stay
+  blobby. A texture can't fix a shape. The [splat experiment](../ROADMAP.md) tries a different representation for
+  that.
+- Comments can still pin to a cut-out hole, because the raycast ignores alpha.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
