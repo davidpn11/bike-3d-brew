@@ -363,6 +363,6 @@ checks, updates the docs and marks the PR ready
 From the [roadmap](../ROADMAP.md):
 
 - Fitting the wheels automatically, and rebuilding bundles over 2 GB (the alpha.2 bundle's final zip fails).
-- A splat experiment for spokes and gloss.
+- A splat experiment for spokes and gloss. A first one is on its own page ([Splats](SPLATS.md)); next it needs pins.
 - Hosting and storage for shops, then a catalog page, following the phases in
   [Product views](PRODUCT-VIEWS.md#8-phases).
