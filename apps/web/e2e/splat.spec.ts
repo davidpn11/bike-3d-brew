@@ -19,7 +19,7 @@ test('the splat page draws the splat and lists the areas', async ({ page }) => {
   await page.route('**/splats/bombtrack-hook-v2/bike.spz', (route) => route.fulfill({ body: syntheticSplat(), contentType: 'application/octet-stream' }));
   await page.goto('/splat.html');
   await expect(page.locator('#splat')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
-  await expect(page.getByRole('link', { name: 'Mesh viewer' })).toHaveAttribute('href', './?scene=scenes/bombtrack-hook-v2-3/scene.bike.json');
+  await expect(page.getByRole('link', { name: 'Mesh viewer' })).toHaveAttribute('href', './?scene=scenes/bombtrack-hook-v2-4/scene.bike.json');
   await page.getByRole('button', { name: 'Drivetrain' }).click();
   await page.waitForTimeout(1500); // the 700 ms flight, then a sort
   const opaque = await page.evaluate(async () => {

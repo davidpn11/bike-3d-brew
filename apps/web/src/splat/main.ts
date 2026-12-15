@@ -10,7 +10,7 @@ import { h } from '../ui/dom';
 import './splat.css';
 
 const SPLAT = 'splats/bombtrack-hook-v2/bike.spz';
-const SCENE = 'scenes/bombtrack-hook-v2-3/scene.bike.json';
+const SCENE = 'scenes/bombtrack-hook-v2-4/scene.bike.json';
 
 const root = document.getElementById('splat')!;
 const status = h('div', { class: 's-status' }, 'Loading the splat…');
