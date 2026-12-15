@@ -244,6 +244,43 @@ spokes). Scores are close-view detail against v4 (drivetrain, fork, cockpit, fro
   frame for the next recording.
 - **Spokes:** added geometry, and the rebuild's stubs are cleared ([Added spokes](RECONSTRUCTION.md#added-spokes)).
 
+## Web model v6: the alpha.2 recording (published)
+
+The owner re-recorded the Hook with app 0.1.0-alpha.2. *Bombtrack Hook v2 (alpha.2)* is `scenes/bombtrack-hook-v2/`
+(8.1 MB, 150k triangles, the same web step as v5).
+
+- **Recording:** 474 full-resolution photos (4032×3024, each with its pose and LiDAR depth) and all nine checklist
+  items ticked. The bundle is 2.8 GB: 2.1 GB of photos, 0.5 GB of browser copies and 111 MB of depth.
+- **Rebuild:** `raw` detail, high-confidence depth, the automatic bike box. RealityKit used 473 photos, all with
+  depth. The mesh has 1.23M triangles with 1.8 mm median edges (3.0 mm for alpha.0 at `raw`), covers 344° around
+  the bike (largest gap 16°) and took 21 min on the M4 Pro.
+- **Against v1.1** (same camera views, textured; a different recording, so only a rough guide): drivetrain 1.32×,
+  fork 0.83×, side 0.94×. The front wheel isn't comparable: it was steered, so its view sees the rim edge-on. The
+  untextured scores are lower (0.64–0.80), mostly because v1.1's surfaces are lumpier and the metric counts lumps
+  as detail. The call is visual.
+- **Better now:** the crank arm's lettering, the chainring and cassette teeth, the front rotor's cutouts, and the
+  frame bag's logo.
+- **Still soft:** the rear derailleur and the fork blades. The tyre bottoms are rough where they met the floor and
+  the stand.
+- **Texture size still isn't the limit.** An uncompressed 4096² texture scores 1.01× the KTX2 one, and 8192² scores
+  0.95×.
+- **Clean-up:**
+  - Seven `remove` boxes take out the stand.
+  - 1 cm strips that stop 3 mm under the tyre circle cut its two pieces under the rear tyre.
+  - The rear tyre keeps a slit near the chainstay, where the stand's arm hid it from every photo.
+- **Bars turned about 48°:** the bike was recorded that way, so the Cockpit area looks from the front-left, where
+  the bars read across the view.
+- **One-off scripts again:**
+  - v5's plane fit caught the chainring, so the wheels came from RANSAC tyre rings plus a fit of the rim's inner
+    edge.
+  - The ring centres were 6–12 mm off, which left the spokes short of the rim.
+  - Both belong in "Fit wheels automatically" (ROADMAP).
+- **`build` failed at the very end:** it zips the 2.9 GB output bundle in memory, past Node's 2 GB buffer limit.
+  The model and report were already written (ROADMAP: "Bundles over 2 GB").
+- **Close-ups:** the owner held the phone near each part before ticking it, without the Close-up button. Those
+  photos go into the rebuild with the rest, and nothing marks them yet ([tick times and close-up
+  flags](RECORDING-WORKFLOW.md#metadata-tick-times-and-close-up-frames)).
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
