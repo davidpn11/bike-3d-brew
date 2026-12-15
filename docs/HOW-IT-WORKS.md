@@ -231,7 +231,7 @@ still?").
 | Blurred frames | dropped before the rebuild; then one steady photo per frame | v1.1, then v2 (alpha.2) |
 | No spokes | spokes added as geometry | v1.1 |
 
-### What are v0, v1, v1.1, v2, v2.1, v2.2 and v2.3?
+### What are v0, v1, v1.1, v2 and v2.1 to v2.4?
 
 One Bike picker entry per recording, so each can be compared with the last:
 
@@ -244,6 +244,7 @@ One Bike picker entry per recording, so each can be compared with the last:
 | v2.1 (alpha.2 4K texture) | the same | v2's mesh, colour projected from the photos | 8.4 MB | rim decals, crank lettering and mud at the texel limit (close-view texture 2.07× v2) |
 | v2.2 (alpha.2 + AI) | the same | v2.1 plus Marigold-IID, run on the Mac | 8.6 MB | the garage's lighting taken out, glossy paint and matte tyres (2.38× v2) |
 | v2.3 (photo-matched) | the same | v2.2 checked against the photos in the viewer | 8.6 MB | no wax: black tyres and fork, the photos' brightness, matte rubber (2.75× v2) |
+| v2.4 (cut-out photos) | the same | v2.3 with the bike cut out of every photo | 8.7 MB | no background in the texture: the white patches in the chainring and derailleur are gone |
 
 Each version keeps its own folder under `apps/web/public/scenes/`, and no version replaces another.
 
@@ -251,7 +252,7 @@ Each version keeps its own folder under `apps/web/public/scenes/`, and no versio
 
 Those number the web models, not the recordings. [Capture quality](CAPTURE-QUALITY.md) counts every web model
 it built. Web v1 was the first 1.9 MB upload, web v2 is picker v0, web v3 was measured and not published, web
-v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, and web v8 is picker v2.3. Older CHANGELOG lines use the web numbers.
+v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, web v8 is picker v2.3 and web v9 is picker v2.4. Older CHANGELOG lines use the web numbers.
 
 ### What still looks wrong?
 
