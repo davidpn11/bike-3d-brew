@@ -298,14 +298,13 @@ lives only in `CaptureGuide` and the device log. Close-up ticks aren't logged, a
 
 Each ships as its own alpha (`0.1.0-alpha.3`, …), so the owner can record between them.
 
-## Open questions for the owner
+## Decisions (owner, 2026-12-14)
 
-1. **The close-up parts:** the six above (two new: crankset, front brake), or fewer?
-2. **Drop the *Close-up* shutter?** With timed close-ups it's redundant; keeping it means one more button.
-3. **Pause saving during the 4 s intros?** Cleaner segments, but about 45 s of waiting over a recording.
-4. **Five photos per part, 0.6 s holds, a 0.4 m floor:** fine to start with, then tune on the next recording? (The
-   alpha.2 close-ups under 0.4 m look sharp.)
-5. **Corner guide drawings:** simple line drawings in code (recommended), or illustrated video loops?
+1. **Close-up parts:** all six above, including the new `crankset` and `front-brake`.
+2. **The *Close-up* shutter goes.** Timed close-ups replace it.
+3. **Saving pauses during the 4 s intros.**
+4. **Start with 5 photos per part, a 0.6 s hold and a 0.4 m floor**, then tune them on the next recording.
+5. **The corner guide is line drawings in code**, not video loops.
 
 ## Sources
 
