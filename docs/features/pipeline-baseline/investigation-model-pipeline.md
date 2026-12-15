@@ -34,7 +34,7 @@ Five stages. A letter marks a sub-step that can fail on its own.
 
 ### Stage 1. Record (iPhone, `apps/ios`)
 
-1. ARKit tracks the phone with gravity alignment and LiDAR depth. Every saved photo is a 12 MP still from `captureHighResolutionFrame`, written as JPEG at quality 0.9 (`apps/ios/BikeCapture/Capture/RecordingSession.swift:295`, `RecordingFrameWriter.swift:13`).
+1. ARKit tracks the phone with gravity alignment and LiDAR depth. Every saved photo is a 12 MP still from `captureHighResolutionFrame`, written as JPEG at quality 0.9 (`apps/ios/BikeCapture/Capture/RecordingSession.swift:295`, `RecordingFrameWriter.swift:79`).
 2. A photo saves when tracking is normal, the phone is steady (under 0.1 rad/s and 0.1 m/s) and it has moved 4 cm or 3° since the last one (`FrameSelection.swift:8-24`).
 3. Exposure and white balance lock 1 s after the start. The shutter is capped at 1/125 s. Focus stays continuous (`RecordingSession.swift:383-421`).
 4. From app alpha.4 the recording runs in segments: five passes, then six close-up parts (rear derailleur, crankset, cockpit, fork crown, front brake, dropouts). A part takes 5 photos between 0.4 and 0.7 m and then ticks itself and moves on (`CaptureGuide.swift:21-44`, `:100-102`, `:138-139`).
@@ -145,7 +145,7 @@ The frame's 0.85 is the floor of this check. The frame's shape is right, so its 
 | --- | --- | --- |
 | Chainring a solid disc, crank fused to it, cassette and derailleur one lump | 2c | The dense model, rendered in grey from the owner's viewpoint, already shows it. Its triangles are 1.8 mm across. A cassette cog is about 2 mm thick with 2 mm gaps `[Inferred]`. |
 | Smeared, glassy texture on those same parts | 4b, because of 2c | Photos projected onto a wrong surface land in different places and the blend averages them `[Inferred]`. Where the shape is right the lettering is sharp (crank arm, rim decals) `[Direct, docs/CAPTURE-QUALITY.md:284-328]`. |
-| Fork, front wheel and cockpit soft or doubled up close | 4b, because of 2b | 58 close-ups of the front end have a camera that is off by a median 18 mm, so their detail lands in the wrong place or loses to the far photos `[Measured for the cameras, camera_check.py; inferred for the texture]`. |
+| Fork, front wheel and cockpit soft or doubled up close | 4b, because of 2b | 61 photos of the front end (49 of them from straight ahead or above) have a camera that is off by a median 18 mm, so their detail lands in the wrong place or loses to the far photos `[Measured for the cameras, camera_check.py; inferred for the texture]`. |
 | Gap and ragged edge under the rear tyre | 3, because of 1 | The stand boxes in `crop.json` cut the floor rack that touches the tyre `[Direct, docs/CAPTURE-QUALITY.md:268-271]`. v2.3 has the same gap. |
 | Spokes look drawn | 3 | They are added geometry `[Direct, ROADMAP.md, "Synthetic spokes"]`. |
 | White patches in the chainring's holes | 4d | Fixed in v2.4. |
@@ -165,7 +165,7 @@ The frame's 0.85 is the floor of this check. The frame's shape is right, so its 
 
 ## What the alpha.2 recording contains
 
-Measured with `coverage.py`. A photo counts for a part when at least a quarter of the part is in the frame and not hidden.
+Measured with `coverage.py`. A photo counts for a part when at least a quarter of the part is in the frame and not hidden. These counts used a 1,500-point sample of the web mesh. The scorecard (`tools/scorecard/scorecard.py`) counts every vertex of the dense mesh and is the reference from now on. It gives 250 photos for the chainring and 221 for the cassette, with 10 and 8 from under 0.45 m.
 
 | Part | Photos | Distance, 10th / 50th / 90th percentile (m) | mm per pixel, best 10% / median | Under 0.45 m | Under 0.6 m | From below |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -247,7 +247,7 @@ What a stage-by-stage baseline needs that does not exist yet:
 Ordered by what they should do for the drivetrain per unit of work `[Inferred throughout; none is tested]`.
 
 1. **Stage 2b, the close-up cameras.** Correct the cameras of the close photos, then rerun stage 4 and the splat with them. It needs no new recording. Three ways, cheapest first. Take each camera from whichever run fits its cut-out better. Refine each close camera against the mesh and the cut-out. Solve the cameras with COLMAP, whose output the repo already converts (`tools/reconstruct/colmap.mjs`), and score it with the same check. This should sharpen the fork, front wheel and cockpit texture. The drivetrain's close-ups were already placed correctly, so expect little change there. It does not change RealityKit's shape, because RealityKit solves cameras and shape in one run and takes no cameras from outside (`Recording.swift:119-126`).
-2. **Stage 1, the recording.** The owner wants the whole bike sharp (cockpit, wheels, fork, drivetrain), so the close photos have to cover the whole bike. Walk each of passes 1 to 4 twice before ticking it, once at about 1 m and once at about 0.5 m in 10 cm steps. That adds about 260 photos at 0.17 mm per pixel, where the median photo today has 0.41. Come around the front end from the side in small steps, and keep a wheel or a frame tube in every close photo. The bike held by something small that does not touch the tyres, 1.5 m clear on every side, bars straight. alpha.5 allows this as built, because a pass saves a photo at every step and ends only when ticked (`CaptureGuide.swift:83-90`, `RecordingSession.swift:252-253`). A guided version needs an app change, which is an inner-lap prompt with a count, plus exposure and ISO written per photo.
+2. **Stage 1, the recording.** The owner wants the whole bike sharp (cockpit, wheels, fork, drivetrain), so the close photos have to cover the whole bike. Walk each of passes 1 to 4 twice before ticking it, once at about 1 m and once at about 0.5 m in 10 cm steps. That adds about 260 photos at 0.17 mm per pixel, where the median photo today has 0.41. Come around the front end from the side in small steps, and keep a wheel or a frame tube in every close photo. The bike held by something small that does not touch the tyres, 1.5 m clear on every side, bars straight. alpha.5 allows this as built, because a pass saves a photo at every step and ends only when ticked (`CaptureGuide.swift:82-88`, `:98-104`, `RecordingSession.swift:250-253`). A guided version needs an app change, which is an inner-lap prompt with a count, plus exposure and ISO written per photo.
 3. **Stages 1 and 2b, checks on the day.** Run `coverage.py` and `camera_check.py` on a new recording while the bike is still set up, so a thin part or a batch of misplaced close-ups shows before the bike is put away.
 4. **Stage 2c, the shape.** Carve the dense model with the cut-outs by removing what several photos see background through. Experiment 2 shows the cut-outs open the chainring. Using RealityKit's smooth surface in place of the splat's depth should avoid the bumps.
 5. **Stage 2c, flat parts.** Chainring and rotors are flat discs. Replace their lumps with a disc that carries the photo and the cut-out's outline, the way the spokes were added.

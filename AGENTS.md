@@ -17,8 +17,9 @@ iPhone photos + LiDAR → three.js), adapted from rooms to a single object.
 - `apps/docs/`: Fumadocs (Next.js static export) docs + progress site. Own `package.json`; its pages are
   generated from the repo's markdown by `scripts/sync-content.mjs` (README, ROADMAP, CHANGELOG, `docs/*.md`),
   so edit the markdown, never `apps/docs/content/`.
-- `tools/`: offline helpers (USDZ → GLB, `publish-pages.sh`; `tools/fixtures/make-capture-bundle.mjs` the one synthetic-bundle generator: E2E variants, `--photos` bundle with close-up poses, `--sample` Pages sample; `render-photos.mjs` renders its photos from the poses; `tools/coverage/e2e-coverage.mjs` E2E V8 coverage → Istanbul, merged with the unit report).
+- `tools/`: offline helpers (USDZ → GLB, `publish-pages.sh`; `tools/fixtures/make-capture-bundle.mjs` the one synthetic-bundle generator: E2E variants, `--photos` bundle with close-up poses, `--sample` Pages sample; `render-photos.mjs` renders its photos from the poses; `tools/coverage/e2e-coverage.mjs` E2E V8 coverage → Istanbul, merged with the unit report; `tools/scorecard/` per-stage numbers for a build, see `docs/PIPELINE.md`).
 - `docs/ARCHITECTURE.md`: data contracts and pipeline. Keep it current when contracts change.
+- `docs/PIPELINE.md`: the five stages of the model pipeline, the baseline numbers and the scorecard. Keep it current when a stage changes.
 - `ROADMAP.md`: the backlog.
 
 ## Commands
@@ -32,6 +33,7 @@ bun run test:coverage  # + V8 coverage; fails under the thresholds in apps/web/v
 bun run build       # → dist/
 bun run e2e         # Playwright, apps/web/e2e (builds + serves dist/ itself)
 bun run fixtures    # synthetic *.bikecapture.zip fixtures → apps/web/e2e/.fixtures/
+bun run scorecard -- --self-test   # per-stage scorecard on synthetic data (Python + tools/scorecard/requirements.txt; docs/PIPELINE.md)
 bun run docs:dev    # docs site, http://localhost:5191/bike-3d-brew/ (installs: bun install --cwd apps/docs --frozen-lockfile)
 bun run docs:build  # → apps/docs/out/
 bun run e2e:coverage && bun run coverage:merge   # E2E V8 coverage merged with the unit report → coverage-all/
@@ -63,6 +65,7 @@ build it locally first (see the `ios-engineer` skill).
 - Untrusted input (imported JSON, URLs, bundles) goes through a validating parser (`parseScene`).
 - Every storage access is wrapped in try/catch (private mode, quotas).
 - Match the existing code style (2-space TS, Prettier-ish 160 cols, sparse comments that explain *why*).
+- A model-quality request names the pipeline stage it changes (`docs/PIPELINE.md`), and the change is compared on that stage's scorecard rows.
 - Never commit real customer captures, photos or secrets. Generated fixtures only. Exception: bikes the owner explicitly
   publishes for the demo site live in `apps/web/public/scenes/<id>/` as a web model + `scene.bike.json` only (no capture
   photos, depth or poses: they show where the bike was recorded) and are listed in `scenes/index.json`.

@@ -11,6 +11,11 @@ Three layers, cheapest first. CI (`.github/workflows/ci.yml`) runs all of them o
 
 Fixtures for both come from one generator: `tools/fixtures/make-capture-bundle.mjs`.
 
+The pipeline scorecard (`tools/scorecard/`, Python) has its own self-test on a synthetic scene, which reads no
+capture and is not part of CI: `bun run scorecard -- --self-test`. It needs Python with
+`tools/scorecard/requirements.txt` installed, and `SCORECARD_PYTHON` picks the interpreter. What its rows mean is in
+[Pipeline](PIPELINE.md#the-scorecard).
+
 ## Unit tests
 
 - Pure logic lives in `apps/web/src/scene/` (scene format, store, camera math, capture bundles,

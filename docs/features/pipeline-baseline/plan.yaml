@@ -22,7 +22,7 @@ tasks:
     wave: 1
     agent: general-purpose
     tier: deep
-    status: pending
+    status: in_progress
     dependencies: []
     context_files:
       - docs/features/pipeline-baseline/investigation-model-pipeline.md
@@ -46,7 +46,7 @@ tasks:
     wave: 1
     agent: claude-viewer-engineer
     tier: standard
-    status: pending
+    status: completed   # self-test and the Hook run verified by the planner; stage 1 counts now come from the dense mesh (cassette 8 under 0.45 m, not 11)
     dependencies: []
     context_files:
       - docs/features/pipeline-baseline/investigation-model-pipeline.md
@@ -70,7 +70,7 @@ tasks:
     wave: 1
     agent: claude-docs-engineer
     tier: standard
-    status: pending
+    status: completed   # docs:build passes; it stops now and then on the known Next.js advisory (roadmap item), a rerun passes
     dependencies: []
     context_files:
       - docs/features/pipeline-baseline/investigation-model-pipeline.md

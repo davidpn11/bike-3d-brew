@@ -29,6 +29,9 @@ Browser: the three.js viewer at /app/
   Bike picker, areas, pinned comments, Present, Share link, embed
 ```
 
+[The model pipeline in five stages](PIPELINE.md) describes the same path as numbered stages, with the checks of each
+stage and the numbers of the current model.
+
 ## What is it?
 
 ### What is bike-3d-brew?
