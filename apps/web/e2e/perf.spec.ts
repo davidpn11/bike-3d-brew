@@ -135,11 +135,14 @@ for (const [file, extension] of [
 }
 
 // The published bikes from tools/reconstruct/web-model.mjs: real Basis (ETC1S color and AO, UASTC normals) through
-// the built site's transcoder, with the baked normal and occlusion maps on the material. v1.1 and v2 also carry the added spokes.
+// the built site's transcoder, with the baked normal and occlusion maps on the material. v1.1 onwards also carry the added spokes.
 for (const [dir, name, spokes] of [
   ['bombtrack-hook', 'Bombtrack Hook v1 (alpha.1)', false],
   ['bombtrack-hook-v1-1', 'Bombtrack Hook v1.1 (alpha.1 rebuilt)', true],
   ['bombtrack-hook-v2', 'Bombtrack Hook v2 (alpha.2)', true],
+  ['bombtrack-hook-v2-1', 'Bombtrack Hook v2.1 (alpha.2 4K texture)', true],
+  ['bombtrack-hook-v2-2', 'Bombtrack Hook v2.2 (alpha.2 + AI)', true],
+  ['bombtrack-hook-v2-3', 'Bombtrack Hook v2.3 (photo-matched)', true],
 ] as const) {
   test(`the published ${name} renders with its compressed color, normal and AO maps`, async ({ page }) => {
     const errors = collectErrors(page);

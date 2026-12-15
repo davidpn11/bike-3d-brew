@@ -231,7 +231,7 @@ still?").
 | Blurred frames | dropped before the rebuild; then one steady photo per frame | v1.1, then v2 (alpha.2) |
 | No spokes | spokes added as geometry | v1.1 |
 
-### What are v0, v1, v1.1 and v2?
+### What are v0, v1, v1.1, v2, v2.1, v2.2 and v2.3?
 
 One Bike picker entry per recording, so each can be compared with the last:
 
@@ -241,6 +241,9 @@ One Bike picker entry per recording, so each can be compared with the last:
 | v1 (alpha.1) | 551 4K video frames, in a garage | `custom` 250k in the bike box | 7.4 MB | crisper shape, the whole rear tyre and both pedals |
 | v1.1 (alpha.1 rebuilt) | the same, 132 blurred frames dropped | `raw` | 7.8 MB | texture 1.09× v1, shape 1.14×, spokes |
 | v2 (alpha.2) | 474 full-resolution photos | `raw`, 1.23M triangles | 8.1 MB | crank lettering, chainring and cassette teeth, rotor cutouts (drivetrain texture 1.32× v1.1) |
+| v2.1 (alpha.2 4K texture) | the same | v2's mesh, colour projected from the photos | 8.4 MB | rim decals, crank lettering and mud at the texel limit (close-view texture 2.07× v2) |
+| v2.2 (alpha.2 + AI) | the same | v2.1 plus Marigold-IID, run on the Mac | 8.6 MB | the garage's lighting taken out, glossy paint and matte tyres (2.38× v2) |
+| v2.3 (photo-matched) | the same | v2.2 checked against the photos in the viewer | 8.6 MB | no wax: black tyres and fork, the photos' brightness, matte rubber (2.75× v2) |
 
 Each version keeps its own folder under `apps/web/public/scenes/`, and no version replaces another.
 
@@ -248,7 +251,7 @@ Each version keeps its own folder under `apps/web/public/scenes/`, and no versio
 
 Those number the web models, not the recordings. [Capture quality](CAPTURE-QUALITY.md) counts every web model
 it built. Web v1 was the first 1.9 MB upload, web v2 is picker v0, web v3 was measured and not published, web
-v4 is picker v1, web v5 is picker v1.1 and web v6 is picker v2. Older CHANGELOG lines use the web numbers.
+v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, and web v8 is picker v2.3. Older CHANGELOG lines use the web numbers.
 
 ### What still looks wrong?
 
@@ -257,11 +260,21 @@ and the stand. The rebuild has no roughness map, so the whole bike shares one ro
 sheen on paint, rubber and metal. The bars were turned about 48° during the recording, so the Cockpit area
 looks at them from the front-left ([Capture quality](CAPTURE-QUALITY.md#web-model-v6-the-alpha2-recording-published)).
 
-### What is being tried now?
+### What fixed the wax look on v2?
 
-*In progress.* The main session is texturing the alpha.2 model straight from the full-resolution photos, and
-testing Marigold-IID, a diffusion model that runs locally on the Mac, to make roughness and metal maps against
-the wax look. Splats are a later option for spokes and gloss
+Three picker entries on v2's mesh (#62).
+- **v2.1** takes its colour straight from the 4K photos: each texel uses its best views, and spokes or the stand
+  in front drop out.
+- **v2.2** also runs Marigold-IID, a diffusion model, locally on the Mac. Its albedo guides the removal of the
+  garage's lighting, and its roughness joins the highlights seen across the photos in a roughness map. The paint
+  ends up glossy and the tyres matte.
+- **v2.3** fixes what still looked like wax on v2.2. Rendered in the viewer from the photos' own poses, v2.2
+  was 26% brighter than the photos, and the viewer's studio light turned the tyres and fork milky grey. v2.3
+  drops the highlights baked into the colour, keeps the floor off the tyre edges and is matte by default.
+  It now matches the photos' brightness ([Capture quality](CAPTURE-QUALITY.md#web-model-v8-matched-to-the-photos-in-the-viewer-published)).
+
+Marigold's metal predictions weren't used, because they called the garage wall metal. Splats are a later option
+for spokes and gloss
 ([Capture quality](CAPTURE-QUALITY.md#representation-the-only-route-to-real-spokes-and-gloss)).
 
 ## Privacy
@@ -341,8 +354,8 @@ checks, updates the docs and marks the PR ready
     and the viewer can find the close-ups.
   - PR #60 (alpha.4) walks the recording one segment at a time, with guided, timed close-ups part by part.
   - PR #63 (alpha.5) adds the corner guide, a small looping drawing of each move.
-- *In progress:* sharper textures from the full-resolution photos and roughness and metal maps from
-  Marigold-IID, both on the Mac.
+- *In review:* v2.1, v2.2 and v2.3 (PR #62): texture from the 4K photos, Marigold-IID materials, and the
+  photo-matched look.
 
 ### What comes after that?
 
