@@ -1,7 +1,8 @@
 # Recording workflow: segmented passes, guided close-ups, a corner guide
 
 A proposal for the iPhone app's recording screen, from the owner's first recording with app 0.1.0-alpha.2.
-Nothing here is built yet: the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the implementation items.
+App versions 0.1.0-alpha.3 to alpha.5 built it, with the differences listed under [What alpha.4 built](#what-alpha4-built) and
+[What alpha.5 built](#what-alpha5-built), and the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the items still open.
 The app's current screens, components, tokens, voice and haptics are drawn in the
 [app design spec](https://claude.ai/artifact/8Mh4owkPYzeaRqSB87x2MX) (a private Claude design canvas, open to the owner), with the proposed corner guide.
 
@@ -325,6 +326,77 @@ choices:
   both lines.
 - **VoiceOver:** the guide is one button labelled with the step's instruction. At a step change the app announces
   it and skips the step's voice clip.
+
+## Recording the whole bike up close (app 0.1.0-alpha.5)
+
+This is a way to record with app 0.1.0-alpha.5 as built, so that the whole bike gets close photos and not only the
+six close-up parts. It is stage 1 of [the pipeline](PIPELINE.md#stage-1-record). The alpha.2 recording is a walk at
+about 1.2 m with 10 photos of the chainring and 8 of the cassette from under 0.45 m
+([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
+
+**Setup:**
+
+- Take the bike out of the floor rack. Hold it with something small that does not touch the tyres, such as an axle
+  stand or a prop on the non-drive side. The rack in the alpha.2 recording left a gap under the rear tyre.
+- Keep 1.5 m free on every side, behind the bike too.
+- Set the bars straight, the front wheel in line and the drive-side crank forward and level. The alpha.2 recording
+  has the bars turned 48°.
+- Use even light with no sun patches, and keep the same light from the first photo to the last. The app locks
+  exposure and white balance 1 s after the start (`apps/ios/BikeCapture/Capture/RecordingSession.swift:383-391`).
+- Nothing may move until the recording ends.
+
+**A test first.** Record for one minute, export the bundle and open it on the Mac, because alpha.5 has not recorded
+a real bike yet. The phone needs about 5 GB free, since the alpha.2 bundle was 2.8 GB for 474 photos
+([Capture quality](CAPTURE-QUALITY.md#web-model-v6-the-alpha2-recording-published)).
+
+**The walk.** Walk each of passes 1 to 4 twice before you tick it. The outer lap is at about 1 m, as the app guides.
+The inner lap is at about 0.5 m in steps of 10 cm, with a stop for the tap at each step. When a photo saves from
+under 0.4 m the app says "Move back" (`RecordingSession.swift:445-448`), so stay just outside that.
+
+| Pass | What the inner lap covers |
+|---|---|
+| 1, hub height | wheels, hubs, brakes and drivetrain |
+| 2, saddle height | frame, saddle and the side of the cockpit |
+| 3, high, looking down | cockpit, top tube and the top of the saddle |
+| 4, low, looking up | bottom bracket, the underside and the derailleur from below |
+
+Then walk pass 5 (rear) and the six close-up parts as the app guides. Expect 600 to 700 photos and about 20 minutes.
+That is an estimate from three numbers. The alpha.2 walk saved 372 photos in its five passes (the table under
+[What went wrong](#what-went-wrong-in-the-owners-alpha2-recording)), the inner laps add about 260 (investigation,
+suggestion 2) and the six parts add 30. At the alpha.2 pace of 474 photos in 9 min 51 s the photos alone take about
+14 minutes.
+
+**The front end rule.** Do not shoot the fork, the front wheel or the cockpit only from straight ahead or from
+straight above. Come around from the side in small steps, so each photo shares most of its view with the one
+before, and keep some frame or wheel in the picture. In the alpha.2 recording a second rebuild of the same photos
+put 63 cameras in a different place, a median 18 mm away. 49 of them are three batches of close-ups taken from
+straight ahead or from above, at 0.26 to 0.44 m, and 12 more look at the front wheel from low in front. The 40
+drivetrain close-ups taken from the drive side at 0.44 m kept their cameras (investigation, "Camera check"). The
+bars did not turn during that recording. The steering angle read from the photos stays within 1.2° from start to
+end, so the solver misplaced those photos on a still bike. The investigation's reading, still untested, is that a
+photo of a thin wheel, bars and floor gives the solver too little to tie it to the rest.
+
+**Why alpha.5 allows it.** In a pass the app saves a photo whenever the phone is steady and has moved 4 cm or 3°
+since the last one, at most one every 0.5 s (`RecordingSession.swift:250-253`, `:278`, `FrameSelection.swift:8-13`).
+A pass has no photo limit and no timer. It ends only when you tick it (`CaptureGuide.swift:82-88`), and only the
+close-up parts tick themselves, after 5 photos (`CaptureGuide.swift:98-104`). So a second lap inside the same pass
+keeps saving, and its photos carry that pass's `segment` (`RecordingSession.swift:303-304`).
+
+**What is unproven.** No recording with inner laps exists, so nobody has measured how much the shape gains. The
+inner laps give about 0.17 mm per pixel (investigation, suggestion 2), where the median photo of the drivetrain has 0.42
+today ([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
+That is more detail in the photos, and not yet a measured gain in the model.
+
+**Afterwards,** while the bike is still set up:
+
+1. Export the bundle and AirDrop it to the Mac.
+2. Rebuild it with `bun run rebuild`. The alpha.2 rebuild took 21 minutes. The last step, the output zip, fails on
+   bundles over 2 GB after the model and the report are on disk ("Bundles over 2 GB" in the
+   [roadmap](../ROADMAP.md)).
+3. Run [the scorecard](PIPELINE.md#the-scorecard). Its stage 1 rows show a part with few close photos, and its
+   stage 2b rows show a batch of misplaced close-ups, before the bike goes back in the rack. The scorecard needs a
+   `crop.json` for the new rebuild and, for the outline rows, cut-outs. Both still come from one-off steps
+   ([pipeline, stage 3](PIPELINE.md#stage-3-web-model) and [stage 4](PIPELINE.md#stage-4-surface-from-the-photos)).
 
 ## Order of work
 

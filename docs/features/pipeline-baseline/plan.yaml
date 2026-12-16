@@ -1,0 +1,153 @@
+plan_id: pipeline-baseline
+objective: >
+  Put the five-stage pipeline baseline in the repo (stage document plus one scorecard command), and release
+  Bombtrack Hook v2.5 from the same alpha.2 recording with corrected close-up cameras.
+spec: null   # basis: docs/features/pipeline-baseline/investigation-model-pipeline.md; owner approved recommendations 1 and 2 on 2026-12-15
+created_at: 2026-12-15T12:10:00-06:00
+status: in_progress
+complexity: medium
+
+# All helpers run on the model the owner named for this work (fable), whatever the tier says.
+# Captures (photos, depth, poses) stay in ~/Downloads/bombtrack-build and are never committed.
+
+tasks:
+  - id: task_001
+    title: Corrected close-up cameras and a repainted Hook model (v2.5 GLB), outside the repo
+    slice: hook-v2-5
+    description: |
+      63 of 472 cameras of the published rebuild (run-cMpv0C) sit in a different place in a second rebuild, mostly front-end
+      close-ups. Produce a corrected poses.json in the published run's frame (localise each suspect photo against the steady
+      photos and the mesh, keep the best candidate per photo), then rerun v2.4's texture chain with it and write v25.glb.
+      Report camera-check numbers before and after, and a detail comparison at fork, front hub and cockpit.
+    wave: 1
+    agent: general-purpose
+    tier: deep
+    status: completed   # cameras: 50 re-posed, 14 dropped; overlap of the re-posed close-ups 0.60 to 0.79 (scorecard, checked by the planner). v25.glb looks almost the same as v2.4: the suspect photos carry 3 to 6% of the paint at the front end
+    dependencies: []
+    context_files:
+      - docs/features/pipeline-baseline/investigation-model-pipeline.md
+      - ~/Downloads/bombtrack-build/genai/scripts/ (make_v23.sh, make_v24.sh, common.py, project.py, investigation/camera_check.py)
+    acceptance_criteria:
+      - run-refined/poses.json has the same 473 samples and format as run-cMpv0C/poses.json
+      - median outline overlap of the 63 moved photos rises from 0.60 to at least 0.75; no steady photo drops by more than 0.01
+      - v25.glb loads in the viewer, same frame as v2.4, size within 10% of v2.4's 9.17 MB
+      - a written before/after table and three render pairs (fork, front hub, cockpit)
+    verification:
+      - camera_check.py rerun by the planner with the refined poses
+    estimated_effort: large
+
+  - id: task_002
+    title: Scorecard command prints per-stage numbers for any build
+    slice: baseline
+    description: |
+      tools/scorecard/scorecard.py: one Python command that takes a capture, a rebuild, a mesh, cut-outs and part boxes as
+      paths and prints the stage 1, 2b, 2c and 3 checks as a table plus scorecard.json. Built from the investigation scripts
+      (coverage.py, camera_check.py, silhouette.py), no hardcoded paths, with a synthetic self-test.
+    wave: 1
+    agent: claude-viewer-engineer
+    tier: standard
+    status: completed   # self-test and the Hook run verified by the planner; stage 1 counts now come from the dense mesh (cassette 8 under 0.45 m, not 11)
+    dependencies: []
+    context_files:
+      - docs/features/pipeline-baseline/investigation-model-pipeline.md
+      - ~/Downloads/bombtrack-build/genai/scripts/investigation/ (the scripts to port)
+    acceptance_criteria:
+      - "`bun run scorecard -- --self-test` passes with no private data"
+      - on the Hook data it reproduces the investigation's numbers (coverage, camera check, shape against cut-outs) within rounding
+      - no path, bike name or part box is hardcoded in the tool
+    verification:
+      - bun run scorecard -- --self-test
+      - the Hook command from the brief, numbers compared by the planner
+    estimated_effort: medium
+
+  - id: task_003
+    title: docs/PIPELINE.md, the five stages with a check per stage, and the recording protocol
+    slice: baseline
+    description: |
+      Turn the investigation into the standing document: five stages (what, where, inputs and outputs, checks, limits),
+      "what you see and which stage causes it", the v2.4 baseline table, and how to ask for an improvement. Add the whole-bike
+      recording protocol to RECORDING-WORKFLOW.md, a convention line in AGENTS.md, roadmap follow-ups, changelog, testing-guide row.
+    wave: 1
+    agent: claude-docs-engineer
+    tier: standard
+    status: completed   # docs:build passes; it stops now and then on the known Next.js advisory (roadmap item), a rerun passes
+    dependencies: []
+    context_files:
+      - docs/features/pipeline-baseline/investigation-model-pipeline.md
+    acceptance_criteria:
+      - docs/PIPELINE.md exists, follows the repo's doc style, and every number cites the investigation or a script
+      - bun run docs:build passes
+    verification:
+      - bun run docs:build
+    estimated_effort: medium
+
+  - id: task_004
+    title: Bombtrack Hook v2.5 in the Bike picker
+    slice: hook-v2-5
+    description: Scene folder, index.json entry and the perf.spec.ts row for v2.5, mirroring what PR #64 did for v2.4.
+    wave: 2
+    agent: claude-quality-engineer
+    tier: standard
+    status: in_progress   # v2.5 is the repaint with corrected cameras and a shared focal of 2938 px (v26.glb), done by the planner on claude/hook-v2-5 after the helpers hit the usage limit
+    dependencies: [task_001]
+    context_files:
+      - "git diff origin/claude/hook-v2-photo..origin/claude/hook-v2-4"
+    acceptance_criteria:
+      - v2.5 opens from the Bike picker; v2 to v2.4 are untouched
+      - typecheck, unit tests with coverage, build and e2e pass
+    verification:
+      - bun run typecheck && bun run test:coverage && bun run build && bun run e2e
+    estimated_effort: small
+
+  - id: task_005
+    title: v2.5 in the docs, with its scorecard row
+    slice: hook-v2-5
+    description: CAPTURE-QUALITY section for web model v10, PIPELINE.md baseline row and stage 2b note, changelog, roadmap, testing guide.
+    wave: 2
+    agent: claude-docs-engineer
+    tier: standard
+    status: completed   # written by the planner after the helpers hit the usage limit: PIPELINE.md, RECORDING-WORKFLOW.md, the roadmap and the investigation's follow-up section on the baseline branch; the v2.5 pages on claude/hook-v2-5
+    dependencies: [task_001, task_002, task_003]
+    context_files:
+      - docs/CAPTURE-QUALITY.md (the v9 section as the pattern)
+    acceptance_criteria:
+      - every number comes from task_001's report or a scorecard run
+      - bun run docs:build passes
+    verification:
+      - bun run docs:build
+    estimated_effort: small
+
+  - id: task_006
+    title: Did the front end move during the alpha.2 recording
+    slice: hook-v2-5
+    description: |
+      task_001 found the left bar twice in the mesh and close-ups where frame and front end disagree on one camera. Test whether
+      the bars turned partway through the recording, when and by how much. It decides the advice for the next recording.
+    wave: 2
+    agent: general-purpose
+    tier: deep
+    status: completed   # no: the steering angle stays within 1.23 degrees over the recording; the helper died on the usage limit and the planner finished the analysis from its saved outputs
+    dependencies: [task_001]
+    context_files:
+      - ~/Downloads/bombtrack-build/alpha2/work/run-refined/REPORT.md
+    acceptance_criteria:
+      - a yes or no with the photo index, the angle and the confidence, or what would settle it
+    verification:
+      - the planner reads the evidence table
+    estimated_effort: medium
+
+contracts:
+  - from_task: task_001
+    to_task: task_004
+    interface: ~/Downloads/bombtrack-build/genai/out/v25.glb, in v2.4's frame so v2.4's scene.bike.json carries over
+    format: GLB with Meshopt and KTX2, alphaMode MASK, like v24.glb
+  - from_task: task_001
+    to_task: task_005
+    interface: before/after numbers and the method, in task_001's report
+    format: ~/Downloads/bombtrack-build/alpha2/work/run-refined/REPORT.md
+  - from_task: task_002
+    to_task: task_003
+    interface: the scorecard's command line, fixed in the briefs
+    format: >
+      bun run scorecard -- --capture <dir> --run <dir> --mesh <file> --crop <crop.json> --masks <dir> --parts <parts.json>
+      [--other-run <dir>] [--web <dir>] [--out <scorecard.json>] ; bun run scorecard -- --self-test
