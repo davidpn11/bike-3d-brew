@@ -14,6 +14,13 @@
     "updatedAt": "2026-12-15T19:39:11-06:00"
   },
   {
+    "number": 67,
+    "title": "[roadmap] Bombtrack Hook v2.5: re-aligned photos",
+    "branch": "claude/hook-v2-5",
+    "sha": "1f638e3",
+    "updatedAt": "2026-12-15T14:40:43-06:00"
+  },
+  {
     "number": 66,
     "title": "[roadmap] Pipeline baseline: five stages and a scorecard per stage",
     "branch": "claude/pipeline-baseline",
