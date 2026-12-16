@@ -29,7 +29,13 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     private(set) var inIntro = false
     /// Close-ups: how far the hold before the next photo is, 0 to 1.
     private(set) var holdProgress: Double = 0
+    /// Held lens-down: the screen turns its overlay around so it reads the right way up.
+    private(set) var upsideDown = false
+    /// Held in landscape for a second during a segment.
+    private(set) var askPortrait = false
 
+    @ObservationIgnored private var roll = PhoneRoll.upright
+    @ObservationIgnored private var landscapeSince: TimeInterval?
     @ObservationIgnored private var samples: [PosesFile.Sample] = []
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored private var startedAt: TimeInterval = 0
@@ -165,6 +171,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         phase = .saving
         error = nil
         session.pause()
+        // No more frames to turn the overlay back for a retry.
+        upsideDown = false
         releaseExposure()
         endIntro()
         if wasRecording { voice.play(.stop) }
@@ -236,6 +244,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         guard phase == .ready || phase == .recording else { return }
         let (normal, message) = Self.describe(frame.camera.trackingState)
         setTracking(normal: normal, message: message)
+        // Only a tracked pose counts: an identity transform, as before tracking starts, would read as landscape.
+        if normal { updateRoll(frame.camera.transform, at: frame.timestamp) }
         let depth = frame.sceneDepth
         let confidence = depth?.confidenceMap
         let depthReady = normal && depth != nil && confidence != nil
@@ -374,6 +384,19 @@ final class RecordingSession: NSObject, ARSessionDelegate {
 
     private func setFeedback(_ text: String?) {
         if feedback != text { feedback = text }
+    }
+
+    /// Guidance only: a landscape or lens-down photo is saved like any other, with its full transform.
+    private func updateRoll(_ transform: simd_float4x4, at time: TimeInterval) {
+        roll = PhoneRoll(transform, previous: roll)
+        // Landscape and flat leave the overlay as it was. An iPad turns its whole interface when held upside down (Info.plist), so only a phone turns its overlay.
+        let lensDown = roll == .upsideDown && UIDevice.current.userInterfaceIdiom == .phone
+        if roll == .upright || roll == .upsideDown, upsideDown != lensDown { upsideDown = lensDown }
+        // The hint waits a second, because turning the phone lens-down passes through landscape. Like the other cues, none in the review.
+        landscapeSince = roll == .landscape && guide.current != nil ? landscapeSince ?? time : nil
+        let ask = landscapeSince.map { time - $0 >= 1 } ?? false
+        if askPortrait != ask { askPortrait = ask }
+        if ask { voice.play(.turnToPortrait) }
     }
 
     private func logTick(_ item: CaptureGuide.Item, at time: Double) {

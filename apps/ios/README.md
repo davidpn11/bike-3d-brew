@@ -96,8 +96,8 @@ Keep captures outside the repo.
 ## Testing
 
 - The Simulator can open the library and run unit tests. Recording needs a real iPhone or iPad with LiDAR.
-- Simulator tests cover frame selection, the manual checklist, and voice cue timing and assets. From `apps/ios`,
-  run the following commands.
+- Simulator tests cover frame selection, the manual checklist, how the phone is held (upright, lens-down, landscape
+  or flat), and voice cue timing and assets. From `apps/ios`, run the following commands.
   ```sh
   xcodegen generate
   xcrun simctl list devices available

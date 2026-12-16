@@ -21,6 +21,8 @@ final class VoiceCuesTests: XCTestCase {
         XCTAssertTrue(cues.canPlay(.trackingLost, at: 0, current: .passHub))
         XCTAssertTrue(cues.canPlay(.stop, at: 0, current: .trackingLost))
         XCTAssertFalse(cues.canPlay(.trackingBack, at: 0, current: .stop))
+        XCTAssertFalse(cues.canPlay(.turnToPortrait, at: 0, current: .passLow), "the portrait cue waits for the step's clip")
+        XCTAssertTrue(cues.canPlay(.trackingLost, at: 0, current: .turnToPortrait))
     }
 
     func testTooCloseWarningIsLowPriorityAndEverySegmentHasItsOwnClip() {

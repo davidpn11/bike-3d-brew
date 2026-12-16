@@ -48,6 +48,8 @@ struct CaptureScreen: View {
                         hint("Saving paused. \(model.tracking)")
                     } else if !model.hasDepth {
                         hint("Waiting for LiDAR depth.")
+                    } else if model.askPortrait {
+                        hint("Turn the phone to portrait")
                     } else if let feedback = model.feedback {
                         hint(feedback)
                     }
@@ -56,6 +58,9 @@ struct CaptureScreen: View {
             }
             .padding()
             .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4), value: model.inIntro)
+            // Held lens-down, the overlay turns to stay readable. The preview doesn't: a viewfinder looks right at any roll.
+            .rotationEffect(.degrees(model.upsideDown ? 180 : 0))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.upsideDown)
         }
         .onChange(of: model.guide.current) { _, item in
             // VoiceOver users hear the step from this announcement; the session skips the step's clip for them.
@@ -198,7 +203,7 @@ struct CaptureScreen: View {
             Circle()
                 .trim(from: 0, to: model.holdProgress)
                 .stroke(.green, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+                .rotationEffect(.degrees(model.upsideDown ? 90 : -90))
             Image(systemName: "plus").font(.title2).foregroundStyle(.white)
         }
         .frame(width: 96, height: 96)

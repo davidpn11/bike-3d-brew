@@ -4,7 +4,7 @@ struct VoiceCues {
     enum Clip: String, CaseIterable {
         case start, stop, passHub, passSaddle, passTop, passLow, passRear
         case partDerailleur, partCrankset, partCockpit, partForkCrown, partFrontHub, partFrontBrake, partRearBrake, partRearHub
-        case holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus
+        case holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus, turnToPortrait
         case trackingLost, trackingLostCloseUp, trackingBack, passDone, partDone, allPassesDone, lowStorage
 
         var priority: Int {
@@ -14,7 +14,7 @@ struct VoiceCues {
             case .start, .trackingBack: 2
             case .passHub, .passSaddle, .passTop, .passLow, .passRear, .passDone, .partDone, .allPassesDone,
                  .partDerailleur, .partCrankset, .partCockpit, .partForkCrown, .partFrontHub, .partFrontBrake, .partRearBrake, .partRearHub: 1
-            case .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
+            case .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus, .turnToPortrait: 0
             }
         }
 

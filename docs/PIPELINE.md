@@ -27,9 +27,9 @@ Words used below:
 
 ## Stage 1. Record
 
-The Bike Capture app (`apps/ios`, version `0.1.0-alpha.6` in `apps/ios/project.yml:33`) records one walk around the bike on an iPhone with LiDAR. It saves a 12
+The Bike Capture app (`apps/ios`, version `0.1.0-alpha.7` in `apps/ios/project.yml:33`) records one walk around the bike on an iPhone with LiDAR. It saves a 12
 MP photo each time the phone is steady and has moved 4 cm or 3° since the last photo, with the phone's pose and LiDAR depth
-(`apps/ios/BikeCapture/Capture/FrameSelection.swift:8-24`, `RecordingSession.swift:278`, `:295`). From alpha.4 the walk has five passes and then close-up
+(`apps/ios/BikeCapture/Capture/FrameSelection.swift:8-24`, `RecordingSession.swift:288`, `:305`). From alpha.4 the walk has five passes and then close-up
 parts of 5 photos each, six until alpha.5 and eight from alpha.6 (`CaptureGuide.swift:21-46`).
 
 - **In and out.** A bike that stands still goes in. `<name>.bikecapture.zip` comes out, with the photos, depth and confidence per photo, `poses.json`, browser

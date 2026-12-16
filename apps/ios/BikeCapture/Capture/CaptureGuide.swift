@@ -23,7 +23,7 @@ struct CaptureGuide {
              detail: "Phone at hub height, level. Start beside the rear wheel, step around the front, finish beside the rear wheel on the other side."),
         Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: "Phone at saddle height, level. Same walk around the front."),
         Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: "Hold the phone above your head and tilt it down. Same walk."),
-        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height. Keep it upright and tilt the top toward you."),
+        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height, tilted up. Flipping it lens-down is fine. The lenses sit about 10 cm lower."),
         Item(id: "pass-rear", title: "Pass 5 · rear, if the stand allows", detail: "Behind the bike: rear wheel, seat stays and saddle. Skip it if a stand or wall is in the way."),
     ]
 
