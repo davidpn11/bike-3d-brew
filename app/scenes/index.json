@@ -41,6 +41,26 @@
       "id": "bombtrack-hook-v2-3",
       "name": "Bombtrack Hook v2.3 (photo-matched)",
       "scene": "scenes/bombtrack-hook-v2-3/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-4",
+      "name": "Bombtrack Hook v2.4 (cut-out photos)",
+      "scene": "scenes/bombtrack-hook-v2-4/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-5",
+      "name": "Bombtrack Hook v2.5 (re-aligned photos)",
+      "scene": "scenes/bombtrack-hook-v2-5/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v3",
+      "name": "Bombtrack Hook v3 (alpha.5 test recording)",
+      "scene": "scenes/bombtrack-hook-v3/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v3-1",
+      "name": "Bombtrack Hook v3.1 (alpha.5 test 8K texture)",
+      "scene": "scenes/bombtrack-hook-v3-1/scene.bike.json"
     }
   ]
 }
