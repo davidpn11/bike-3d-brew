@@ -97,7 +97,7 @@ Keep captures outside the repo.
 
 - The Simulator can open the library and run unit tests. Recording needs a real iPhone or iPad with LiDAR.
 - Simulator tests cover frame selection, the manual checklist, how the phone is held (upright, lens-down, landscape
-  or flat), and voice cue timing and assets. From `apps/ios`, run the following commands.
+  or flat), the loop count of a pass, and voice cue timing and assets. From `apps/ios`, run the following commands.
   ```sh
   xcodegen generate
   xcrun simctl list devices available
@@ -118,6 +118,8 @@ Keep captures outside the repo.
 3. Walk three horseshoe passes at hub height, at saddle height, and from above. Start beside the
    rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
    Then walk a **low pass** (crouch, look up at the underside) and, if the stand allows, a **rear pass**.
+   From 0.1.0-alpha.7 the app asks for three loops in each of the first four passes, each a step closer, and
+   counts them on screen and by voice.
    Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
    About a second after recording starts the app locks exposure and white balance (autofocus stays
    continuous) and releases them on Finish or Cancel. Diagnostics show "Exposure locked".

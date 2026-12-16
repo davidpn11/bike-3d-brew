@@ -36,6 +36,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
 
     @ObservationIgnored private var roll = PhoneRoll.upright
     @ObservationIgnored private var landscapeSince: TimeInterval?
+    @ObservationIgnored private var spokenLoops: [String: Int] = [:]
     @ObservationIgnored private var samples: [PosesFile.Sample] = []
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored private var startedAt: TimeInterval = 0
@@ -316,7 +317,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 samples.append(result.sample)
                 shotCount = samples.count
                 lastSaved = current
-                let partDone = guide.recordFrame(in: segment, at: time)
+                let partDone = guide.recordFrame(in: segment, at: time, camera: source.camera.transform)
                 guard phase == .recording else { return }
                 error = nil
                 // A tap per photo: the cue to take the next step.
@@ -326,6 +327,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                     success.notificationOccurred(.success)
                     moveOn(from: segment, ticked: true)
                 } else if !closeUp {
+                    announceLoops(in: segment)
                     updateGuidance(distance: result.distance)
                 }
             } catch {
@@ -397,6 +399,13 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         let ask = landscapeSince.map { time - $0 >= 1 } ?? false
         if askPortrait != ask { askPortrait = ask }
         if ask { voice.play(.turnToPortrait) }
+    }
+
+    /// "Loop two…" when a pass photo ends a loop. If a louder clip is on, the next photos try again while that count stands.
+    private func announceLoops(in segment: CaptureGuide.Item) {
+        guard segment == guide.current, let ended = guide.endedLoops(for: segment), ended > spokenLoops[segment.id, default: 0],
+              let clip = VoiceCues.Clip.loop(ended + 1), voice.play(clip) else { return }
+        spokenLoops[segment.id] = ended
     }
 
     private func logTick(_ item: CaptureGuide.Item, at time: Double) {

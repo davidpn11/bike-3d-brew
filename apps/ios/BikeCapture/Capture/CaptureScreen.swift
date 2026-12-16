@@ -220,7 +220,8 @@ struct CaptureScreen: View {
                 Text("Review").font(.headline)
                 Text("Record any part in orange again, or tap Finish.").font(.caption)
                 ForEach(CaptureGuide.segments) { item in
-                    let done = model.guide.isDone(item)
+                    // A pass ticked with fewer than two loops is a gap too.
+                    let done = model.guide.isDone(item) && !model.guide.hasFewLoops(item)
                     HStack {
                         Image(systemName: done ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                             .foregroundStyle(done ? Color.green : Color.orange)
@@ -250,7 +251,9 @@ struct CaptureScreen: View {
 
     private func count(_ item: CaptureGuide.Item) -> String {
         let frames = model.guide.frames(for: item)
-        return CaptureGuide.closeUps.contains(item) ? "\(frames) of \(CaptureGuide.closeUpPhotos) photos" : frames == 1 ? "1 frame" : "\(frames) frames"
+        if CaptureGuide.closeUps.contains(item) { return "\(frames) of \(CaptureGuide.closeUpPhotos) photos" }
+        let photos = frames == 1 ? "1 frame" : "\(frames) frames"
+        return model.guide.loops(for: item).map { "\(photos) · \($0 == 1 ? "1 loop" : "\($0) loops")" } ?? photos
     }
 
     /// "Close-up 2 of 6 · Crankset", or the pass title.
@@ -301,7 +304,7 @@ struct CaptureScreen: View {
                         bigButton("Finish") { model.review() }
                     }
                 case .segment(let item):
-                    hint(item.detail)
+                    hint(model.guide.loopsLine(for: item).map { "\($0)\n\(item.detail)" } ?? item.detail)
                     bigButton("✓ \(item.title) done") { model.toggleChecklistItem(item) }
                     HStack(spacing: 16) {
                         if item == CaptureGuide.passes.last {
