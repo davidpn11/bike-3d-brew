@@ -1,5 +1,12 @@
 [
   {
+    "number": 70,
+    "title": "[roadmap] Portrait hint, lens-down and loop count (iOS 0.1.0-alpha.7)",
+    "branch": "claude/ios-alpha7",
+    "sha": "00c3f98",
+    "updatedAt": "2026-12-15T21:49:45-06:00"
+  },
+  {
     "number": 69,
     "title": "[roadmap] Bombtrack Hook v3 and v3.1: the alpha.5 test recording",
     "branch": "claude/hook-v3",
