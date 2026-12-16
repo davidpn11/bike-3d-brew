@@ -46,7 +46,7 @@ to 4, each a step closer, and counts them from the camera poses of the saved pho
   - The app does not notice when ARKit's frame jumps. In that test it moved 1.11 m and 51° between two photos 2.9 s apart, with tracking reported as normal on
     both, and the recording went on.
   - The loop count is checked on 18 made-up walks, of which 17 pass, and on the two real recordings. Nobody has tried it on a phone, and the rule that ends a
-    loop when you turn back is checked on made-up walks only ([Recording workflow](RECORDING-WORKFLOW.md#what-is-checked-and-what-is-not)).
+    loop when you turn back is checked on made-up walks and on the real passes replayed backwards, not on a real walk back ([Recording workflow](RECORDING-WORKFLOW.md#what-is-checked-and-what-is-not)).
   - [Recording workflow](RECORDING-WORKFLOW.md#recording-the-whole-bike-up-close-app-010-alpha5) has a protocol of three loops per pass that covers the whole
     bike up close with the app as built.
 

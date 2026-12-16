@@ -1,9 +1,9 @@
 start	Recording started. Take a step, stop, and wait for the tap. Then the next step.
 stop	Recording stopped.
 passHub	Pass one. Phone at hub height, level. Three loops, each a step closer.
-passSaddle	Pass two. Phone at saddle height, level.
-passTop	Pass three. Hold the phone above your head and tilt it down.
-passLow	Pass four. Crouch, phone at knee height, tilted up. Flipping it lens down is fine.
+passSaddle	Pass two. Phone at saddle height, level. Three loops again.
+passTop	Pass three. Hold the phone above your head and tilt it down. Three loops again.
+passLow	Pass four. Crouch, phone at knee height, tilted up. Flipping it lens down is fine. Three loops again.
 passRear	Last pass. Behind the bike, if the stand allows.
 partDerailleur	Close-up one. The rear derailleur and cassette.
 partCrankset	Close-up two. The crankset and chainring.

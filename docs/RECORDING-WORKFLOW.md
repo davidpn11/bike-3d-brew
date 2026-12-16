@@ -118,8 +118,9 @@ other side. New copy, shorter and about the rhythm:
 | 5 · rear | "Last pass. Behind the bike, if the stand allows." |
 
 From alpha.7 pass 1 says "Pass one. Phone at hub height, level. Three loops, each a step closer." and pass 4 says
-"Pass four. Crouch, phone at knee height, tilted up. Flipping it lens down is fine."
-(`tools/ios/voice-phrases.tsv:3`, `:6`, [What alpha.7 changed](#what-alpha7-changed)).
+"Pass four. Crouch, phone at knee height, tilted up. Flipping it lens down is fine. Three loops again." Passes 2
+and 3 keep their lines and end with "Three loops again." too
+(`tools/ios/voice-phrases.tsv:3-6`, [What alpha.7 changed](#what-alpha7-changed)).
 
 ### Guided close-ups
 
@@ -393,7 +394,7 @@ it changes what is saved.
   close-up ring still starts at the top (`CaptureScreen.swift:206`). An iPad turns its whole interface itself
   (`apps/ios/project.yml:40`).
 - **Pass 4 no longer asks for an upright phone.** The voice says "Pass four. Crouch, phone at knee height, tilted
-  up. Flipping it lens down is fine." The checklist says "Crouch, phone at knee height, tilted up. Flipping it
+  up. Flipping it lens down is fine. Three loops again." The checklist says "Crouch, phone at knee height, tilted up. Flipping it
   lens-down is fine. The lenses sit about 10 cm lower." (`CaptureGuide.swift:34`). The corner caption says *Knee
   height, tilt up / Lens-down is fine*, and the crossed-out upside-down phone in the drawing is now a plain small
   lens-down phone (`CornerGuideView.swift:53`, `:200-201`). The 10 cm is an estimate from the phone's size, with the
@@ -413,8 +414,8 @@ the next loop, a step closer to the bike.
 - **The app asks for three and shows the count.** In passes 1 to 4 the hint starts with the loop being walked. It
   reads *Loop 1 of 3*, then *Loop 2 of 3*, then *Loop 3 of 3, then tick the pass*, and *Loop 4, then tick the
   pass* if you go on (`CaptureGuide.swift:95-101`, `CaptureScreen.swift:307`). The text of each of those passes ends
-  with *Three loops, each a step closer.*, and the pass 1 clip says it too (`CaptureGuide.swift:27-34`,
-  `tools/ios/voice-phrases.tsv:3`). The rear pass is one arc and the close-ups are holds, so they have no loops
+  with *Three loops, each a step closer.*, and the pass 1 clip says it too. The clips of passes 2 to 4 end with "Three loops again."
+  (`CaptureGuide.swift:27-34`, `tools/ios/voice-phrases.tsv:3-6`). The rear pass is one arc and the close-ups are holds, so they have no loops
   (`CaptureGuide.swift:51-52`).
 - **The voice names each new loop.** When a loop ends the app says "Loop two. A step closer.", then "Loop three,
   the last one. Closer again.", then "Loop four. Tick the pass after this one.", and nothing after that
@@ -468,8 +469,13 @@ floor plane and how far the phone has walked sideways. Photos that look nearly s
   the landscape hint and the loop count are unseen. The 1 s wait and the rule that the review gets no hint have no
   unit test (`RecordingSession.swift:392-402`). The alert for under 20 frames is a system alert outside the overlay
   (`CaptureScreen.swift:79-84`), so it is expected to stay unturned.
-- **Known gap in the loop count.** Neither real recording has a walk back and forth, so the rule that ends a loop
-  when you turn back is checked on made-up walks only.
+- **Turning back on replayed recordings, measured.** Neither real recording has a walk back and forth. To test
+  turning back on real camera poses, each real pass was replayed there, back and there again, which is its saved
+  photos in order, then reversed, then in order, through `LoopCounter.swift` on the owner's Mac. Every pass of both
+  recordings then counts three times its recorded loops, and the counter notices each turn 3 to 25 photos after
+  it, which is the 0.8 m of walking back.
+- **Known gap in the loop count.** A replay walks back on the same path at the same distance. A real walk back, a
+  step closer to the bike, is checked on made-up walks only.
 - **Known limits of the loop count, from made-up walks.** The counter can be wrong in three ways:
   - Turning on the spot with the phone held out moves the phone sideways, so it can count. With the phone 0.4 m
     in front of the body, a turn of 130° counts one loop.
@@ -477,8 +483,9 @@ floor plane and how far the phone has walked sideways. Photos that look nearly s
     the bike that is a step back of about 50° around it.
   - One saved photo that faces more than 100° away from the one before ends a loop that is already wide enough.
 
-The clips `passHub` and `passLow` were made again, and `turnToPortrait`, `loopTwo`, `loopThree` and `loopFour` are
-new (`tools/ios/voice-phrases.tsv:3`, `:6`, `:21`, `:25-27`, with the audio in
+The clips `passHub`, `passSaddle`, `passTop` and `passLow` were made again, and `turnToPortrait`, `loopTwo`,
+`loopThree` and `loopFour` are new. The pass 4 clip is now 6.7 s long, and the pass 1 clip 4.8 s, so both talk past
+the 4 s intro, and a hint such as "Move back" waits until they end (`tools/ios/voice-phrases.tsv:3-6`, `:21`, `:25-27`, with the audio in
 `apps/ios/BikeCapture/Resources/Voice/`).
 
 ## Recording the whole bike up close (app 0.1.0-alpha.5)

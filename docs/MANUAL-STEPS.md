@@ -2,6 +2,13 @@
 
 Things an agent cannot do (hardware, accounts, decisions). Newest first.
 
+- **Check 0.1.0-alpha.7 on the phone** (needs the LiDAR iPhone): install it with `bun run ios:install` and go
+  through row #70 of the [testing guide](TESTING-GUIDE.md#what-each-pr-adds). Nobody has run this build on a phone.
+  First check that the text is upright when the phone is upright. Then, in pass 1, walk around the front of the
+  bike, turn and walk back a step closer. The hint should go to *Loop 2 of 3* and the voice should say "Loop two"
+  within about a metre of turning. Report a loop that is counted late, early or twice, and export the recording, so
+  the counter can be replayed on its camera poses.
+
 - **Record with 0.1.0-alpha.2** (needs the LiDAR iPhone): install the new build (version label bottom left),
   record the Hook with the step-pause-tap rhythm, and export. Check: the phone taps once per photo, "Hold still
   for each photo" appears if you keep walking, frames are 4:3 photos larger than 3840×2160, and the bundle size

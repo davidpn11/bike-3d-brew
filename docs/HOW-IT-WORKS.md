@@ -142,7 +142,7 @@ The loops of passes 1 to 4 are counted without any idea of where the bike is. A 
 phone faces has swept 120° and the phone has walked 0.5 m sideways, so looking back or panning with the phone in one spot
 counts nothing (`LoopCounter.swift`). The count is checked on 18 made-up walks, of which 17 pass, and on the two
 real recordings. Nobody has tried it on a phone, and neither real recording has a walk back and forth, so the rule
-for turning back is checked on made-up walks only
+for turning back is checked on made-up walks and on the real passes replayed backwards
 ([Loops in passes 1 to 4](RECORDING-WORKFLOW.md#loops-in-passes-1-to-4)).
 
 ### Does it only work for this bike?
