@@ -51,6 +51,16 @@
       "id": "bombtrack-hook-v2-5",
       "name": "Bombtrack Hook v2.5 (re-aligned photos)",
       "scene": "scenes/bombtrack-hook-v2-5/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v3",
+      "name": "Bombtrack Hook v3 (alpha.5 test recording)",
+      "scene": "scenes/bombtrack-hook-v3/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v3-1",
+      "name": "Bombtrack Hook v3.1 (alpha.5 test 8K texture)",
+      "scene": "scenes/bombtrack-hook-v3-1/scene.bike.json"
     }
   ]
 }

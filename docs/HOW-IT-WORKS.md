@@ -234,7 +234,7 @@ still?").
 | Blurred frames | dropped before the rebuild; then one steady photo per frame | v1.1, then v2 (alpha.2) |
 | No spokes | spokes added as geometry | v1.1 |
 
-### What are v0, v1, v1.1, v2 and v2.1 to v2.5?
+### What are v0, v1, v1.1, v2, v2.1 to v2.5, v3 and v3.1?
 
 One Bike picker entry per recording, so each can be compared with the last:
 
@@ -249,6 +249,8 @@ One Bike picker entry per recording, so each can be compared with the last:
 | v2.3 (photo-matched) | the same | v2.2 checked against the photos in the viewer | 8.6 MB | no wax: black tyres and fork, the photos' brightness, matte rubber (2.75× v2) |
 | v2.4 (cut-out photos) | the same | v2.3 with the bike cut out of every photo | 8.7 MB | no background in the texture: the white patches in the chainring and derailleur are gone |
 | v2.5 (re-aligned photos) | the same | v2.4 with 50 close-up cameras placed again and the photos' focal length corrected | 8.7 MB | bar tape wraps, stem cap and front tyre tread crisper; the drivetrain is unchanged |
+| v3 (alpha.5 test recording) | a 7.5 minute test with app alpha.5, 212 photos | rebuilt after correcting a tracking jump, cropped around the rear tyre, painted without de-lighting | 8.5 MB | chainring teeth, a whole pedal, a derailleur cage and dark steel drivetrain parts; the cassette is still a lump and the cockpit is softer than v2.5 |
+| v3.1 (alpha.5 test 8K texture) | the same test recording | v3 with 300,768 triangles and an 8192² colour texture, a 0.26 mm texel where v3 has 0.54 mm | 16.9 MB | the print on the crank and the derailleur is readable and the chain shows single links; the shape is v3's. Not checked on a phone |
 
 Each version keeps its own folder under `apps/web/public/scenes/`, and no version replaces another.
 
@@ -256,7 +258,7 @@ Each version keeps its own folder under `apps/web/public/scenes/`, and no versio
 
 Those number the web models, not the recordings. [Capture quality](CAPTURE-QUALITY.md) counts every web model
 it built. Web v1 was the first 1.9 MB upload, web v2 is picker v0, web v3 was measured and not published, web
-v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, web v8 is picker v2.3, web v9 is picker v2.4 and web v10 is picker v2.5. Older CHANGELOG lines use the web numbers.
+v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, web v8 is picker v2.3, web v9 is picker v2.4, web v10 is picker v2.5 and web v11 is picker v3 and v3.1. Older CHANGELOG lines use the web numbers.
 
 ### What still looks wrong?
 

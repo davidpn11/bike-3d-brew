@@ -460,6 +460,105 @@ are crisper. The drivetrain, the hubs and the fork legs look the same as in v2.4
   ARKit's.
 - The scripts ran once on the Mac, outside the repo, like v7 to v9. No photo left the Mac.
 
+## Web model v11: the alpha.5 test recording (published)
+
+The owner's first recording with the segmented flow, app 0.1.0-alpha.5, on 2026-12-15. It is a quick test, with
+the garage light and the bike's stand not as the owner wants them, and the rear tyre against a cabinet. It has 212
+photos in 7.5 minutes (passes of 40, 34, 21, 75 and 12 photos, then six close-ups of 5), against 474 for alpha.2.
+v11 is picker **v3 (alpha.5 test recording)**. The owner asked for the drivetrain first, in high definition and
+without the waxy look.
+
+**What each stage did, and what it had to work around:**
+- **Stage 1, record.** The app saved and exported every photo at 4032 x 3024 with its segment label and depth.
+  Between photos 62 and 63, 2.9 s apart in pass 2, the phone's tracking moved its whole frame by 1.11 m and 51.0°
+  about the vertical, and reported tracking as normal on both. The app showed nothing.
+- **Stage 2, rebuild.** The tool places the bike box with one fit between all of ARKit's cameras and all of
+  RealityKit's, so the first rebuild cut the wheels' bottoms off (537,754 triangles, 1.42 m long, "scale differs
+  by -15.2%"). RealityKit's own cameras were consistent, so a one-off script moved the first 62 ARKit cameras
+  into the later frame through them (residual median 10 mm) in a copy of the bundle. The second rebuild is whole:
+  735,529 triangles, 1.79 m long, scale 1.0009.
+- **Stage 3, web model.** The crop removes the cabinet with boxes that follow the tyre's outer circle, measured
+  on the tyre's clean upper arc (radius 0.353 m, 0.6 mm rms). A first straight cut flattened the tyre by 3 cm.
+- **Stage 4, surface from the photos.** Three settings differ from v2.5.
+  - One focal length of 2940 px for all 212 photos, where ARKit's is about 2% short. A scan from 2910 to 2970 px
+    peaks there, 2 px from alpha.2's 2938.
+  - No de-lighting. In this garage light the de-lighting step brightened the dark drivetrain parts, the cassette
+    by a median 1.85 times, which is the washed, waxy look. The plain blend of the photos matches them.
+  - Texels no photo sees (3.6%) take the colour of the nearest painted surface. They used to keep the rebuild's
+    baked colour, which put a white patch on the pedal.
+
+**Stage 4 against the photos.** Brightness of the black drivetrain parts (0 to 255; 10th, 50th and 90th
+percentile) in a close-up photo and in the model's colour seen from that photo's camera:
+
+| Part | Photo | De-lit, as v2.5 | Photo colour (v3) |
+|---|---|---|---|
+| Cassette and rear derailleur | 13 / 46 / 76 | 32 / 65 / 114 | 20 / 42 / 87 |
+| Chainring and crank | 8 / 41 / 76 | 19 / 42 / 92 | 14 / 33 / 80 |
+
+**Against v2.5.** `bun run scorecard` on each recording's dense model and cut-outs, both with their shared focal
+length. The part boxes are v2.5's, moved by the rear hub's offset between the two bike frames.
+
+| Stage | Row | v2.5 (474 photos) | v3 (212 photos) |
+|---|---|---|---|
+| 1 | Photos that see the chainring / the cassette | 247 / 217 | 123 / 84 |
+| 1 | Cassette, mm per pixel, best 10% / median | 0.20 / 0.41 | 0.16 / 0.48 |
+| 2b | Outline overlap, far photos | 0.82 | 0.85 (0.77 with ARKit's focal length) |
+| 2b | Outline overlap, close photos | 0.82 | 0.86 |
+| 2c | Chainring + crank, overlap / missing | 0.86 / 5.8% | 0.91 / 2.4% |
+| 2c | Cassette + rear derailleur | 0.75 / 17.9% | 0.83 / 8.3% |
+| 2c | Rear rotor + caliper | 0.81 / 11.3% | 0.83 / 7.7% |
+| 2c | Front hub + rotor | 0.76 / 13.8% | 0.79 / 9.5% |
+| 2c | Fork + head tube | 0.83 / 6.3% | 0.87 / 6.9% |
+| 2c | Cockpit | 0.85 / 8.3% | 0.76 / 18.1% |
+| 2c | Frame, main tubes | 0.88 / 4.9% | 0.93 / 3.9% |
+| 3 | Triangles, atlas used | 150,767, 38.6% | 150,768, 36.0% |
+| 4 | Texels with 3 or more photos | 97.6% | 96.1% |
+| 4 | Holes cut | 1.73% | 2.16% |
+| 5 | Download | 8.69 MB | 8.46 MB |
+
+**What you see.** The chainring has teeth and open windows, the crank reads "BOMBTRACK", the whole pedal is
+there, and the derailleur has its cage and lower pulley. The cassette and the black parts are dark steel again,
+not grey-brown. The rear tyre is round and the cabinet is gone.
+
+**v3.1, the same recording with an 8K texture.** v3's colour atlas limits print and chain links. Its texel is
+0.54 mm, and the best drivetrain photos hold 0.16 mm per pixel. v3.1 is stage 3 run again with 300,000 triangles
+and an 8192² colour atlas, then the same stage 4. Stages 1 and 2 are v3's, so the shape is the same.
+
+| Row | v3 | v3.1 |
+|---|---|---|
+| Triangles | 150,768 | 300,768 |
+| Colour atlas, texels used | 4096², 6.03 million (36.0%) | 8192², 26.93 million (40.1%) |
+| Texel size, median | 0.54 mm | 0.26 mm |
+| Texels with 3 or more photos | 96.1% | 95.3% |
+| Holes cut | 2.16% | 2.19% |
+| Edge strength, derailleur close-up (photo 17.0) | 12.9 | 15.6 |
+| Edge strength, chainring and crank close-up (photo 16.0) | 6.6 | 10.1 |
+| Download | 8.46 MB | 16.89 MB |
+| GPU memory, from `repack.mjs` | 18.7 MB | 50.7 MB |
+
+Edge strength is the mean absolute Laplacian of the grey image, in a close-up photo and in each model rendered
+from that photo's camera, over the pixels both models cover. In v3.1 the crank reads "BOMBTRACK BICYCLE COMPANY"
+and "BCD104 mm", the derailleur reads "SHIMANO" and the chain shows single links. v3 smears all of those.
+The earlier sections found that texture size was not the limit. The colour was the rebuild's bake then. Stage 4
+now paints from 12 MP photos, and on the drivetrain the atlas holds less than they do.
+
+**Limits:**
+- v3.1's 8192² texture needs a browser that accepts that size. It renders in Chrome on the Mac and in the test
+  browser. Nobody has opened it on a phone, and the viewer has no smaller texture to fall back to, which is why
+  v3 stays in the picker.
+- The cassette is still one lump with the chain painted on it, and fins of mesh stand between the spokes at
+  the rear hub. That is the rebuild's shape (stage 2c), fed by the photos (stage 1). The five derailleur close-ups
+  were taken from a median 0.73 m, where a pixel covers about 0.25 mm, and the app's close-up band is 0.4 to
+  0.7 m.
+- The cockpit is worse than v2.5, 0.76 against 0.85, with 18.1% of it missing. Its five close-ups are the
+  softest of the recording (median sharpness 204 against 317 for all photos) and it has 95 photos against 247.
+- The bars are turned about 46°, as in alpha.2.
+- No de-lighting means the garage's light and shadows stay in the colour. That suits this recording's dark
+  parts. Whether it suits a recording in better light is not known.
+- The position fix and the tyre-shaped crop were made by hand for this recording. The app does not flag a
+  tracking jump and the rebuild tool does not bridge one ([roadmap](../ROADMAP.md)).
+- The scripts ran once on the Mac, outside the repo, like v7 to v10. No photo left the Mac.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096

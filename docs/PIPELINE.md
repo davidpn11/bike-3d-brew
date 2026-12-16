@@ -38,7 +38,10 @@ parts of 5 photos each, six until alpha.5 and eight from alpha.6 (`CaptureGuide.
 - **Limits today.**
   - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:45`, `:100-106`), so the two
     drivetrain parts add 10 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
-  - The photos carry no exposure or ISO tags, and app versions alpha.3 to alpha.5 have not recorded a real bike.
+  - The photos carry no exposure or ISO tags. The first real recording with the segmented flow is the alpha.5 test of 2026-12-15 (212 photos in 7.5 minutes,
+    picker v3). Its five derailleur close-ups were taken from a median 0.73 m, at the far edge of the app's 0.4 to 0.7 m band.
+  - The app does not notice when ARKit's frame jumps. In that test it moved 1.11 m and 51° between two photos 2.9 s apart, with tracking reported as normal on
+    both, and the recording went on.
   - [Recording workflow](RECORDING-WORKFLOW.md#recording-the-whole-bike-up-close-app-010-alpha5) has a protocol that covers the whole bike up close with the app
     as built.
 
@@ -55,7 +58,9 @@ One command on the Mac, `bun run rebuild` (`tools/reconstruct/cli.mjs`, `build.m
 
 - **Checks.** `ingest.json` (kept, dropped, sharpness, angular coverage) and `report.box`.
 - **Limits today.** Nothing in the rebuild reads the `segment` and `closeUp` labels the app writes since alpha.3. That is open as "Use the close-up flags in the
-  rebuild and the viewer" in the [roadmap](../ROADMAP.md).
+  rebuild and the viewer" in the [roadmap](../ROADMAP.md). The bike box comes from one fit between all of ARKit's cameras and all of RealityKit's
+  (`tools/reconstruct/macos/Sources/BikeReconstruct/Box.swift:34-61`), so a tracking jump in the recording puts the box in the wrong place. The alpha.5 test
+  lost the wheels' bottoms that way until its first 62 cameras were moved into the later frame by hand.
 
 ### 2b. Cameras
 
@@ -140,6 +145,8 @@ This stage puts colour and materials on the web model from the photos. It runs f
     [roadmap](../ROADMAP.md).
   - It cannot repair stage 2. Photos projected onto a wrong surface (2c) or through a misplaced camera (2b) land in different places, and the blend averages
     them.
+  - De-lighting (4c) can wash out dark parts. On the alpha.5 test it brightened the cassette by a median 1.85 times and the derailleur by 1.72, so v3 is painted
+    without it. One strength for the whole bike is all the script has.
   - It projects with ARKit's focal length for each photo, which is about 2% short for the far photos (stage 2b's limits). `FOCAL_JSON` in the scripts'
     `common.py` takes another value per photo.
   - A texel is 0.52 mm and the atlas is 38.6% used.
@@ -183,7 +190,8 @@ outside the repo.
 | Soft when zoomed in close | 4 and 1 | A texel is 0.52 mm, and the median drivetrain photo has 0.42 mm per pixel. |
 | Bars turned 48° | 1 | The bike stood that way in the recording. |
 | Splat edges fuzzy and spiky | Side path | A first run with near-default settings. |
-| Pedal light grey and glassy | Not known | Nobody has looked into it. |
+| Pedal light grey and glassy, or with a white patch | 4b on the alpha.5 test, not known on v2.x | On the test 3.6% of the texels are seen by no photo and kept the rebuild's baked colour, white on the pedal. v3 colours them from the nearest painted surface. Nobody has checked v2.x for the same cause. |
+| Dark drivetrain parts washed out, grey-brown | 4c | On the alpha.5 test the de-lighting brightened the cassette by a median 1.85 times. Without it the black parts read 20 / 42 / 87 against the photo's 13 / 46 / 76. v3 is painted without it. |
 
 ## Baseline: Bombtrack Hook v2.4
 
@@ -271,6 +279,9 @@ the same outline as the real parts.
 | Version | Stage changed | Its rows, before and after | What you see |
 |---|---|---|---|
 | v2.5 (re-aligned photos) | 2b, as stage 4b uses it: 50 close-up cameras placed again, 14 left out, one focal length of 2938 px for the 409 steady photos | Outline overlap of far photos 0.76 to 0.82, of close photos 0.77 to 0.82 | Bar tape, stem cap and front tyre tread crisper. Drivetrain unchanged. [Capture quality, v10](CAPTURE-QUALITY.md#web-model-v10-the-photos-re-aligned-with-the-model-published) |
+
+| v3 (alpha.5 test recording) | 1: a new recording, 212 photos. 2: its first 62 ARKit cameras moved into the later tracking frame. 3: a crop that follows the rear tyre. 4: one focal length of 2940 px, no de-lighting, unseen texels coloured from their neighbours | Against v2.5: chainring overlap 0.86 to 0.91, cassette and derailleur 0.75 to 0.83 with missing 17.9% to 8.3%, cockpit 0.85 to 0.76 | Chainring teeth and windows, a whole pedal, a derailleur cage; dark drivetrain parts match the photos. Cassette still a lump, cockpit worse. [Capture quality, v11](CAPTURE-QUALITY.md#web-model-v11-the-alpha5-test-recording-published) |
+| v3.1 (alpha.5 test 8K texture) | 3: 300,000 triangles and an 8192² colour atlas, v3's crop. 4: v3's settings on the new atlas | Against v3: texel 0.54 to 0.26 mm; edge strength on the chainring close-up 6.6 to 10.1, where the photo has 16.0; download 8.46 to 16.89 MB, GPU memory 18.7 to 50.7 MB | Readable print on the crank and derailleur, single chain links. Same shape. Not checked on a phone. [Capture quality, v11](CAPTURE-QUALITY.md#web-model-v11-the-alpha5-test-recording-published) |
 
 The stage 2c rows of the baseline read 0.02 to 0.07 higher through v2.5's cameras with the same shape (cockpit 0.78 to 0.85, cassette 0.69 to 0.75). Compare a
 new shape through the same cameras as the old one.
