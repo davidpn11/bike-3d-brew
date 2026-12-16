@@ -410,6 +410,56 @@ v9 is picker **v2.4 (cut-out photos)**. v2.3 stays.
   that.
 - Comments can still pin to a cut-out hole, because the raycast ignores alpha.
 
+## Web model v10: the photos re-aligned with the model (published)
+
+The owner wants the whole bike sharp up close: cockpit, wheels, fork and drivetrain. The
+[pipeline investigation](PIPELINE.md#2b-cameras) found two errors in how the texture step aims the photos at the
+model, both in stage 2b's output. v10 is picker **v2.5 (re-aligned photos)**. v2.4 stays. The shape, normal map,
+AO, spokes, cut-outs and material are v2.4's. Only the colour texture differs.
+
+**What v2.5 changes:**
+- **Close-up cameras.** 64 photos, nearly all close-ups of the front end, had cameras that a second rebuild of
+  the same photos put a median 18 mm elsewhere. Each was placed again against the steady photos and the dense
+  model. 50 got a new camera. The 14 that found no reliable one are left out of the paint.
+- **Focal length.** The texture step used ARKit's focal length for each photo (median 2882 px), which is about
+  2% short for the far photos. The 409 steady photos now share 2938 px. The 50 placed again keep ARKit's value,
+  because their new cameras were solved with it.
+
+**Against the v2.4 baseline.** The stage 2b rows are `bun run scorecard` on the same dense model and cut-outs.
+
+| Stage | Row | v2.4 | v2.5 |
+|---|---|---|---|
+| 2b | Cameras used | 473 | 459 |
+| 2b | Outline overlap, far photos | 0.76 | 0.82 |
+| 2b | Outline overlap, close photos | 0.77 | 0.82 |
+| 4 | Texels with 3 or more photos | 97.7% | 97.6% |
+| 4 | Holes cut | 2.38% | 1.73% |
+| 5 | Download | 8.74 MB | 8.69 MB |
+
+- The stage 2c rows read higher too, with the same shape, because the photos they compare it with are aimed
+  better: cockpit 0.78 to 0.85, fork 0.76 to 0.83, front hub 0.69 to 0.76, cassette 0.69 to 0.75, chainring 0.84
+  to 0.86 and frame 0.85 to 0.88. The v2.4 baseline understated the shape by that much.
+- Texture detail in eight renders from the same viewpoints (variance of the Laplacian, v2.5 over v2.4) is 1.14
+  and 1.19 at the two cockpit views and 0.98 to 1.02 at the fork, hubs and drivetrain. Between 37% and 69% of
+  the pixels changed.
+- Brightness is unchanged. The median over those renders is 67 against v2.4's 68.
+
+**What you see.** The bar tape shows its wraps, the stem cap is one clean disc and the front tyre's tread blocks
+are crisper. The drivetrain, the hubs and the fork legs look the same as in v2.4.
+
+**Limits:**
+- It is a small step. The shapes are still the rebuild's, so the chainring, cassette and derailleur stay blobby.
+- The dense model has the left bar twice, two lobes a bar's width apart. v2.4 painted the false one like tape,
+  and on v2.5 it is patchy. The bars did not turn while recording (the steering angle stays within 1.2°), so it
+  comes from the rebuild.
+- Holes cut fell from 2.38% to 1.73% of the texels. That is probably fewer false cuts along tube edges, and
+  nobody checked it hole by hole.
+- 35 of the 409 steady photos still register badly with the model, the front hub's close-ups among them, and
+  they paint as before.
+- One focal length for 409 photos is a first fit. A value per pass was not tried, and the splat still uses
+  ARKit's.
+- The scripts ran once on the Mac, outside the repo, like v7 to v9. No photo left the Mac.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096

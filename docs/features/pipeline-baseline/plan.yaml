@@ -4,7 +4,7 @@ objective: >
   Bombtrack Hook v2.5 from the same alpha.2 recording with corrected close-up cameras.
 spec: null   # basis: docs/features/pipeline-baseline/investigation-model-pipeline.md; owner approved recommendations 1 and 2 on 2026-12-15
 created_at: 2026-12-15T12:10:00-06:00
-status: in_progress
+status: completed   # local commits on claude/pipeline-baseline and claude/hook-v2-5; pushing and the two PRs wait for the owner
 complexity: medium
 
 # All helpers run on the model the owner named for this work (fable), whatever the tier says.
@@ -88,7 +88,7 @@ tasks:
     wave: 2
     agent: claude-quality-engineer
     tier: standard
-    status: in_progress   # v2.5 is the repaint with corrected cameras and a shared focal of 2938 px (v26.glb), done by the planner on claude/hook-v2-5 after the helpers hit the usage limit
+    status: completed   # v2.5 is the repaint with corrected cameras and a shared focal of 2938 px (v26.glb), done by the planner on claude/hook-v2-5 after the helpers hit the usage limit; typecheck, 422 unit tests, build, 146 e2e and docs:build pass
     dependencies: [task_001]
     context_files:
       - "git diff origin/claude/hook-v2-photo..origin/claude/hook-v2-4"
