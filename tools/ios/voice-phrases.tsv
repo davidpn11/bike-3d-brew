@@ -9,9 +9,11 @@ partDerailleur	Close-up one. The rear derailleur and cassette.
 partCrankset	Close-up two. The crankset and chainring.
 partCockpit	Close-up three. The bars and stem, from above.
 partForkCrown	Close-up four. The fork crown, from the front.
-partFrontBrake	Close-up five. The front rotor and caliper.
-partDropouts	Last close-up. The axles, low on each side.
-holdStill	Hold still for each photo.
+partFrontHub	Close-up five. The front hub, low, from each side.
+partFrontBrake	Close-up six. The front rotor and caliper.
+partRearBrake	Close-up seven. The rear rotor and caliper.
+partRearHub	Last close-up. The rear hub, low, from the brake side and from behind.
+holdStill	Stop until you feel the tap. Then take the next step.
 moveCloser	Move closer.
 moveBack	Move back.
 tooCloseForFocus	Too close for focus. Step back.

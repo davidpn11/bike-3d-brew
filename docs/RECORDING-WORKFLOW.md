@@ -1,8 +1,8 @@
 # Recording workflow: segmented passes, guided close-ups, a corner guide
 
 A proposal for the iPhone app's recording screen, from the owner's first recording with app 0.1.0-alpha.2.
-App versions 0.1.0-alpha.3 to alpha.5 built it, with the differences listed under [What alpha.4 built](#what-alpha4-built) and
-[What alpha.5 built](#what-alpha5-built), and the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the items still open.
+App versions 0.1.0-alpha.3 to alpha.6 built it, with the differences listed under [What alpha.4 built](#what-alpha4-built),
+[What alpha.5 built](#what-alpha5-built) and [What alpha.6 changed](#what-alpha6-changed), and the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the items still open.
 The app's current screens, components, tokens, voice and haptics are drawn in the
 [app design spec](https://claude.ai/artifact/8Mh4owkPYzeaRqSB87x2MX) (a private Claude design canvas, open to the owner), with the proposed corner guide.
 
@@ -130,6 +130,9 @@ stays short, starting on the drive side where the passes end:
 | 4 | `fork-crown` | Fork crown and head tube | in front, then each side | 5 |
 | 5 | `front-brake` *(new)* | Front rotor and caliper | brake side (usually non-drive) | 5 |
 | 6 | `dropouts` | Front and rear axles | each side, low | 5 |
+
+From alpha.6 the list has eight parts: `dropouts` is split into `front-hub` and `rear-hub`, and `rear-brake` is new
+([What alpha.6 changed](#what-alpha6-changed)).
 
 **Distance 0.4–0.7 m** (LiDAR median at the image centre). The 0.4 m floor comes from alpha.0's video frames (the
 soft ones were cockpit close-ups at 0.2–0.35 m); alpha.2's photos under 0.4 m look sharp, so the floor may come down
@@ -327,6 +330,23 @@ choices:
 - **VoiceOver:** the guide is one button labelled with the step's instruction. At a step change the app announces
   it and skips the step's voice clip.
 
+## What alpha.6 changed
+
+The owner's first real recording with the segmented flow (alpha.5, 212 photos in 7.5 minutes, 2026-12-15) gave two
+pieces of feedback, and alpha.6 answers both.
+
+- **Eight close-up parts, named by wheel.** *Dropouts* asked for both axles in one step and did not say which end
+  to start with. The parts are now, in walking order: rear derailleur, crankset, cockpit, fork crown, **front hub**,
+  front brake, **rear brake**, **rear hub**. The ids `front-hub`, `rear-brake` and `rear-hub` are new in `poses.json`
+  and `record.json`, and `dropouts` is gone. Nothing reads these ids by name.
+- **The hold ends at the tap.** *Hold still for each photo* did not say for how long. The hint and its voice clip now
+  say *Stop until the tap, then step*, and the close-up caption says *Hold until the tap, then 10 cm*. The tap is the
+  photo being saved (`RecordingSession.swift`, `haptic.impactOccurred()`): in a pass it comes as soon as the phone is
+  steady, in a close-up after 0.6 s in range, when the ring is full. There is nothing to wait for after it.
+
+The voice clips for the changed lines were made again with `tools/ios/make-voice-clips.sh`'s commands (Samantha, 175
+words a minute): `holdStill`, `partFrontHub`, `partFrontBrake`, `partRearBrake`, `partRearHub`.
+
 ## Recording the whole bike up close (app 0.1.0-alpha.5)
 
 This is a way to record with app 0.1.0-alpha.5 as built, so that the whole bike gets close photos and not only the
@@ -408,7 +428,7 @@ Each ships as its own alpha (`0.1.0-alpha.3`, …), so the owner can record betw
 
 ## Decisions (owner, 2026-12-14)
 
-1. **Close-up parts:** all six above, including the new `crankset` and `front-brake`.
+1. **Close-up parts:** all six above, including the new `crankset` and `front-brake`. (Eight from alpha.6.)
 2. **The *Close-up* shutter goes.** Timed close-ups replace it.
 3. **Saving pauses during the 4 s intros.**
 4. **Start with 5 photos per part, a 0.6 s hold and a 0.4 m floor**, then tune them on the next recording.
