@@ -31,8 +31,10 @@ struct CornerGuide: Equatable {
         "crankset": [bottomBracket],
         "cockpit": [CGPoint(x: 0.69, y: 0.34)],
         "fork-crown": [CGPoint(x: 0.72, y: 0.48)],
+        "front-hub": [frontHub],
         "front-brake": [CGPoint(x: 0.77, y: 0.66)],
-        "dropouts": [rearHub, frontHub],
+        "rear-brake": [CGPoint(x: 0.27, y: 0.66)],
+        "rear-hub": [rearHub],
     ]
 
     static func step(_ stage: CaptureGuide.Stage) -> CornerGuide? {
@@ -52,7 +54,7 @@ struct CornerGuide: Equatable {
             case "pass-rear": return CornerGuide(move: .behind, caption: "Behind the bike\nIf the stand allows", label: label)
             default:
                 guard let parts = partPoints[item.id] else { return nil }
-                return CornerGuide(move: .plus, parts: parts, caption: "\(item.title)\nHold still, then 10 cm", label: "\(label) \(CaptureGuide.closeUpMethod)")
+                return CornerGuide(move: .plus, parts: parts, caption: "\(item.title)\nHold until the tap, then 10 cm", label: "\(label) \(CaptureGuide.closeUpMethod)")
             }
         }
     }

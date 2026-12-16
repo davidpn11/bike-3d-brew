@@ -359,6 +359,7 @@ checks, updates the docs and marks the PR ready
     and the viewer can find the close-ups.
   - PR #60 (alpha.4) walks the recording one segment at a time, with guided, timed close-ups part by part.
   - PR #63 (alpha.5) adds the corner guide, a small looping drawing of each move.
+  - PR #68 (alpha.6) names the close-ups by wheel (front hub, rear hub, front brake, rear brake) and ties the hold to the tap.
 - *In review:* v2.1, v2.2 and v2.3 (PR #62): texture from the 4K photos, Marigold-IID materials, and the
   photo-matched look.
 

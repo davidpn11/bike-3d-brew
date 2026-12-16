@@ -3,7 +3,7 @@ import Foundation
 struct VoiceCues {
     enum Clip: String, CaseIterable {
         case start, stop, passHub, passSaddle, passTop, passLow, passRear
-        case partDerailleur, partCrankset, partCockpit, partForkCrown, partFrontBrake, partDropouts
+        case partDerailleur, partCrankset, partCockpit, partForkCrown, partFrontHub, partFrontBrake, partRearBrake, partRearHub
         case holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus
         case trackingLost, trackingLostCloseUp, trackingBack, passDone, partDone, allPassesDone, lowStorage
 
@@ -13,7 +13,7 @@ struct VoiceCues {
             case .trackingLost, .trackingLostCloseUp, .lowStorage: 3
             case .start, .trackingBack: 2
             case .passHub, .passSaddle, .passTop, .passLow, .passRear, .passDone, .partDone, .allPassesDone,
-                 .partDerailleur, .partCrankset, .partCockpit, .partForkCrown, .partFrontBrake, .partDropouts: 1
+                 .partDerailleur, .partCrankset, .partCockpit, .partForkCrown, .partFrontHub, .partFrontBrake, .partRearBrake, .partRearHub: 1
             case .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus: 0
             }
         }
@@ -30,8 +30,10 @@ struct VoiceCues {
             case "crankset": .partCrankset
             case "cockpit": .partCockpit
             case "fork-crown": .partForkCrown
+            case "front-hub": .partFrontHub
             case "front-brake": .partFrontBrake
-            case "dropouts": .partDropouts
+            case "rear-brake": .partRearBrake
+            case "rear-hub": .partRearHub
             default: nil
             }
         }

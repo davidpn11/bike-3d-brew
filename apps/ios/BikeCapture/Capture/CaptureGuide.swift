@@ -1,6 +1,6 @@
 import Foundation
 
-/// The recording's fixed order: setup, five passes, six close-up parts, review. The guide knows the current segment,
+/// The recording's fixed order: setup, five passes, eight close-up parts, review. The guide knows the current segment,
 /// counts the frames saved in each and keeps the checklist, which stays the overview and the manual override.
 struct CaptureGuide {
     struct Item: Identifiable, Hashable {
@@ -16,7 +16,7 @@ struct CaptureGuide {
     static let setupTip = "A trainer or stand can anchor the rear wheel. Crop the stand out after rebuilding. Expect less coverage behind the bike."
     static let shootingTip = "Shade or overcast light, bike ≥ 1 m from walls, front wheel straight."
     static let rhythm = "Take a step, stop, and wait for the tap. Then the next step."
-    static let closeUpMethod = "Hold the phone about half a metre from the part. A photo saves after you hold still; then move about 10 cm and hold again."
+    static let closeUpMethod = "Hold the phone about half a metre from the part until the ring fills and you feel the tap. Then move about 10 cm and hold again."
 
     static let passes = [
         Item(id: "orbit-hub", title: "Pass 1 · hub height",
@@ -33,8 +33,10 @@ struct CaptureGuide {
         Item(id: "crankset", title: "Crankset", detail: "Crank arm and chainring, from the drive side."),
         Item(id: "cockpit", title: "Cockpit", detail: "Bars, stem and levers, from above."),
         Item(id: "fork-crown", title: "Fork crown", detail: "Head tube and crown, from the front, then each side."),
-        Item(id: "front-brake", title: "Front brake", detail: "Rotor and caliper, from the brake side."),
-        Item(id: "dropouts", title: "Dropouts", detail: "Front and rear axles, low on each side."),
+        Item(id: "front-hub", title: "Front hub", detail: "Front axle and fork ends, low, from each side."),
+        Item(id: "front-brake", title: "Front brake", detail: "Front rotor and caliper, from the brake side."),
+        Item(id: "rear-brake", title: "Rear brake", detail: "Rear rotor and caliper, from the brake side."),
+        Item(id: "rear-hub", title: "Rear hub", detail: "Rear axle and frame ends, low, from the brake side and from behind."),
     ]
 
     static let segments = passes + closeUps

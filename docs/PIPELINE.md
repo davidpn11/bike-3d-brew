@@ -27,16 +27,16 @@ Words used below:
 
 ## Stage 1. Record
 
-The Bike Capture app (`apps/ios`, version `0.1.0-alpha.5` in `apps/ios/project.yml:33`) records one walk around the bike on an iPhone with LiDAR. It saves a 12
+The Bike Capture app (`apps/ios`, version `0.1.0-alpha.6` in `apps/ios/project.yml:33`) records one walk around the bike on an iPhone with LiDAR. It saves a 12
 MP photo each time the phone is steady and has moved 4 cm or 3° since the last photo, with the phone's pose and LiDAR depth
-(`apps/ios/BikeCapture/Capture/FrameSelection.swift:8-24`, `RecordingSession.swift:278`, `:295`). From alpha.4 the walk has five passes and then six close-up
-parts of 5 photos each (`CaptureGuide.swift:21-44`).
+(`apps/ios/BikeCapture/Capture/FrameSelection.swift:8-24`, `RecordingSession.swift:278`, `:295`). From alpha.4 the walk has five passes and then close-up
+parts of 5 photos each, six until alpha.5 and eight from alpha.6 (`CaptureGuide.swift:21-46`).
 
 - **In and out.** A bike that stands still goes in. `<name>.bikecapture.zip` comes out, with the photos, depth and confidence per photo, `poses.json`, browser
   copies and a manifest with the checklist ([Architecture](ARCHITECTURE.md#bike-capture1-ios-export-zip-or-toolsreconstruct-package)).
 - **Checks.** The device log, `imageCount` and the photo count per segment in the manifest. The scorecard adds coverage per part.
 - **Limits today.**
-  - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:43`, `:98-104`), so the two
+  - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:45`, `:100-106`), so the two
     drivetrain parts add 10 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
   - The photos carry no exposure or ISO tags, and app versions alpha.3 to alpha.5 have not recorded a real bike.
   - [Recording workflow](RECORDING-WORKFLOW.md#recording-the-whole-bike-up-close-app-010-alpha5) has a protocol that covers the whole bike up close with the app

@@ -5,15 +5,15 @@ final class CaptureGuideTests: XCTestCase {
     private let passes = CaptureGuide.passes
     private let parts = CaptureGuide.closeUps
 
-    func testSegmentsRunPassesThenSixPartsWithStableIds() {
+    func testSegmentsRunPassesThenEightPartsWithStableIds() {
         XCTAssertEqual(passes.map(\.id), ["orbit-hub", "orbit-saddle", "orbit-top", "pass-low", "pass-rear"])
-        XCTAssertEqual(parts.map(\.id), ["derailleur", "crankset", "cockpit", "fork-crown", "front-brake", "dropouts"])
+        XCTAssertEqual(parts.map(\.id), ["derailleur", "crankset", "cockpit", "fork-crown", "front-hub", "front-brake", "rear-brake", "rear-hub"])
         var guide = CaptureGuide()
         XCTAssertEqual(guide.stage, .setup)
         guide.start(at: 0)
         XCTAssertEqual(guide.current, passes[0])
         XCTAssertFalse(guide.isCloseUp)
-        XCTAssertEqual(guide.total, 11)
+        XCTAssertEqual(guide.total, 13)
     }
 
     func testTickingTheCurrentPassMovesOnAndSkipDoesNotTick() {
@@ -72,7 +72,7 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertFalse(guide.isDone(parts[1]))
         for part in parts.dropFirst(2) { guide.next(at: 6); XCTAssertNotEqual(guide.current, part) }
         XCTAssertEqual(guide.stage, .review)
-        XCTAssertEqual(CaptureGuide.segments.filter { !guide.isDone($0) }.map(\.id), ["crankset", "cockpit", "fork-crown", "front-brake", "dropouts"])
+        XCTAssertEqual(CaptureGuide.segments.filter { !guide.isDone($0) }.map(\.id), ["crankset", "cockpit", "fork-crown", "front-hub", "front-brake", "rear-brake", "rear-hub"])
 
         guide.goBack(to: parts[1], at: 10)
         for photo in 1...3 { _ = guide.recordFrame(in: parts[1], at: 10 + Double(photo)) }

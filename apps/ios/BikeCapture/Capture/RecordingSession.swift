@@ -278,7 +278,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         } else if !(previous.map(current.isSteady) ?? false) {
             // A photo is due but the phone is moving. Ask for the step-and-pause rhythm once none has been saved for a while.
             if current.time - (lastSaved?.time ?? startedAt) > 2 {
-                feedback = "Hold still for each photo"
+                feedback = "Stop until the tap, then step"
                 voice.play(.holdStill)
             }
             return
