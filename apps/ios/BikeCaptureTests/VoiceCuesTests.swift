@@ -21,6 +21,19 @@ final class VoiceCuesTests: XCTestCase {
         XCTAssertTrue(cues.canPlay(.trackingLost, at: 0, current: .passHub))
         XCTAssertTrue(cues.canPlay(.stop, at: 0, current: .trackingLost))
         XCTAssertFalse(cues.canPlay(.trackingBack, at: 0, current: .stop))
+        XCTAssertFalse(cues.canPlay(.turnToPortrait, at: 0, current: .passLow), "the portrait cue waits for the step's clip")
+        XCTAssertTrue(cues.canPlay(.trackingLost, at: 0, current: .turnToPortrait))
+    }
+
+    func testLoopClipsAnnounceLoopsTwoToFourAndSitBetweenTheHintsAndTheStepClips() {
+        XCTAssertEqual((0...5).map(VoiceCues.Clip.loop), [nil, nil, .loopTwo, .loopThree, .loopFour, nil], "loop one has the pass's own clip")
+        XCTAssertEqual(VoiceCues.Clip.loop(CaptureGuide.voicedLoops), .loopFour)
+        let cues = VoiceCues()
+        XCTAssertTrue(cues.canPlay(.loopTwo, at: 0, current: .moveBack), "a hint can't swallow a loop")
+        XCTAssertFalse(cues.canPlay(.moveBack, at: 0, current: .loopTwo))
+        XCTAssertFalse(cues.canPlay(.loopTwo, at: 0, current: .trackingBack), "tried again on the next photo")
+        XCTAssertTrue(cues.canPlay(.passDone, at: 0, current: .loopFour), "ticking while \"Tick the pass after this one\" still talks")
+        XCTAssertTrue(cues.canPlay(.passSaddle, at: 0, current: .loopThree))
     }
 
     func testTooCloseWarningIsLowPriorityAndEverySegmentHasItsOwnClip() {

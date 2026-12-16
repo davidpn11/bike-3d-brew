@@ -50,7 +50,7 @@ struct CornerGuide: Equatable {
             case "orbit-hub": return CornerGuide(move: .pass(height: 0.68, tilt: 0, target: rearHub), caption: "Hub height\nLevel · step, stop", label: label)
             case "orbit-saddle": return CornerGuide(move: .pass(height: 0.37, tilt: 0, target: saddle), caption: "Saddle height\nLevel · step, stop", label: label)
             case "orbit-top": return CornerGuide(move: .pass(height: 0.12, tilt: 35, target: topTube), caption: "Above your head\nTilt it down", label: label)
-            case "pass-low": return CornerGuide(move: .pass(height: 0.84, tilt: -25, target: bottomBracket), caption: "Knee height\nUpright, top to you", label: label)
+            case "pass-low": return CornerGuide(move: .pass(height: 0.84, tilt: -25, target: bottomBracket), caption: "Knee height, tilt up\nLens-down is fine", label: label)
             case "pass-rear": return CornerGuide(move: .behind, caption: "Behind the bike\nIf the stand allows", label: label)
             default:
                 guard let parts = partPoints[item.id] else { return nil }
@@ -177,7 +177,7 @@ private struct GuideDrawing {
         phone.translateBy(x: center.x, y: center.y)
         phone.rotate(by: .degrees(tilt))
         phone.fill(Path(roundedRect: CGRect(x: -0.03 * size, y: -0.055 * size, width: 0.06 * size, height: 0.11 * size), cornerRadius: 0.012 * size), with: accent)
-        // The lens near the top, so a phone held the wrong way up reads as one.
+        // The lens near the top, so a phone held lens-down reads as one.
         phone.fill(circle(CGPoint(x: 0, y: -0.035 * size), 0.009), with: .color(.white))
     }
 
@@ -197,15 +197,8 @@ private struct GuideDrawing {
             pulse.opacity = 1 - progress
             stroke(circle(phone, 0.07 + 0.05 * progress), &pulse, shading: accent)
         }
-        if tilt < 0 {
-            // Not upside down: a small crossed-out phone held the wrong way.
-            let corner = p(0.9, 0.12)
-            drawPhone(&context, at: corner, tilt: 180)
-            var cross = Path()
-            cross.addLines([p(0.85, 0.06), p(0.95, 0.18)])
-            cross.addLines([p(0.95, 0.06), p(0.85, 0.18)])
-            stroke(cross, &context, width: line * 1.6)
-        }
+        // The low pass also works lens-down: the same lean, flipped, small in the corner.
+        if tilt < 0 { drawPhone(&context, at: p(0.9, 0.12), tilt: tilt + 180) }
     }
 
     private func drawPlus(_ context: inout GraphicsContext) {

@@ -26,17 +26,19 @@ final class CaptureSpeech: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    func play(_ clip: VoiceCues.Clip, followedBy followUp: VoiceCues.Clip? = nil) {
-        guard enabled else { return }
+    /// Returns whether the clip started, so a cue that must be heard can try again.
+    @discardableResult
+    func play(_ clip: VoiceCues.Clip, followedBy followUp: VoiceCues.Clip? = nil) -> Bool {
+        guard enabled else { return false }
         let now = ProcessInfo.processInfo.systemUptime
         let playing = player?.isPlaying == true ? current : nil
         guard cues.canPlay(clip, at: now, current: playing) else {
             if clip == .trackingBack, playing == .trackingLost { next = clip }
-            return
+            return false
         }
         guard let url = Bundle.main.url(forResource: clip.rawValue, withExtension: "m4a", subdirectory: "Voice") else {
             logger.error("Missing voice clip: \(clip.rawValue, privacy: .public)")
-            return
+            return false
         }
         do {
             if !audioActive { activate() }
@@ -50,12 +52,14 @@ final class CaptureSpeech: NSObject, AVAudioPlayerDelegate {
             if newPlayer.play() {
                 cues.markPlayed(clip, at: now)
                 logger.info("Played voice clip: \(clip.rawValue, privacy: .public)")
+                return true
             } else {
                 logger.error("Could not play voice clip: \(clip.rawValue, privacy: .public)")
             }
         } catch {
             logger.error("Voice clip error: \(error.localizedDescription, privacy: .public)")
         }
+        return false
     }
 
     var remainingPlayback: TimeInterval {

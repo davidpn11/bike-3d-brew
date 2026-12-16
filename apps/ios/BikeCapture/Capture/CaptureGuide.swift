@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// The recording's fixed order: setup, five passes, eight close-up parts, review. The guide knows the current segment,
 /// counts the frames saved in each and keeps the checklist, which stays the overview and the manual override.
@@ -18,12 +19,19 @@ struct CaptureGuide {
     static let rhythm = "Take a step, stop, and wait for the tap. Then the next step."
     static let closeUpMethod = "Hold the phone about half a metre from the part until the ring fills and you feel the tap. Then move about 10 cm and hold again."
 
+    /// Passes 1 to 4 are walked in loops, each a step closer, so the whole bike gets close photos. `suggestedLoops` is what the app asks
+    /// for, under `enoughLoops` the review shows a gap, and the voice announces up to loop `voicedLoops`. The tick stays manual at any count.
+    static let suggestedLoops = 3
+    static let enoughLoops = 2
+    static let voicedLoops = 4
+    static let loopsTip = "Three loops, each a step closer."
+
     static let passes = [
         Item(id: "orbit-hub", title: "Pass 1 · hub height",
-             detail: "Phone at hub height, level. Start beside the rear wheel, step around the front, finish beside the rear wheel on the other side."),
-        Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: "Phone at saddle height, level. Same walk around the front."),
-        Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: "Hold the phone above your head and tilt it down. Same walk."),
-        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height. Keep it upright and tilt the top toward you."),
+             detail: "Phone at hub height, level. Start beside the rear wheel, step around the front, finish beside the rear wheel on the other side. \(loopsTip)"),
+        Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: "Phone at saddle height, level. Same walk around the front. \(loopsTip)"),
+        Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: "Hold the phone above your head and tilt it down. Same walk. \(loopsTip)"),
+        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height, tilted up. Flipping it lens-down is fine. The lenses sit about 10 cm lower. \(loopsTip)"),
         Item(id: "pass-rear", title: "Pass 5 · rear, if the stand allows", detail: "Behind the bike: rear wheel, seat stays and saddle. Skip it if a stand or wall is in the way."),
     ]
 
@@ -40,6 +48,8 @@ struct CaptureGuide {
     ]
 
     static let segments = passes + closeUps
+    /// The rear pass is one arc behind the bike, not a loop.
+    static let loopPasses = Array(passes.dropLast())
 
     /// Close-ups: a part ticks itself at `closeUpPhotos`; *Next part* ticks it from `closeUpMinimumPhotos`.
     static let closeUpPhotos = 5
@@ -60,6 +70,7 @@ struct CaptureGuide {
     private var started: [String: Double] = [:]
     private var checked: [String: Double] = [:]
     private var frames: [String: Int] = [:]
+    private var loopCounters: [String: LoopCounter] = [:]
 
     var current: Item? {
         if case .segment(let item) = stage { item } else { nil }
@@ -72,6 +83,22 @@ struct CaptureGuide {
 
     func isDone(_ item: Item) -> Bool { checked[item.id] != nil }
     func frames(for item: Item) -> Int { frames[item.id, default: 0] }
+
+    /// Loops walked in a pass so far, the one in progress included once it has swept far enough. Nil for the rear pass and the close-ups.
+    func loops(for item: Item) -> Int? { Self.loopPasses.contains(item) ? loopCounters[item.id]?.counted ?? 0 : nil }
+    func hasFewLoops(_ item: Item) -> Bool { loops(for: item).map { $0 < Self.enoughLoops } ?? false }
+
+    /// Loops that have ended. The cues follow this and not `loops`: a cue when the sweep is wide enough invites turning back before
+    /// the rear of the bike is photographed.
+    func endedLoops(for item: Item) -> Int? { Self.loopPasses.contains(item) ? loopCounters[item.id]?.ended ?? 0 : nil }
+
+    /// The loop being walked: "Loop 1 of 3", "Loop 3 of 3, then tick the pass", "Loop 4, then tick the pass".
+    func loopsLine(for item: Item) -> String? {
+        endedLoops(for: item).map { ended in
+            let loop = ended + 1, of = Self.suggestedLoops
+            return loop < of ? "Loop \(loop) of \(of)" : loop == of ? "Loop \(loop) of \(of), then tick the pass" : "Loop \(loop), then tick the pass"
+        }
+    }
 
     /// Start recording, or carry on from the review: the first segment not done.
     mutating func start(at time: Double) {
@@ -96,9 +123,11 @@ struct CaptureGuide {
         advance(at: time)
     }
 
-    /// Counts a frame saved in `item`. Returns true when it was the close-up's last photo: the part is ticked and the guide moved on.
-    mutating func recordFrame(in item: Item, at time: Double) -> Bool {
+    /// Counts a frame saved in `item`, and its `camera` transform toward the pass's loops. Returns true when it was the close-up's last
+    /// photo: the part is ticked and the guide moved on.
+    mutating func recordFrame(in item: Item, at time: Double, camera: simd_float4x4? = nil) -> Bool {
         frames[item.id, default: 0] += 1
+        if let camera, Self.loopPasses.contains(item) { loopCounters[item.id, default: LoopCounter()].add(camera) }
         guard item == current, Self.closeUps.contains(item), frames(for: item) >= Self.closeUpPhotos, !isDone(item) else { return false }
         checked[item.id] = time
         advance(at: time)
@@ -107,8 +136,11 @@ struct CaptureGuide {
 
     mutating func review() { stage = .review }
 
-    /// From the review: record a gap again.
-    mutating func goBack(to item: Item, at time: Double) { begin(item, at: time) }
+    /// From the review: record a gap again. A pass ticked with too few loops is unticked, so its button ticks it again.
+    mutating func goBack(to item: Item, at time: Double) {
+        checked[item.id] = nil
+        begin(item, at: time)
+    }
 
     var checklist: [BikeRecord.ChecklistItem] {
         Self.segments.enumerated().map { index, item in

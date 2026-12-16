@@ -48,6 +48,8 @@ struct CaptureScreen: View {
                         hint("Saving paused. \(model.tracking)")
                     } else if !model.hasDepth {
                         hint("Waiting for LiDAR depth.")
+                    } else if model.askPortrait {
+                        hint("Turn the phone to portrait")
                     } else if let feedback = model.feedback {
                         hint(feedback)
                     }
@@ -56,6 +58,9 @@ struct CaptureScreen: View {
             }
             .padding()
             .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4), value: model.inIntro)
+            // Held lens-down, the overlay turns to stay readable. The preview doesn't: a viewfinder looks right at any roll.
+            .rotationEffect(.degrees(model.upsideDown ? 180 : 0))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.upsideDown)
         }
         .onChange(of: model.guide.current) { _, item in
             // VoiceOver users hear the step from this announcement; the session skips the step's clip for them.
@@ -198,7 +203,7 @@ struct CaptureScreen: View {
             Circle()
                 .trim(from: 0, to: model.holdProgress)
                 .stroke(.green, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+                .rotationEffect(.degrees(model.upsideDown ? 90 : -90))
             Image(systemName: "plus").font(.title2).foregroundStyle(.white)
         }
         .frame(width: 96, height: 96)
@@ -215,7 +220,8 @@ struct CaptureScreen: View {
                 Text("Review").font(.headline)
                 Text("Record any part in orange again, or tap Finish.").font(.caption)
                 ForEach(CaptureGuide.segments) { item in
-                    let done = model.guide.isDone(item)
+                    // A pass ticked with fewer than two loops is a gap too.
+                    let done = model.guide.isDone(item) && !model.guide.hasFewLoops(item)
                     HStack {
                         Image(systemName: done ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                             .foregroundStyle(done ? Color.green : Color.orange)
@@ -245,7 +251,9 @@ struct CaptureScreen: View {
 
     private func count(_ item: CaptureGuide.Item) -> String {
         let frames = model.guide.frames(for: item)
-        return CaptureGuide.closeUps.contains(item) ? "\(frames) of \(CaptureGuide.closeUpPhotos) photos" : frames == 1 ? "1 frame" : "\(frames) frames"
+        if CaptureGuide.closeUps.contains(item) { return "\(frames) of \(CaptureGuide.closeUpPhotos) photos" }
+        let photos = frames == 1 ? "1 frame" : "\(frames) frames"
+        return model.guide.loops(for: item).map { "\(photos) · \($0 == 1 ? "1 loop" : "\($0) loops")" } ?? photos
     }
 
     /// "Close-up 2 of 6 · Crankset", or the pass title.
@@ -296,7 +304,7 @@ struct CaptureScreen: View {
                         bigButton("Finish") { model.review() }
                     }
                 case .segment(let item):
-                    hint(item.detail)
+                    hint(model.guide.loopsLine(for: item).map { "\($0)\n\(item.detail)" } ?? item.detail)
                     bigButton("✓ \(item.title) done") { model.toggleChecklistItem(item) }
                     HStack(spacing: 16) {
                         if item == CaptureGuide.passes.last {

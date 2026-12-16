@@ -80,12 +80,15 @@ path from installing the app to opening the result in the viewer.
 
 ### How does a recording go?
 
-With app 0.1.0-alpha.2 you start beside the rear wheel and walk a horseshoe around the front of the bike, five
-times: hub height, saddle height, high, low and behind. Then you take close-ups of the fork crown, the dropouts,
-the rear derailleur and the cockpit. A checklist of these nine items and short voice cues guide you. The rhythm
-is step, stop, wait for the tap. The phone saves a photo only when it is steady, at most two a second, and taps
-once for each one. [Recording workflow](RECORDING-WORKFLOW.md#todays-flow-010-alpha2) has every screen, cue and
-threshold.
+App 0.1.0-alpha.7 walks you through 13 steps, each with a 4 s intro, a voice line and a small drawing of the
+move (`apps/ios/BikeCapture/Capture/CaptureGuide.swift:29-50`, `RecordingSession.swift:362-364`). First come five
+passes around the front of the bike, from the rear wheel on one side to the rear wheel on the other: hub height,
+saddle height, high, low and behind. The app asks for three loops in each of the first four, each a step closer,
+and counts them (`CaptureGuide.swift:22-27`). The rhythm is step, stop, wait for the tap. Then come eight close-ups, from
+the rear derailleur to the rear hub. For each, hold the phone about half a metre away until the ring fills and
+you feel the tap, then move 10 cm and hold again. A part is done after 5 photos.
+[How does the app know what it is looking at?](#how-does-the-app-know-what-it-is-looking-at) says what sets off
+the tap, and [Recording workflow](RECORDING-WORKFLOW.md#proposed-flow) has every step, cue and threshold.
 
 ### Why does the app make me hold still?
 
@@ -93,6 +96,75 @@ Blur made the model soft. App alpha.1 saved 4K video frames, which video noise r
 its 551 frames were motion-blurred (under 0.7× the sharpness of their neighbours). Alpha.2 saves a
 full-resolution 4032×3024 photo per frame instead, only while the phone is steady. In the first alpha.2
 recording, 15 of 474 photos fell under that sharpness mark.
+
+### How does the app know what it is looking at?
+
+It does not. App 0.1.0-alpha.7 never recognises a bike or a part while it records. No file in `apps/ios` imports
+Vision or Core ML (checked with `grep`), and its ARKit session asks only for world tracking and LiDAR depth
+(`apps/ios/BikeCapture/Capture/RecordingSession.swift:76-78`). The app reads three things:
+
+- **Where the phone is and how it is turned.** ARKit's camera pose, on every frame (`RecordingSession.swift:256`).
+  From the same pose it reads whether the phone is held upright, lens-down, in landscape or flat
+  (`PhoneRoll.swift:12-24`). From the poses of the saved photos it counts the loops you walk in passes 1 to 4
+  (`LoopCounter.swift`).
+- **Whether tracking is healthy.** ARKit's tracking state, on every frame (`RecordingSession.swift:246`, `:487-497`).
+- **How far away the middle of the picture is.** The median of the LiDAR depth values with medium or high
+  confidence in the centre of the picture, the middle quarter of its width and of its height
+  (`RecordingFrameWriter.swift:108-123`). The app reads it from each pass photo it saves and while a close-up photo
+  is due (`RecordingSession.swift:273`, `:331`).
+
+Everything you see, hear and feel follows from those:
+
+| What happens | What the app measured |
+|---|---|
+| A pass photo is saved | Tracking is normal, depth is ready, 0.5 s have passed, the phone has moved 4 cm or turned 3° since the last photo, and it is steady, under 0.1 m/s and 0.1 rad/s (`FrameSelection.swift:8-24`, `RecordingSession.swift:261-264`, `:289`) |
+| The ring fills and a close-up photo is saved | The same 0.5 s and 4 cm or 3°, then 0.6 s within 6 cm and 3.4° of where the hold began, with the centre distance from 0.4 to 0.7 m. No depth reading counts as in range (`CaptureGuide.swift:170-200`, `RecordingSession.swift:264-288`) |
+| The tap | One photo was saved (`RecordingSession.swift:323-324`) |
+| "Move back" or "Move closer" in a pass | The centre distance of the photo just saved is under 0.4 m or over 3.8 m (`RecordingSession.swift:477-481`) |
+| "Too close for focus, step back" or "Move closer, about half a metre" in a close-up | The centre distance is under 0.4 m or over 0.7 m (`RecordingSession.swift:273-283`) |
+| "Keep the bike in view" | The pass photo just saved had fewer than 5 usable depth values in its centre (`RecordingFrameWriter.swift:121`, `RecordingSession.swift:482`). The app did not look for a bike |
+| "Stop until the tap, then step" | A pass photo is due, the phone is moving and no photo has been saved for over 2 s (`RecordingSession.swift:289-295`) |
+| "Turn the phone to portrait" | The camera pose has read as landscape for 1 s during a pass or a close-up (`PhoneRoll.swift:12-24`, `RecordingSession.swift:392-401`, `CaptureScreen.swift:51-52`). Photos keep saving |
+| The hint goes from "Loop 1 of 3" to "Loop 2 of 3" and the voice says "Loop two. A step closer." | The poses of the saved photos show that a loop ended. The phone walked 0.8 m sideways the other way, or turned a full 360° one way, or its facing jumped more than 100° between two photos (`LoopCounter.swift`, `RecordingSession.swift:404-409`, `CaptureScreen.swift:307`). The app does not know where the bike is |
+| "Tracking lost" by voice, "Saving paused. Moving too fast" on screen | ARKit's tracking state left normal (`RecordingSession.swift:471`, `:487-497`, `CaptureScreen.swift:47-48`) |
+
+The part names (rear derailleur, crankset, front hub and so on) come from the order of the checklist. Each photo
+gets the id of the step that is current when it is saved (`CaptureGuide.swift:39-50`, `RecordingSession.swift:261`,
+`:314-315`). If you point at the wrong part, the app does not notice. A part ticks itself after 5 photos, and
+**Next part** ticks it from 3 (`CaptureGuide.swift:54-56`, `:120-135`).
+
+Holding the phone lens-down is fine, and its photos are saved like any other. On an iPhone the app then turns its
+text and buttons by 180° so they stay readable (`RecordingSession.swift:395-396`, `CaptureScreen.swift:61-63`).
+That turn has unit tests for the pose rule and has not been seen on a phone yet
+([What alpha.7 changed](RECORDING-WORKFLOW.md#what-alpha7-changed)).
+
+The loops of passes 1 to 4 are counted without any idea of where the bike is. A loop counts once the direction the
+phone faces has swept 120° and the phone has walked 0.5 m sideways, so looking back or panning with the phone in one spot
+counts nothing (`LoopCounter.swift`). The count is checked on 18 made-up walks, of which 17 pass, and on the two
+real recordings. Nobody has tried it on a phone, and neither real recording has a walk back and forth, so the rule
+for turning back is checked on made-up walks and on the real passes replayed backwards
+([Loops in passes 1 to 4](RECORDING-WORKFLOW.md#loops-in-passes-1-to-4)).
+
+### Does it only work for this bike?
+
+No. Nothing in the app is specific to one bike, because it measures the phone and distances and never the bike
+([the answer above](#how-does-the-app-know-what-it-is-looking-at)). Its checklist does assume a rear derailleur
+and disc brakes (`apps/ios/BikeCapture/Capture/CaptureGuide.swift:39-48`), and **Next part** moves past a part
+the bike does not have (`CaptureGuide.swift:120-124`). Further down [the pipeline](PIPELINE.md), three things depend
+on the bike:
+
+- **The bike box.** The rebuild keeps a box 2.1 m long, 0.8 m wide and 1.35 m tall, sized for a bike up to about
+  1.9 m long and 0.7 m wide at the bars (`tools/reconstruct/box.mjs:7-8`). A tandem, a cargo bike or bars wider
+  than 0.8 m are expected to be cut off (not tested). They need a box of their own, passed as `--obb=<box>`
+  (`tools/reconstruct/cli.mjs:25-26`).
+- **Hand work for each recording.** A person or a one-off script writes `crop.json`, which holds the bike frame,
+  the stand boxes and each wheel's hub and rim for the spokes. The photo texture also runs from one-off scripts
+  outside the repo ([stage 3](PIPELINE.md#stage-3-web-model) and
+  [stage 4](PIPELINE.md#stage-4-surface-from-the-photos), "Limits today").
+- **Quality on another bike is unproven.** Only the Bombtrack Hook has been through the pipeline. Every recorded
+  bike in `apps/web/public/scenes/index.json` is a Hook. Apple's Object Capture guidance says to avoid thin and
+  reflective objects ([Capture quality, sources](CAPTURE-QUALITY.md#sources)), so a glossy black or chrome bike is
+  expected to come out worse. That is expected, not measured.
 
 ### What is in a capture bundle?
 
@@ -362,6 +434,8 @@ checks, updates the docs and marks the PR ready
   - PR #60 (alpha.4) walks the recording one segment at a time, with guided, timed close-ups part by part.
   - PR #63 (alpha.5) adds the corner guide, a small looping drawing of each move.
   - PR #68 (alpha.6) names the close-ups by wheel (front hub, rear hub, front brake, rear brake) and ties the hold to the tap.
+  - PR #70 (alpha.7) asks for portrait when the phone is held in landscape, turns the screen's text and buttons
+    when the phone is held lens-down, and counts the loops of passes 1 to 4.
 - *In review:* v2.1, v2.2 and v2.3 (PR #62): texture from the 4K photos, Marigold-IID materials, and the
   photo-matched look.
 

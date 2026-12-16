@@ -1,8 +1,9 @@
 # Recording workflow: segmented passes, guided close-ups, a corner guide
 
 A proposal for the iPhone app's recording screen, from the owner's first recording with app 0.1.0-alpha.2.
-App versions 0.1.0-alpha.3 to alpha.6 built it, with the differences listed under [What alpha.4 built](#what-alpha4-built),
-[What alpha.5 built](#what-alpha5-built) and [What alpha.6 changed](#what-alpha6-changed), and the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the items still open.
+App versions 0.1.0-alpha.3 to alpha.7 built it, with the differences listed under [What alpha.4 built](#what-alpha4-built),
+[What alpha.5 built](#what-alpha5-built), [What alpha.6 changed](#what-alpha6-changed) and
+[What alpha.7 changed](#what-alpha7-changed), and the [roadmap](../ROADMAP.md#milestone-4-ios-app-depth) has the items still open.
 The app's current screens, components, tokens, voice and haptics are drawn in the
 [app design spec](https://claude.ai/artifact/8Mh4owkPYzeaRqSB87x2MX) (a private Claude design canvas, open to the owner), with the proposed corner guide.
 
@@ -13,7 +14,7 @@ The app's current screens, components, tokens, voice and haptics are drawn in th
   guided close-ups part by part, then a review. Each segment starts by showing how it's done.
 - **A corner guide:** a small looping drawing of the current move, top left. It expands for 4 s when a
   segment starts, then shrinks into the corner. The low pass shows the phone upright at knee height,
-  tilted, never turned over.
+  tilted, never turned over. (Alpha.7 allows lens-down there, [What alpha.7 changed](#what-alpha7-changed).)
 - **Close-ups become guided and timed:** one part at a time, 0.4–0.7 m away, 5 photos, each taken
   automatically once the phone has held still for 0.6 s (a ring fills while you hold).
   The app moves on by itself after the fifth photo.
@@ -116,6 +117,11 @@ other side. New copy, shorter and about the rhythm:
 | 4 · low | "Pass four. Crouch, phone at knee height. Keep it upright and tilt the top toward you." |
 | 5 · rear | "Last pass. Behind the bike, if the stand allows." |
 
+From alpha.7 pass 1 says "Pass one. Phone at hub height, level. Three loops, each a step closer." and pass 4 says
+"Pass four. Crouch, phone at knee height, tilted up. Flipping it lens down is fine. Three loops again." Passes 2
+and 3 keep their lines and end with "Three loops again." too
+(`tools/ios/voice-phrases.tsv:3-6`, [What alpha.7 changed](#what-alpha7-changed)).
+
 ### Guided close-ups
 
 The close-ups the rebuild needs most are the parts that drip or blur today: the front rotor and caliper, the fork,
@@ -178,6 +184,8 @@ orange with a *Go back* button. *Finish* saves as today (the under-20-frames ale
 | `moveCloser` | – | – | ✓ > 3.8 m | – | ✓ > 0.7 m | – | threshold per segment |
 | `keepInView` (no centre depth) | – | – | ✓ | – | **–** | – | small glossy parts give no depth |
 | `tooCloseForFocus` | – | – | – | – | ✓ < 0.4 m | – | |
+| `turnToPortrait` *(alpha.7)* | – | ✓ | ✓ | ✓ | ✓ | – | after 1 s in landscape; saving goes on ([What alpha.7 changed](#what-alpha7-changed)) |
+| `loopTwo`, `loopThree`, `loopFour` *(alpha.7)* | – | – | ✓ a loop ends | – | – | – | passes 1 to 4 only; "Loop two. A step closer." and so on ([Loops in passes 1 to 4](#loops-in-passes-1-to-4)) |
 | `trackingLost` | – | ✓ | ✓ | ✓ | → | – | in close-ups: "Tracking lost. Step back so more of the bike shows." |
 | `trackingBack` | – | ✓ | ✓ | ✓ | ✓ | – | |
 | `lowStorage` | – | ✓ | ✓ | ✓ | ✓ | – | |
@@ -185,7 +193,19 @@ orange with a *Go back* button. *Finish* saves as today (the under-20-frames ale
 | Light tap per photo | – | – | ✓ | – | ✓ | – | |
 | Success haptic *(new)* | – | – | ✓ pass tick | – | ✓ part done | – | `UINotificationFeedbackGenerator(.success)` |
 
-Saving is paused during intros, Setup and Review, so walk and hold cues can't fire there.
+Saving is paused during intros, Setup and Review, so walk and hold cues can't fire there. `turnToPortrait` does not
+depend on saving, so it can fire in an intro, after the step's clip (`RecordingSession.swift:398`,
+`VoiceCues.swift:11-22`).
+
+From alpha.7 the voice has six priority levels, and a clip never interrupts one of the same or a higher level
+(`VoiceCues.swift:11-22`, `:53-56`). From the top they are:
+
+1. `stop`
+2. `trackingLost` and `lowStorage`
+3. `start` and `trackingBack`
+4. the step clips, `passDone`, the part's "Done." and `allPassesDone`
+5. the loop clips
+6. the hints, such as `holdStill`, `moveBack` and `turnToPortrait`
 
 ## Corner guide
 
@@ -232,6 +252,9 @@ corner.
 | Pass 4 | side view | a crouching figure, phone at knee height, upright, its top tilting toward the figure, sight line up to the bottom bracket. A small ✕ over an upside-down phone |
 | Pass 5 | top-down bike | a dot on an arc behind the rear wheel |
 | Close-up | side view, part highlighted | the phone at 0.5 m visits the plus: centre, left, right, up, down; a ring fills at each stop |
+
+From alpha.7 the pass 4 drawing has no ✕. A small lens-down phone in the corner shows that the flipped hold works
+too ([What alpha.7 changed](#what-alpha7-changed)).
 
 **When it shows and hides.**
 - Expanded for the 4 s intro (tap to skip), then compact.
@@ -347,10 +370,130 @@ pieces of feedback, and alpha.6 answers both.
 The voice clips for the changed lines were made again with `tools/ios/make-voice-clips.sh`'s commands (Samantha, 175
 words a minute): `holdStill`, `partFrontHub`, `partFrontBrake`, `partRearBrake`, `partRearHub`.
 
+## What alpha.7 changed
+
+On 2026-12-15 the owner asked whether flipping the phone upside down is still fine, and then said: "if it's in
+landscape mode, you should move to portrait mode. And feel free to think if you should suggest to hold the phone
+with the lens upside down." Alpha.7 answers both from the camera pose. The owner also asked for the app to count
+loops, and alpha.7 does that from the camera pose too ([Loops in passes 1 to 4](#loops-in-passes-1-to-4)). None of
+it changes what is saved.
+
+- **The app reads how the phone is held.** `PhoneRoll` is upright, upside down, landscape or flat, from the
+  world-up part of the camera's long and short edges in `ARCamera.transform` (`PhoneRoll.swift:12-24`). Flat is a
+  look nearly straight down or up, more than about 66° from level, where the roll means nothing. Between two clear
+  holds (rolled 27° to 63°, or tilted 57° to 66°) the state before stays, so the screen does not flicker. Only a
+  pose with normal tracking counts (`RecordingSession.swift:248-249`).
+- **Landscape gets a hint, and saving goes on.** After 1 s in landscape during a pass or a close-up, the hint says
+  *Turn the phone to portrait* and the new clip `turnToPortrait` says the same, at most every 6 s like the other
+  cues (`RecordingSession.swift:397-401`, `CaptureScreen.swift:51-52`, `VoiceCues.swift:55`). The 1 s wait is there
+  because turning the phone lens-down passes through landscape. A landscape photo is valid data and is saved like
+  any other. Setup, the review and a flat phone get no hint.
+- **Lens-down is fine, and the screen follows.** On an iPhone held lens-down the overlay turns by 180° so it reads
+  the right way up, with the hints, the buttons, the checklist, the review and the corner guide
+  (`RecordingSession.swift:395-396`, `CaptureScreen.swift:28-63`). The camera preview does not turn, and the
+  close-up ring still starts at the top (`CaptureScreen.swift:206`). An iPad turns its whole interface itself
+  (`apps/ios/project.yml:40`).
+- **Pass 4 no longer asks for an upright phone.** The voice says "Pass four. Crouch, phone at knee height, tilted
+  up. Flipping it lens down is fine. Three loops again." The checklist says "Crouch, phone at knee height, tilted up. Flipping it
+  lens-down is fine. The lenses sit about 10 cm lower." (`CaptureGuide.swift:34`). The corner caption says *Knee
+  height, tilt up / Lens-down is fine*, and the crossed-out upside-down phone in the drawing is now a plain small
+  lens-down phone (`CornerGuideView.swift:53`, `:200-201`). The 10 cm is an estimate from the phone's size, with the
+  lenses near the top edge of a phone about 15 to 16 cm tall, and is not measured.
+
+The proposal kept the phone upright because no other capture app turns it over
+([How other capture apps coach](#how-other-capture-apps-coach)). The owner's alpha.2 low pass was shot lens-down
+anyway, and its poses carry the orientation ([What went wrong](#what-went-wrong-in-the-owners-alpha2-recording)).
+So alpha.7 allows the hold and makes the screen readable in it.
+
+### Loops in passes 1 to 4
+
+The owner asked for the app to count loops and to suggest three, with two to four being fine. A loop is one walk
+around the front of the bike, from beside the rear wheel on one side to beside it on the other. The walk back is
+the next loop, a step closer to the bike.
+
+- **The app asks for three and shows the count.** In passes 1 to 4 the hint starts with the loop being walked. It
+  reads *Loop 1 of 3*, then *Loop 2 of 3*, then *Loop 3 of 3, then tick the pass*, and *Loop 4, then tick the
+  pass* if you go on (`CaptureGuide.swift:95-101`, `CaptureScreen.swift:307`). The text of each of those passes ends
+  with *Three loops, each a step closer.*, and the pass 1 clip says it too. The clips of passes 2 to 4 end with "Three loops again."
+  (`CaptureGuide.swift:27-34`, `tools/ios/voice-phrases.tsv:3-6`). The rear pass is one arc and the close-ups are holds, so they have no loops
+  (`CaptureGuide.swift:51-52`).
+- **The voice names each new loop.** When a loop ends the app says "Loop two. A step closer.", then "Loop three,
+  the last one. Closer again.", then "Loop four. Tick the pass after this one.", and nothing after that
+  (`tools/ios/voice-phrases.tsv:25-27`, `VoiceCues.swift:24-28`). These clips sit one level under the step clips
+  and one over the hints, so "Move back" cannot swallow them (`VoiceCues.swift:11-22`). If a louder clip is
+  playing, the app tries again on the next photos (`RecordingSession.swift:404-409`).
+- **The tick stays manual.** You can tick a pass at any count (`CaptureGuide.swift:109-117`). The review shows
+  *N frames · K loops* for each of passes 1 to 4. A pass ticked with fewer than 2 loops shows in orange with
+  *Go back*, and going back unticks it, so its button ticks it again (`CaptureScreen.swift:223-238`, `:252-257`,
+  `CaptureGuide.swift:89`, `:139-143`). The review counts a loop as soon as it is wide enough, and the hint and the
+  voice move on only when the loop ends (`CaptureGuide.swift:87-93`).
+- **The count is not saved.** It is shown and spoken, and the checklist in the bundle has no loop field
+  (`CaptureGuide.swift:145-152`).
+
+The numbers are `suggestedLoops` 3, `enoughLoops` 2 and `voicedLoops` 4 (`CaptureGuide.swift:22-26`).
+
+**How it counts.** The counter is `LoopCounter.swift`. It uses only the ARKit camera pose of each saved photo
+(`RecordingSession.swift:320`) and does not know where the bike is. It follows the direction the phone faces in the
+floor plane and how far the phone has walked sideways. Photos that look nearly straight down or up are skipped.
+
+- A loop counts once the facing has swept 120° and the phone has walked 0.5 m sideways.
+- A loop ends when the phone has walked 0.8 m sideways in the other direction, which means you turned back.
+- A loop also ends after a full 360° turn one way, which is a free-standing bike walked in circles.
+- A loop also ends when the facing jumps more than 100° between two photos, which is a stretch walked without
+  photos.
+- A step of more than 1 m between two photos is treated as a tracking jump and adds no sideways walking.
+- Looking back or panning while the phone stays in one spot counts nothing, because the phone has not walked
+  sideways.
+
+### What is checked and what is not
+
+- **Tests.** Before the loop counting was added, `xcodebuild test` on an iPhone simulator ran 20 tests with 0
+  failures, 3 of them new in `PhoneRollTests.swift`, and the unsigned device build that CI runs compiled. With
+  the loop counting the same run has 31 tests with 0 failures, 8 of them in `LoopCounterTests.swift`, and the
+  unsigned device build still compiles.
+- **Phone hold on recorded data, measured.** The same rule was run over the saved camera poses of the two real
+  recordings on the owner's Mac. It classifies all 212 photos of the alpha.5 test as upright. In the alpha.2
+  recording it classifies one unbroken run of 33 photos, 307 to 339, as upside down, inside the low pass the owner
+  shot that way (photos 301 to 348 in the [table above](#what-went-wrong-in-the-owners-alpha2-recording)), and the
+  other 441 as upright. Neither recording has a photo classified as landscape. So the sign of the axis is right on
+  recorded data.
+- **Loop count on made-up walks.** The counter was checked on 18 made-up walks, and 17 pass. Those 17 are unit
+  tests in `LoopCounterTests.swift`. The one that fails has photos 1.2 m apart, which is over the 1 m that counts
+  as a tracking jump. The median gap between photos in the two real recordings is 0.04 to 0.11 m.
+- **Loop count on recorded data, measured.** `LoopCounter.swift` itself was compiled on the owner's Mac and run
+  over the saved camera poses. On the alpha.5 test recording it counts 1 loop in each of the four
+  passes, where the facing sweeps 177°, 252°, 209° and 196°. On the alpha.2 recording it counts 2 loops for passes 1
+  and 2, which were walked together, 1 for pass 3 and 1 for pass 4. The largest sideways walk back inside a real
+  loop was 0.22 m, against the 0.8 m that ends a loop.
+- **Not checked on a phone.** Nobody has run alpha.7 on a phone, so the overlay turn, taps on the turned buttons,
+  the landscape hint and the loop count are unseen. The 1 s wait and the rule that the review gets no hint have no
+  unit test (`RecordingSession.swift:392-402`). The alert for under 20 frames is a system alert outside the overlay
+  (`CaptureScreen.swift:79-84`), so it is expected to stay unturned.
+- **Turning back on replayed recordings, measured.** Neither real recording has a walk back and forth. To test
+  turning back on real camera poses, each real pass was replayed there, back and there again, which is its saved
+  photos in order, then reversed, then in order, through `LoopCounter.swift` on the owner's Mac. Every pass of both
+  recordings then counts three times its recorded loops, and the counter notices each turn 3 to 25 photos after
+  it, which is the 0.8 m of walking back.
+- **Known gap in the loop count.** A replay walks back on the same path at the same distance. A real walk back, a
+  step closer to the bike, is checked on made-up walks only.
+- **Known limits of the loop count, from made-up walks.** The counter can be wrong in three ways:
+  - Turning on the spot with the phone held out moves the phone sideways, so it can count. With the phone 0.4 m
+    in front of the body, a turn of 130° counts one loop.
+  - Stepping back more than 0.8 m sideways to redo a part ends the loop, so "Loop two" comes early. At 1 m from
+    the bike that is a step back of about 50° around it.
+  - One saved photo that faces more than 100° away from the one before ends a loop that is already wide enough.
+
+The clips `passHub`, `passSaddle`, `passTop` and `passLow` were made again, and `turnToPortrait`, `loopTwo`,
+`loopThree` and `loopFour` are new. The pass 4 clip is now 6.7 s long, and the pass 1 clip 4.8 s, so both talk past
+the 4 s intro, and a hint such as "Move back" waits until they end (`tools/ios/voice-phrases.tsv:3-6`, `:21`, `:25-27`, with the audio in
+`apps/ios/BikeCapture/Resources/Voice/`).
+
 ## Recording the whole bike up close (app 0.1.0-alpha.5)
 
-This is a way to record with app 0.1.0-alpha.5 as built, so that the whole bike gets close photos and not only the
-six close-up parts. It is stage 1 of [the pipeline](PIPELINE.md#stage-1-record). The alpha.2 recording is a walk at
+This is a way to record with app 0.1.0-alpha.5 or later as built, so that the whole bike gets close photos and not
+only the close-up parts. Alpha.5 has six close-up parts and alpha.6 has eight
+([What alpha.6 changed](#what-alpha6-changed)), and the counts below are for eight. It is stage 1 of
+[the pipeline](PIPELINE.md#stage-1-record). The alpha.2 recording is a walk at
 about 1.2 m with 10 photos of the chainring and 8 of the cassette from under 0.45 m
 ([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
 
@@ -362,29 +505,44 @@ about 1.2 m with 10 photos of the chainring and 8 of the cassette from under 0.4
 - Set the bars straight, the front wheel in line and the drive-side crank forward and level. The alpha.2 recording
   has the bars turned 48°.
 - Use even light with no sun patches, and keep the same light from the first photo to the last. The app locks
-  exposure and white balance 1 s after the start (`apps/ios/BikeCapture/Capture/RecordingSession.swift:383-391`).
+  exposure and white balance 1 s after the start (`apps/ios/BikeCapture/Capture/RecordingSession.swift:415-423`).
 - Nothing may move until the recording ends.
 
-**A test first.** Record for one minute, export the bundle and open it on the Mac, because alpha.5 has not recorded
-a real bike yet. The phone needs about 5 GB free, since the alpha.2 bundle was 2.8 GB for 474 photos
-([Capture quality](CAPTURE-QUALITY.md#web-model-v6-the-alpha2-recording-published)).
+**A test first.** Record for one minute, export the bundle and open it on the Mac before the full walk. The
+segmented flow has one real recording in these docs so far, the alpha.5 test of 2026-12-15 with 212 photos in 7.5
+minutes ([What alpha.6 changed](#what-alpha6-changed)). The phone needs about 6 GB free. That is an estimate, scaled
+from the alpha.2 bundle of 2.8 GB for 474 photos
+([Capture quality](CAPTURE-QUALITY.md#web-model-v6-the-alpha2-recording-published)), which gives about 5.5 GB for
+the 932 photos estimated below.
 
-**The walk.** Walk each of passes 1 to 4 twice before you tick it. The outer lap is at about 1 m, as the app guides.
-The inner lap is at about 0.5 m in steps of 10 cm, with a stop for the tap at each step. When a photo saves from
-under 0.4 m the app says "Move back" (`RecordingSession.swift:445-448`), so stay just outside that.
+**The walk.** Walk each of passes 1 to 4 in three loops before you tick it. A loop is one walk around the front of
+the bike, and the walk back is the next loop. Alpha.7 asks for the three loops and counts them
+([Loops in passes 1 to 4](#loops-in-passes-1-to-4)). With alpha.5 or alpha.6, count them yourself. Walk the first
+loop at about 1 m, the second at about 0.75 m and the third at about 0.5 m in steps of 10 cm, with a stop for the
+tap at each step. When a photo saves from under 0.4 m the app says "Move back"
+(`RecordingSession.swift:477-480`), so stay just outside that.
 
-| Pass | What the inner lap covers |
+| Pass | What the third loop, at about 0.5 m, covers |
 |---|---|
 | 1, hub height | wheels, hubs, brakes and drivetrain |
 | 2, saddle height | frame, saddle and the side of the cockpit |
 | 3, high, looking down | cockpit, top tube and the top of the saddle |
 | 4, low, looking up | bottom bracket, the underside and the derailleur from below |
 
-Then walk pass 5 (rear) and the six close-up parts as the app guides. Expect 600 to 700 photos and about 20 minutes.
-That is an estimate from three numbers. The alpha.2 walk saved 372 photos in its five passes (the table under
-[What went wrong](#what-went-wrong-in-the-owners-alpha2-recording)), the inner laps add about 260 (investigation,
-suggestion 2) and the six parts add 30. At the alpha.2 pace of 474 photos in 9 min 51 s the photos alone take about
-14 minutes.
+Then walk pass 5 (rear) and the eight close-up parts as the app guides. Expect about 930 photos and about 25
+minutes. Both are estimates, from four numbers:
+
+- The alpha.2 walk saved 372 photos in its five passes (the table under
+  [What went wrong](#what-went-wrong-in-the-owners-alpha2-recording)). That stands for the first loops and the rear
+  pass.
+- The third loops, at about 0.5 m, add about 260 (investigation, suggestion 2).
+- The second loops, at about 0.75 m, are not measured. The estimate assumes they add about as many as the third
+  loops, so about 260.
+- The eight parts add 40, at 5 photos each (`CaptureGuide.swift:39-55`).
+
+That makes 372 + 260 + 260 + 40 = 932, or 922 with alpha.5's six parts. At the alpha.2 pace of 474 photos in
+9 min 51 s, which is 1.25 s a photo, 932 photos alone take about 19 minutes. The total of about 25 minutes adds
+6 minutes for everything between the photos, and that margin is an estimate, not measured.
 
 **The front end rule.** Do not shoot the fork, the front wheel or the cockpit only from straight ahead or from
 straight above. Come around from the side in small steps, so each photo shares most of its view with the one
@@ -396,16 +554,17 @@ bars did not turn during that recording. The steering angle read from the photos
 end, so the solver misplaced those photos on a still bike. The investigation's reading, still untested, is that a
 photo of a thin wheel, bars and floor gives the solver too little to tie it to the rest.
 
-**Why alpha.5 allows it.** In a pass the app saves a photo whenever the phone is steady and has moved 4 cm or 3°
-since the last one, at most one every 0.5 s (`RecordingSession.swift:250-253`, `:278`, `FrameSelection.swift:8-13`).
-A pass has no photo limit and no timer. It ends only when you tick it (`CaptureGuide.swift:82-88`), and only the
-close-up parts tick themselves, after 5 photos (`CaptureGuide.swift:98-104`). So a second lap inside the same pass
-keeps saving, and its photos carry that pass's `segment` (`RecordingSession.swift:303-304`).
+**Why the app allows it.** In a pass the app saves a photo whenever the phone is steady and has moved 4 cm or 3°
+since the last one, at most one every 0.5 s (`RecordingSession.swift:261-264`, `:289`, `FrameSelection.swift:8-13`).
+A pass has no photo limit and no timer. It ends only when you tick it (`CaptureGuide.swift:109-115`), and only the
+close-up parts tick themselves, after 5 photos (`CaptureGuide.swift:126-135`). So every loop inside the same pass
+keeps saving, and its photos carry that pass's `segment` (`RecordingSession.swift:314-315`).
 
-**What is unproven.** No recording with inner laps exists, so nobody has measured how much the shape gains. The
-inner laps give about 0.17 mm per pixel (investigation, suggestion 2), where the median photo of the drivetrain has 0.42
-today ([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
-That is more detail in the photos, and not yet a measured gain in the model.
+**What is unproven.** No recording with three loops exists, so nobody has measured how much the shape gains. The
+loops at about 0.5 m give about 0.17 mm per pixel (investigation, suggestion 2), where the median photo of the
+drivetrain has 0.42 today ([pipeline baseline](PIPELINE.md#baseline-bombtrack-hook-v24)).
+That is more detail in the photos, and not yet a measured gain in the model. The app's loop count has not been
+tried on a phone either ([What is checked and what is not](#what-is-checked-and-what-is-not)).
 
 **Afterwards,** while the bike is still set up:
 

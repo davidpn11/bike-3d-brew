@@ -29,7 +29,14 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     private(set) var inIntro = false
     /// Close-ups: how far the hold before the next photo is, 0 to 1.
     private(set) var holdProgress: Double = 0
+    /// Held lens-down: the screen turns its overlay around so it reads the right way up.
+    private(set) var upsideDown = false
+    /// Held in landscape for a second during a segment.
+    private(set) var askPortrait = false
 
+    @ObservationIgnored private var roll = PhoneRoll.upright
+    @ObservationIgnored private var landscapeSince: TimeInterval?
+    @ObservationIgnored private var spokenLoops: [String: Int] = [:]
     @ObservationIgnored private var samples: [PosesFile.Sample] = []
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored private var startedAt: TimeInterval = 0
@@ -165,6 +172,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         phase = .saving
         error = nil
         session.pause()
+        // No more frames to turn the overlay back for a retry.
+        upsideDown = false
         releaseExposure()
         endIntro()
         if wasRecording { voice.play(.stop) }
@@ -236,6 +245,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         guard phase == .ready || phase == .recording else { return }
         let (normal, message) = Self.describe(frame.camera.trackingState)
         setTracking(normal: normal, message: message)
+        // Only a tracked pose counts: an identity transform, as before tracking starts, would read as landscape.
+        if normal { updateRoll(frame.camera.transform, at: frame.timestamp) }
         let depth = frame.sceneDepth
         let confidence = depth?.confidenceMap
         let depthReady = normal && depth != nil && confidence != nil
@@ -306,7 +317,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 samples.append(result.sample)
                 shotCount = samples.count
                 lastSaved = current
-                let partDone = guide.recordFrame(in: segment, at: time)
+                let partDone = guide.recordFrame(in: segment, at: time, camera: source.camera.transform)
                 guard phase == .recording else { return }
                 error = nil
                 // A tap per photo: the cue to take the next step.
@@ -316,6 +327,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                     success.notificationOccurred(.success)
                     moveOn(from: segment, ticked: true)
                 } else if !closeUp {
+                    announceLoops(in: segment)
                     updateGuidance(distance: result.distance)
                 }
             } catch {
@@ -374,6 +386,26 @@ final class RecordingSession: NSObject, ARSessionDelegate {
 
     private func setFeedback(_ text: String?) {
         if feedback != text { feedback = text }
+    }
+
+    /// Guidance only: a landscape or lens-down photo is saved like any other, with its full transform.
+    private func updateRoll(_ transform: simd_float4x4, at time: TimeInterval) {
+        roll = PhoneRoll(transform, previous: roll)
+        // Landscape and flat leave the overlay as it was. An iPad turns its whole interface when held upside down (Info.plist), so only a phone turns its overlay.
+        let lensDown = roll == .upsideDown && UIDevice.current.userInterfaceIdiom == .phone
+        if roll == .upright || roll == .upsideDown, upsideDown != lensDown { upsideDown = lensDown }
+        // The hint waits a second, because turning the phone lens-down passes through landscape. Like the other cues, none in the review.
+        landscapeSince = roll == .landscape && guide.current != nil ? landscapeSince ?? time : nil
+        let ask = landscapeSince.map { time - $0 >= 1 } ?? false
+        if askPortrait != ask { askPortrait = ask }
+        if ask { voice.play(.turnToPortrait) }
+    }
+
+    /// "Loop two…" when a pass photo ends a loop. If a louder clip is on, the next photos try again while that count stands.
+    private func announceLoops(in segment: CaptureGuide.Item) {
+        guard segment == guide.current, let ended = guide.endedLoops(for: segment), ended > spokenLoops[segment.id, default: 0],
+              let clip = VoiceCues.Clip.loop(ended + 1), voice.play(clip) else { return }
+        spokenLoops[segment.id] = ended
     }
 
     private func logTick(_ item: CaptureGuide.Item, at time: Double) {
