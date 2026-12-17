@@ -23,7 +23,7 @@ const store = new SceneStore(emptyDemo(), storage);
 // Never rejects: no usable storage just means captures must be re-dropped after a reload.
 const cache = openCaptureCache().catch(() => null);
 // The page is the base until app.openPublished() loads a `?scene=` (or the Bike picker another one).
-const app = new App(store, viewer, { topbar: $('topbar'), stage: $('stage'), panel: $('panel') }, location.href, cache);
+const app = new App(store, viewer, { topbar: $('topbar'), stage: $('stage'), panel: $('panel') }, location.href, cache, storage);
 store.subscribe((s) => {
   // Published scenes reopen through their link (`?scene=`, the Bike picker), so a bare URL keeps showing
   // the last local scene or the demo: without the link's base, a published model URL would not resolve.

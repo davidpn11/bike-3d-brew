@@ -150,7 +150,7 @@ and shown from real images of the fixture.
 Playwright drives the **production build** (`vite build` + `vite preview` on port 4190, started
 by the config's `webServer`) in two projects: `desktop` (1280×800, every spec) and `mobile`
 (iPhone 14 viewport with touch, DPR 1 to keep CPU rendering fast; only the specs where layout and
-touch matter: view, edit, present, photos, share, embed). WebGL runs on SwiftShader
+touch matter: view, edit, present, photos, share, embed, review). WebGL runs on SwiftShader
 (`--use-angle=swiftshader --enable-unsafe-swiftshader`), so no GPU is needed. CI splits the
 suite into two parallel shards (`--shard=1/2`, `2/2`).
 
@@ -191,6 +191,8 @@ the URL has `?e2e` (the suite always adds it). Tests use it to:
 - find a point on the model to tap: `modelPoint()` in `e2e/helpers.ts` asks the app's own
   `viewer.pick()` and checks `document.elementFromPoint` so the tap lands on the canvas, not a pin;
 - read the scene for assertions (`store.scene`).
+
+`tools/review-shots.mjs` uses the same hook to read `app.marks` and to call `app.focusMark(id)` before each screenshot.
 
 Everything else goes through the real UI: clicks, taps, keys, the file picker
 (`setInputFiles`), real `DragEvent` drops with a `DataTransfer`, dialogs and downloads. Keep the
@@ -245,6 +247,11 @@ missing.
 - `embed.spec.ts`: on `embed-demo.html`, the iframe's `bike-embed/1` bridge (commands move the
   bike, events come back, malformed messages are ignored) and the `<bike-viewer>` element
   (attributes, events, styles kept inside its shadow root, teardown on removal); desktop and mobile.
+- `review.spec.ts`: Review mode marks a tapped spot with a ring where the tap was, the editor fits the phone's bottom sheet, a mark is
+  edited and deleted, survives a reload, and is in neither the scene JSON nor the pins of another mode; Copy JSON and Download give
+  the same `bike-review/1` marks with the camera the owner had; Open… loads the file back and selecting the mark flies to that
+  camera, as does its ring; a review that does not validate shows an error and one from another scene a warning; with local storage and
+  the clipboard blocked the viewer says so and Download still works. Desktop and mobile.
 - `perf.spec.ts`: an idle stage renders 0 frames, orbiting renders and stops again with pins moved, canvas snapshots work without a preserved drawing buffer, and Meshopt / Draco / KTX2 GLBs (from `tools/fixtures/make-compressed-glb.mjs`) open with self-hosted decoders and no foreign requests.
 
 The viewer renders on demand: to wait for a picture to settle use `viewer.rendering === false`; `viewer.renderCount` counts drawn frames.
