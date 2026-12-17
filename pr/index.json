@@ -1,5 +1,12 @@
 [
   {
+    "number": 73,
+    "title": "[roadmap] Bike check: a model checked against how a bike is built",
+    "branch": "claude/bike-check",
+    "sha": "20c7ecb",
+    "updatedAt": "2026-12-17T12:24:25-06:00"
+  },
+  {
     "number": 72,
     "title": "[roadmap] Bombtrack Hook v4: the alpha.7 recording",
     "branch": "claude/hook-v4",
