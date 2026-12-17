@@ -131,6 +131,8 @@ ambient occlusion at 2048² from the dense model (`web-model.mjs:110-113`). Then
   - A person or a one-off script writes `crop.json`, and the repo has none. "Fit wheels automatically" and "Bike frame for the web step from the rebuild" are
     open in the [roadmap](../ROADMAP.md).
   - The 150,000 triangles spread evenly, at a 4.9 mm median edge where the dense model has 1.8 mm.
+  - More triangles did not change any part's outline on v4. Scored like the dense model, the web model reads the same at 300,000 and at 600,000 triangles,
+    and within 0.01 of the dense model for every part.
   - The spokes are added geometry, and the stand boxes cut the floor rack where it touches the tyre, which leaves a gap and a ragged edge under the rear tyre.
   - When the floor is inside the rebuild's box, as on the alpha.7 recording, the ground cleanup leaves a fringe of floor under each tyre, and the rack's
     rails where the rear tyre stands on them. v4's crop removes both with 240 boxes of 4 mm that follow each tyre's outline from below, written by a one-off

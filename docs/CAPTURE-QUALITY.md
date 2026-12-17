@@ -691,6 +691,14 @@ strength counts every edge, a wrong one too.
   the front hub 29 mm off.
 - De-lighting stays off, as in v3. The ratio it would apply here has a median of 1.05, with 5% of the texels
   under 0.34 and 5% over 2.55.
+- 600,000 triangles in stage 3 with stage 4 unchanged, as a possible v4.1. Scored like the dense model, the web
+  model's outline is the same for every part at 300,000 and at 600,000 triangles (cockpit 0.86, cassette 0.75,
+  front hub 0.79), and within 0.01 of the dense model's. So the cut to 300,000 triangles costs no outline. The
+  median edge goes from 3.4 to 2.4 mm and edge strength rises by 2 to 5% (derailleur 16.5 to 16.9, rear brake
+  14.8 to 15.6). The download goes from 15.30 to 21.23 MB, over the 20 MB goal. Side by side the lever blades,
+  the cassette and the front rotor look the same, so it is not published.
+- A stronger pull towards the best view in stage 4's blend (power 8 where the recipe has 4). Edge strength moves
+  by 0.3 at most (derailleur 16.5 to 16.8).
 
 **Limits:**
 - 132 of the 721 photos are not used, in the shape or in the colour. All of them are from the hub-height loop
@@ -699,6 +707,9 @@ strength counts every edge, a wrong one too.
 - The cockpit has one close-up photo, so its detail comes from the passes (44 photos from under 0.6 m).
 - The 8192² texture has not been opened on a phone, as for v3.1.
 - The cassette lump, the lever blades and the front rotor are the rebuild's shape (stage 2c).
+- Behind the derailleur, between the cassette and the chainstay, a patch is painted in flat facets and some
+  drivetrain surfaces carry the frame's blue. The view from hub height on the drive side belongs to the loops
+  whose photos were left out, which is the likely cause (estimate, not checked per texel).
 - The crop, the wheel fit and the roll check were made by hand for this recording. The scripts ran once on the
   Mac, outside the repo, like v7 to v11. No photo left the Mac.
 
