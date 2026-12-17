@@ -282,7 +282,7 @@ too ([What alpha.7 changed](#what-alpha7-changed)).
 
 From alpha.8 the setup drawing shows a dot walking a full circle around the bike, and there is no rear pass
 drawing. Each close-up is drawn from above. It shows the part with a ring around it, the arc of five photo spots,
-an arrow for the direction and the label *2 ft*
+an arrow for the direction and the label *2 ft*, and its caption says how high to hold the phone
 ([The corner drawings](#the-corner-drawings)).
 
 **When it shows and hides.**
@@ -428,7 +428,7 @@ it changes what is saved.
   up. Flipping it lens down is fine. Three loops again." The checklist says "Crouch, phone at knee height, tilted up. Flipping it
   lens-down is fine. The lenses sit about 10 cm lower." (`CaptureGuide.swift:37`). The corner caption says *Knee
   height, tilt up / Lens-down is fine*, and the crossed-out upside-down phone in the drawing is now a plain small
-  lens-down phone (`CornerGuideView.swift:60`, `:205-206`). The 10 cm is an estimate from the phone's size, with the
+  lens-down phone (`CornerGuideView.swift:61`, `:206-207`). The 10 cm is an estimate from the phone's size, with the
   lenses near the top edge of a phone about 15 to 16 cm tall, and is not measured.
 
 The proposal kept the phone upright because no other capture app turns it over
@@ -666,7 +666,7 @@ The owner said "For the close-ups I'm not understanding the angle." He asked for
 rear end of the wheel, stand a foot away, take a step to the right". About the cockpit he said "We should do two
 recordings, from the top and from the front of the bike."
 
-Every close-up now says four things on screen, by voice and in its corner drawing.
+Every close-up now says five things on screen, by voice or in its corner drawing.
 
 - **Where to start.** For example *Start behind the rear wheel, on the chain side*.
 - **How far.** *About 2 feet (60 cm)*. The ring fills between 0.4 and 0.7 m, so 60 cm is inside the band and away
@@ -674,6 +674,8 @@ Every close-up now says four things on screen, by voice and in its corner drawin
   Two feet are 61 cm. The band itself did not change (`CaptureGuide.swift:184-191`).
 - **Which way to step.** *Small steps to the right, around the part*. One part steps left.
 - **Which photo is next.** *Photo 2 of 5 · small step to the right*.
+- **How high.** The caption under the drawing says how high to hold the phone, for example *Phone at bar height*
+  ([The corner drawings](#the-corner-drawings)).
 
 The nine parts make one more walk around the bike. Each part starts about where the one before ended, and only
 the second look at the cockpit turns back (`CaptureGuide.swift:40-55`). The chain side is the side with the chain,
@@ -694,7 +696,7 @@ and the brake side is the other one.
 The reasons come from the shape of the parts. No rebuild has tested them (not checked).
 
 **The size of the arcs.** Every arc is 100° around its part, so the five photo spots are 25° apart, which at
-60 cm is a step of 26 cm (`CornerGuideView.swift:30-45`). Alpha.7 asked for 10 cm between photos, which at 50 cm
+60 cm is a step of 26 cm (`CornerGuideView.swift:30-46`). Alpha.7 asked for 10 cm between photos, which at 50 cm
 is 11°. The 25° is this page's reading of "clearly different angles" and is an estimate. Whether photos 25° apart
 still match each other in the rebuild is not checked. The app does not measure the arc. It saves a photo when its
 usual rules are met, so the arc is guidance.
@@ -738,18 +740,37 @@ A search of `apps/web/src` and `tools/` finds no list of segment ids and no read
 ### The corner drawings
 
 Each close-up is now drawn from above, with the front wheel at the top and the chain side on the right. A short
-line for the chainring marks that side (`CornerGuideView.swift:211-222`). The drawing shows these things
-(`CornerGuideView.swift:269-287`).
+line for the chainring marks that side (`CornerGuideView.swift:212-223`). The drawing shows these things
+(`CornerGuideView.swift:270-288`).
 
 - The part, with a ring around it.
 - The arc, as a dashed line that ends in an arrowhead, with a dot for each of the five photos.
 - A dashed line from the first dot to the part, labelled *2 ft*.
 - A dot that walks the arc and stops at each photo dot with a pulse, like the tap.
 
-The caption under it reads *2 feet (60 cm) away* and *5 photos, step right*, or *step left* for the cockpit from
-the front (`CornerGuideView.swift:61-65`). The setup drawing shows a dot walking one full circle around the bike
-with the caption *Full circles / Around the bike* (`CornerGuideView.swift:50-51`, `:258-267`). The four pass
-drawings are as before, and the rear pass drawing is gone.
+The caption under the drawing has two lines. A drawing from above cannot show how high the phone is, so the first
+line says it. The second line reads *5 photos, step right*, or *step left* for the cockpit from the front
+(`CornerGuideView.swift:33-46`, `:62-66`). The distance stays in the drawing as *2 ft*, and in full in the hint and
+in the voice.
+
+| Part | First line of the caption |
+|---|---|
+| Rear derailleur, crankset, front hub, front brake, rear brake and rear hub | *Phone at hub height* |
+| Cockpit from above | *Above, tilted down* |
+| Cockpit from the front | *Phone at bar height* |
+| Fork crown | *Just above the tyre* |
+
+Without that line the two cockpit cards and the fork crown card look alike, because all three arcs go around the
+front of the bike. The centre of the crankset is a few centimetres under hub height on most bikes, which is an
+estimate, and its caption says hub height too. VoiceOver reads the same line with the step's instruction.
+
+Each first line has to fit the small card, which gives the caption 112 pt. The longest, *Phone at hub height*, is
+118 pt wide at the caption's size and is shrunk by 5% to fit. *From above, tilted down* was tried first. It is
+142 pt wide, wrapped onto a second line and cut the line about the photos. Larger text sizes are not checked.
+
+The setup drawing shows a dot walking one full circle around the bike with the caption *Full circles / Around the
+bike* (`CornerGuideView.swift:51-52`, `:259-268`). The four pass drawings are as before, and the rear pass drawing
+is gone.
 
 ### Loops are full circles
 
@@ -854,11 +875,12 @@ clips 3.7 to 6.8 s. At the first close-up the "Passes done" clip and the part's 
   - `CaptureGuideTests` checks the order of the four passes and nine parts with their ids, that the fourth pass
     leads to the close-ups, that every close-up says where to start, how far and which way, and the *Photo 2 of 5*
     line.
-  - `VoiceCuesTests` checks that every step has a drawing, a caption and a clip, that all 34 clips are in the app
-    and can be decoded, that each close-up's move has a clip, and that the tick is a short sound made in code.
+  - `VoiceCuesTests` checks that every step has a drawing, a caption and a clip, the first line of each close-up's
+    caption, that all 34 clips are in the app and can be decoded, that each close-up's move has a clip, and that
+    the tick is a short sound made in code.
 - **The drawings, looked at.** All 14 were drawn to PNG files in the simulator by `testEveryGuideDraws` and looked
   at. They are the setup, the four passes and the nine close-ups, each as the small card with its caption, as the
-  large still and at a moment in the loop.
+  large still and at a moment in the loop. On the small cards every caption is on two lines and none is cut.
 - **The recording, measured.** The loop counter, the rear coverage, the gaps and the centre readings above were
   measured on the alpha.7 recording on the owner's Mac.
 - **Not checked on a phone.** Nobody has run alpha.8 on a phone. Unseen or unheard are the 2 s photo in a real

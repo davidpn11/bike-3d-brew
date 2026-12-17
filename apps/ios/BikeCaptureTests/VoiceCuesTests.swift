@@ -75,6 +75,7 @@ final class VoiceCuesTests: XCTestCase {
     }
 
     func testEverySegmentHasAGuideACaptionAndAVoiceClip() throws {
+        var heights: [String: String] = [:]
         for item in CaptureGuide.segments {
             let guide = try XCTUnwrap(CornerGuide.step(.segment(item)), item.id)
             XCTAssertEqual(guide.caption.split(separator: "\n").count, 2, item.id)
@@ -88,9 +89,17 @@ final class VoiceCuesTests: XCTestCase {
             XCTAssertEqual(guide.parts.count, 1, "close-ups highlight their part: \(item.id)")
             XCTAssertEqual(abs(to - from), 100, "five photos 25° apart: \(item.id)")
             XCTAssertEqual(to > from, item.stepsLeft, "stepping right, the angle on screen goes down: \(item.id)")
-            XCTAssertEqual(guide.caption, "2 feet (60 cm) away\n5 photos, step \(item.stepsLeft ? "left" : "right")", item.id)
-            XCTAssertTrue(guide.label.hasSuffix(CaptureGuide.closeUpMethod), item.id)
+            let lines = guide.caption.components(separatedBy: "\n")
+            heights[item.id] = lines[0]
+            XCTAssertEqual(lines[1], "5 photos, step \(item.stepsLeft ? "left" : "right")", item.id)
+            XCTAssertTrue(guide.label.contains("\(lines[0]). ") && guide.label.hasSuffix(CaptureGuide.closeUpMethod), "VoiceOver hears the height too: \(item.id)")
         }
+        // The drawing is from above, so only the caption tells the two looks at the cockpit and the fork crown apart.
+        XCTAssertEqual(heights, [
+            "derailleur": "Phone at hub height", "crankset": "Phone at hub height", "front-hub": "Phone at hub height",
+            "cockpit-top": "Above, tilted down", "cockpit-front": "Phone at bar height", "fork-crown": "Just above the tyre",
+            "front-brake": "Phone at hub height", "rear-brake": "Phone at hub height", "rear-hub": "Phone at hub height",
+        ])
         XCTAssertEqual(CornerGuide.step(.setup)?.move, .circle)
         XCTAssertNil(CornerGuide.step(.review))
     }

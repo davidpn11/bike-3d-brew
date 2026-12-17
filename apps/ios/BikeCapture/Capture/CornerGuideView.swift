@@ -31,17 +31,18 @@ struct CornerGuide: Equatable {
     static let arcRadius = 0.22
 
     /// Top-down, front wheel up, chain side right. Every arc is 100° around its part, so the five photos are 25° apart, which at
-    /// 60 cm is a small step of 26 cm. Stepping right, the angle goes down.
-    private static let arcs: [String: (part: CGPoint, from: Double, to: Double, label: CGPoint)] = [
-        "derailleur": (CGPoint(x: 0.53, y: 0.72), 90, -10, CGPoint(x: 0.36, y: 0.92)),
-        "crankset": (CGPoint(x: 0.53, y: 0.56), 50, -50, CGPoint(x: 0.64, y: 0.84)),
-        "front-hub": (CGPoint(x: 0.5, y: 0.29), 50, -50, CGPoint(x: 0.69, y: 0.57)),
-        "cockpit-top": (CGPoint(x: 0.5, y: 0.34), -40, -140, CGPoint(x: 0.75, y: 0.31)),
-        "cockpit-front": (CGPoint(x: 0.5, y: 0.34), -140, -40, CGPoint(x: 0.25, y: 0.31)),
-        "fork-crown": (CGPoint(x: 0.5, y: 0.31), -40, -140, CGPoint(x: 0.75, y: 0.28)),
-        "front-brake": (CGPoint(x: 0.47, y: 0.29), 230, 130, CGPoint(x: 0.52, y: 0.07)),
-        "rear-brake": (CGPoint(x: 0.47, y: 0.71), 230, 130, CGPoint(x: 0.23, y: 0.45)),
-        "rear-hub": (CGPoint(x: 0.5, y: 0.71), 140, 40, CGPoint(x: 0.25, y: 0.73)),
+    /// 60 cm is a small step of 26 cm. Stepping right, the angle goes down. `height` is the caption's first line: a view from above
+    /// can't show how high the phone is, and three of the arcs are in front of the bike.
+    private static let arcs: [String: (part: CGPoint, from: Double, to: Double, label: CGPoint, height: String)] = [
+        "derailleur": (CGPoint(x: 0.53, y: 0.72), 90, -10, CGPoint(x: 0.36, y: 0.92), "Phone at hub height"),
+        "crankset": (CGPoint(x: 0.53, y: 0.56), 50, -50, CGPoint(x: 0.64, y: 0.84), "Phone at hub height"),
+        "front-hub": (CGPoint(x: 0.5, y: 0.29), 50, -50, CGPoint(x: 0.69, y: 0.57), "Phone at hub height"),
+        "cockpit-top": (CGPoint(x: 0.5, y: 0.34), -40, -140, CGPoint(x: 0.75, y: 0.31), "Above, tilted down"),
+        "cockpit-front": (CGPoint(x: 0.5, y: 0.34), -140, -40, CGPoint(x: 0.25, y: 0.31), "Phone at bar height"),
+        "fork-crown": (CGPoint(x: 0.5, y: 0.31), -40, -140, CGPoint(x: 0.75, y: 0.28), "Just above the tyre"),
+        "front-brake": (CGPoint(x: 0.47, y: 0.29), 230, 130, CGPoint(x: 0.52, y: 0.07), "Phone at hub height"),
+        "rear-brake": (CGPoint(x: 0.47, y: 0.71), 230, 130, CGPoint(x: 0.23, y: 0.45), "Phone at hub height"),
+        "rear-hub": (CGPoint(x: 0.5, y: 0.71), 140, 40, CGPoint(x: 0.25, y: 0.73), "Phone at hub height"),
     ]
 
     static func step(_ stage: CaptureGuide.Stage) -> CornerGuide? {
@@ -61,8 +62,8 @@ struct CornerGuide: Equatable {
             default:
                 guard let arc = arcs[item.id] else { return nil }
                 return CornerGuide(move: .arc(from: arc.from, to: arc.to, label: arc.label), parts: [arc.part],
-                                   caption: "\(CloseUpHold.distanceLabel) away\n\(CaptureGuide.closeUpPhotos) photos, step \(item.stepsLeft ? "left" : "right")",
-                                   label: "\(label) \(CaptureGuide.closeUpMethod)")
+                                   caption: "\(arc.height)\n\(CaptureGuide.closeUpPhotos) photos, step \(item.stepsLeft ? "left" : "right")",
+                                   label: "\(label) \(arc.height). \(CaptureGuide.closeUpMethod)")
             }
         }
     }
