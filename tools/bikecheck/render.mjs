@@ -20,8 +20,9 @@ export async function renderSheets(glbPath, sheets, outDir) {
   const server = await createServer({ configFile: join(ROOT, 'apps/web/vite.config.ts'), logLevel: 'error', server: { port: 5193, strictPort: false, host: '127.0.0.1', open: false } });
   await server.listen();
   // SwiftShader draws on the CPU, so this runs on a Mac, in CI and in an agent container alike (as the E2E suite does).
-  const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  let browser;
   try {
+    browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 });
     const scene = { schema: 'bike-scene/1', id: 'bikecheck', name: 'Bike check', model: { url: 'model.glb', format: 'glb', rotation: [0, 0, 0] }, background: 'studio', hotspots: [], annotations: [] };
     await page.route(`**/${SCENE}/scene.bike.json`, (route) => route.fulfill({ json: scene }));
@@ -33,7 +34,7 @@ export async function renderSheets(glbPath, sheets, outDir) {
       writeFileSync(join(outDir, sheet.file), Buffer.from(url.split(',')[1], 'base64'));
     }
   } finally {
-    await browser.close();
+    await browser?.close();
     await server.close();
   }
 }

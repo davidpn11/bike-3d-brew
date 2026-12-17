@@ -18,30 +18,47 @@ import { renderSheets } from './render.mjs';
 import { bikeCheck, markdown } from './report.mjs';
 import { closeUp, standardViews } from './views.mjs';
 
-const TILE = [768, 576];
+const TILE = [672, 480];
+
+function readHints(path) {
+  if (!path) return [];
+  const hints = JSON.parse(readFileSync(path, 'utf8'));
+  const isPoint = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+  if (!Array.isArray(hints) || !hints.length || hints.length > 30 || !hints.every((h) =>
+    h && typeof h.part === 'string' && h.part.length > 0 && /^[\w -]{1,60}$/.test(h.part) &&
+    Number.isFinite(h.radius) && h.radius > 0 && h.radius <= 0.1 &&
+    Array.isArray(h.points) && h.points.length >= 2 && h.points.length <= 12 && h.points.every(isPoint) &&
+    h.points.slice(1).every((p, i) => {
+      const length = Math.hypot(...p.map((v, k) => v - h.points[i][k]));
+      return length >= 0.02 && length <= 2;
+    })
+  )) throw new Error('Invalid tube hints. See docs/PIPELINE.md#the-bike-check.');
+  return hints;
+}
 
 async function main(argv) {
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, hints: { type: 'string' } } });
   if (positionals.length !== 1 || !values.out) {
-    console.error('usage: bun run bikecheck -- <model.glb> --out <dir>');
+    console.error('usage: bun run bikecheck -- <model.glb> --out <dir> [--hints <tubes.json>]');
     process.exit(2);
   }
   const glb = resolve(positionals[0]);
   const out = resolve(values.out);
+  const hints = readHints(values.hints);
   const mesh = await loadGlb(new Uint8Array(readFileSync(glb)));
   const shown = mesh.shown.reduce((n, s) => n + s, 0);
   const bounds = boxOf(mesh.P, Array.from({ length: mesh.P.length / 3 }, (_, i) => i));
   const report = {
     schema: 'bike-check/1',
     model: { file: basename(glb), triangles: mesh.shown.length, hidden: mesh.shown.length - shown, textured: mesh.textured, bounds },
-    ...bikeCheck(mesh),
+    ...bikeCheck(mesh, hints),
   };
   mkdirSync(join(out, 'closeups'), { recursive: true });
 
   const sheets = [];
-  if (report.wheels.length === 2) {
+  {
     const names = ['whole bike', 'rear details', 'front details'];
-    standardViews(report.wheels, bounds).forEach((tiles, i) => sheets.push({ file: `views-${i + 1}.jpg`, title: names[i], columns: 2, tile: TILE, tiles }));
+    standardViews(report.wheels, bounds, hints).forEach((tiles, i) => sheets.push({ file: `views-${i + 1}.jpg`, title: names[i], columns: 2, tile: TILE, tiles }));
   }
   for (const finding of report.findings) {
     finding.closeUp = `closeups/${finding.id}.jpg`;

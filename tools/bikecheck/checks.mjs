@@ -1,6 +1,9 @@
 // The bike check's measurements. Each takes the welded mesh of load.mjs (model-root space, meters) and returns numbers and
 // findings; nothing here reads a file or needs the photos. docs/PIPELINE.md#the-bike-check says how to read them.
 
+import { BufferAttribute, BufferGeometry, DoubleSide, Ray } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b, s = 1) => [a[0] + s * b[0], a[1] + s * b[1], a[2] + s * b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -84,6 +87,7 @@ export function vertexNormals(mesh) {
   const { P, F } = mesh;
   const N = new Float64Array(P.length);
   for (let t = 0; t < F.length; t += 3) {
+    if (!mesh.shown[t / 3]) continue;
     const a = point(P, F[t]);
     const n = cross(sub(point(P, F[t + 1]), a), sub(point(P, F[t + 2]), a));
     for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) N[3 * F[t + k] + j] += n[j];
@@ -208,7 +212,6 @@ const SECTION_CLIP = 0.01; // m: a step of the section with no surface this near
  * and the two sides (outermost point along the axle per step of radius). The median over all slices is the wheel's own
  * section. Per slice: `deviation`, the mean distance from that section to the nearest surface (a step with none within
  * SECTION_CLIP counts as SECTION_CLIP), and `missing`, the share of such steps. Angles: 0° forward, 90° top, 180° back, 270° on the floor.
- * Also the mean colour of each step of each slice, for ringColour.
  * The fitted hub is first moved onto the section itself (`settle` rounds): a hub that is off by a millimeter or an axis that is
  * off by half a degree shows as a deviation that swings once around the wheel, and that swing is the fit's error, not the tyre's.
  */
@@ -219,7 +222,7 @@ export function wheelSection(mesh, wheel, settle = 2) {
   const deep = Math.round(SECTION_DEPTH / SECTION_BIN); // steps of each side
   const steps = across + 2 * deep;
   const located = [];
-  for (const { p, t } of surfaceSamples(mesh)) {
+  for (const { p } of surfaceSamples(mesh)) {
     const d = sub(p, wheel.hub);
     const a = dot(d, wheel.axis);
     const u = dot(d, forward), v = dot(d, up);
@@ -228,8 +231,8 @@ export function wheelSection(mesh, wheel, settle = 2) {
     const slice = Math.floor(((Math.atan2(v, u) * 180) / Math.PI + 360) / SECTION_ARC) % slices;
     const side = Math.floor((r + SECTION_DEPTH) / SECTION_BIN);
     // Each sample is a candidate for the crown outline and for the outline of its own side; "outward" is positive in all three.
-    located.push([slice * steps + Math.floor((a + SECTION_HALF) / SECTION_BIN), r, t]);
-    if (side < deep) located.push([slice * steps + across + (a < 0 ? deep : 0) + side, Math.abs(a), t]);
+    located.push([slice * steps + Math.floor((a + SECTION_HALF) / SECTION_BIN), r]);
+    if (side < deep) located.push([slice * steps + across + (a < 0 ? deep : 0) + side, Math.abs(a)]);
   }
   const column = (value, step) => Array.from({ length: slices }, (_, s) => value[s * steps + step]).filter((v) => !Number.isNaN(v));
   // The wheel's own section: the outermost surface of each step, where most slices have one, at their median.
@@ -240,15 +243,10 @@ export function wheelSection(mesh, wheel, settle = 2) {
   // Per slice and step: the surface nearest to the section. The frame and the brake pass a few millimeters from a tyre, and
   // the outermost surface would be theirs.
   const value = new Float64Array(slices * steps).fill(NaN);
-  const sum = new Float64Array(slices * steps * 3);
-  const count = new Uint32Array(slices * steps);
-  for (const [k, v, t] of located) {
+  for (const [k, v] of located) {
     const off = Math.abs(v - own[k % steps]);
     if (!(off <= SECTION_CLIP)) continue;
     if (!(off >= Math.abs(value[k] - own[k % steps]))) value[k] = v;
-    if (off > SECTION_BIN) continue;
-    count[k]++;
-    for (let c = 0; c < 3; c++) sum[3 * k + c] += mesh.color[3 * t + c];
   }
   const out = [];
   const swing = { crown: [], side: [] }; // per slice: how far its outlines sit outward and to the +axis side of the section
@@ -275,7 +273,7 @@ export function wheelSection(mesh, wheel, settle = 2) {
     const hub = add(add(add(wheel.hub, forward, rc), up, rs), wheel.axis, along);
     return wheelSection(mesh, { ...wheel, hub, axis: unit(sub(wheel.axis, tilt)) }, settle - 1);
   }
-  return { wheel, slices: out, size, steps, own, colour: { sum, count } };
+  return { wheel, slices: out, size, steps, own };
 }
 
 /** Least-squares c0 + c1·cos + c2·sin through values given every `arc` degrees; NaN values are left out. */
@@ -388,5 +386,366 @@ export function loosePieces(mesh) {
       }
     }
     return { triangles: triangles.length, area: triangles.reduce((sum, t) => sum + triangleArea(P, F, t), 0), gap, box: boxOf(P, vertices) };
+  });
+}
+
+function visibleBVH(mesh) {
+  const shown = [];
+  for (let t = 0; t < mesh.shown.length; t++) if (mesh.shown[t]) shown.push(mesh.F[3 * t], mesh.F[3 * t + 1], mesh.F[3 * t + 2]);
+  if (!shown.length) return null;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(mesh.P), 3));
+  geometry.setIndex(new BufferAttribute(new Uint32Array(shown), 1));
+  return new MeshBVH(geometry);
+}
+
+const GRID = 0.01; // m: cell of the vertex grid
+const cellKey = (x, y, z) => `${x},${y},${z}`;
+const cell = (x) => Math.floor(x / GRID);
+
+/** Vertices by 1 cm cell, for "everything within a few centimeters of here". Only the vertices `keep(i)` accepts. */
+function vertexGrid(P, keep) {
+  const cells = new Map();
+  for (let i = 0; i < P.length / 3; i++) {
+    if (!keep(i)) continue;
+    const k = cellKey(cell(P[3 * i]), cell(P[3 * i + 1]), cell(P[3 * i + 2]));
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(i);
+  }
+  /** Calls visit(i) for the vertices in the cells a ball of `radius` around p touches (a superset of the ball). */
+  const near = (p, radius, visit) => {
+    const n = Math.ceil(radius / GRID);
+    const [x, y, z] = p.map(cell);
+    for (let dx = -n; dx <= n; dx++) for (let dy = -n; dy <= n; dy++) for (let dz = -n; dz <= n; dz++) {
+      for (const i of cells.get(cellKey(x + dx, y + dy, z + dz)) ?? []) visit(i);
+    }
+  };
+  return { cells, near, positions: P };
+}
+
+/** Two unit vectors square to `axis` and to each other. */
+function planeOf(axis) {
+  const u = unit(cross(axis, Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+  return [u, cross(axis, u)];
+}
+
+export const TUBE = {
+  ball: 0.025, // m: neighbourhood in which a piece of surface is tested for being part of a cylinder
+  radius: [0.005, 0.032], // m: tube radii looked for, from a thin seat stay to a fat down tube (a bottle is 37 mm)
+  flat: 0.06, // largest share of the normals' spread that may lie along the axis
+  fit: 0.35, // largest RMS difference between observed and fitted unit normals
+  join: 15, // degrees: two pieces of one tube point the same way within this
+  length: 0.1, // m: shortest tube reported
+  station: 0.01, // m: step along a tube
+  cover: 0.5, // a station is measured when the tube's own surface shows around at least this share of it
+};
+
+/**
+ * Finds the round tubes of the frame from the mesh alone. A patch of a cylinder has normals that all lie square to one
+ * direction (the axis) and point away from one line; patches that agree on axis, line and radius are one tube.
+ * Then walks along each tube in 1 cm stations and fits a circle to the tube's own surface at each.
+ * @returns {{ from: number[], to: number[], radius: number, stations: Station[] }[]}
+ * @typedef {{ at: number, centre: number[], radius: number, round: number, cover: number }} Station `round`: spread of the surface's distance from the centre
+ */
+export function findTubes(mesh, normals, wheels, hints = []) {
+  const { P, F } = mesh;
+  const used = new Uint8Array(P.length / 3);
+  for (let t = 0; t < mesh.shown.length; t++) if (mesh.shown[t]) for (let k = 0; k < 3; k++) used[F[3 * t + k]] = 1;
+  // A tyre is a bent tube: leave the wheels' rings out.
+  for (let i = 0; i < used.length; i++) {
+    for (const w of wheels) {
+      const d = sub(point(P, i), w.hub);
+      const a = dot(d, w.axis);
+      const r = Math.sqrt(Math.max(dot(d, d) - a * a, 0));
+      if (Math.abs(a) < 0.045 && r > w.radius - 0.085 && r < w.radius + 0.01) used[i] = 0;
+    }
+  }
+  const grid = vertexGrid(P, (i) => used[i]);
+  // A rebuilt surface is rough at the scale of one triangle: each normal becomes the mean of itself and its neighbours'.
+  const smooth = Float64Array.from(normals);
+  for (let t = 0; t < F.length; t += 3) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) if (j !== k) for (let c = 0; c < 3; c++) smooth[3 * F[t + k] + c] += normals[3 * F[t + j] + c] / 2; // each edge is in two triangles
+  const normal = (i) => unit([smooth[3 * i], smooth[3 * i + 1], smooth[3 * i + 2]]);
+
+  if (hints.length) {
+    // A hint labels and replaces the automatic search for this run. This avoids double-reporting the same surface.
+    const shown = vertexGrid(P, (i) => !!(normals[3 * i] || normals[3 * i + 1] || normals[3 * i + 2]));
+    return hints.map((hint) => {
+      const segments = hint.points.slice(1).map((to, i) => ({ from: hint.points[i], to }));
+      const stations = [];
+      let length = 0;
+      for (const { from, to } of segments) {
+        const measured = measureTube(from, to, shown, normal, (_, centre) => ({ centre, radius: hint.radius }), 0.3);
+        for (const station of measured) stations.push({ ...station, at: length + station.at });
+        length += Math.hypot(...sub(to, from));
+      }
+      return { part: hint.part, from: hint.points[0], to: hint.points.at(-1), radius: hint.radius, stations, source: 'hint' };
+    });
+  }
+
+  // 1. Patches: one try per grid cell.
+  const patches = [];
+  for (const list of grid.cells.values()) {
+    const p0 = point(P, list[0]);
+    const near = [];
+    grid.near(p0, TUBE.ball, (i) => {
+      const d = sub(point(P, i), p0);
+      if (dot(d, d) < TUBE.ball ** 2) near.push(i);
+    });
+    if (near.length < 20) continue;
+    const cov = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const i of near) {
+      const n = normal(i);
+      for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) cov[j][k] += n[j] * n[k] / near.length;
+    }
+    const [along, , wide] = eigen3(cov);
+    if (along.value > TUBE.flat || wide.value > 0.85) continue; // not a cylinder, or a flat wall
+    const axis = along.vector;
+    const [u, v] = planeOf(axis);
+    // Centre c and radius r with n = (p - c) / r for every vertex, in the plane square to the axis. Positions are exact and
+    // normals are rough, so the normals are fitted to the positions and not the other way round (which reads r too small).
+    const q = near.map((i) => [dot(sub(point(P, i), p0), u), dot(sub(point(P, i), p0), v)]);
+    const m = near.map((i) => {
+      const n = normal(i);
+      const l = Math.hypot(dot(n, u), dot(n, v)) || 1;
+      return [dot(n, u) / l, dot(n, v) / l];
+    });
+    const mean = (list2, k) => list2.reduce((sum, x) => sum + x[k], 0) / list2.length;
+    const [qx, qy, mx, my] = [mean(q, 0), mean(q, 1), mean(m, 0), mean(m, 1)];
+    let top = 0, bottom = 0;
+    for (let k = 0; k < q.length; k++) {
+      top += (q[k][0] - qx) ** 2 + (q[k][1] - qy) ** 2;
+      bottom += (q[k][0] - qx) * (m[k][0] - mx) + (q[k][1] - qy) * (m[k][1] - my);
+    }
+    const r = top / bottom;
+    if (!(r >= TUBE.radius[0] && r <= TUBE.radius[1])) continue;
+    const c = [qx - r * mx, qy - r * my];
+    let misfit = 0;
+    for (let k = 0; k < q.length; k++) misfit += (m[k][0] - (q[k][0] - c[0]) / r) ** 2 + (m[k][1] - (q[k][1] - c[1]) / r) ** 2;
+    if (Math.sqrt(misfit / q.length) > TUBE.fit) continue;
+    patches.push({ centre: add(add(p0, u, c[0]), v, c[1]), axis, radius: r });
+  }
+
+  // 2. Tubes: patches that agree.
+  const parent = patches.map((_, i) => i);
+  const find = (x) => {
+    while (parent[x] !== x) x = parent[x] = parent[parent[x]];
+    return x;
+  };
+  const cosJoin = Math.cos((TUBE.join * Math.PI) / 180);
+  const byCell = new Map();
+  const big = (p) => p.map((x) => cell(x / 6)); // 6 cm cells
+  patches.forEach((p, i) => {
+    const key = cellKey(...big(p.centre));
+    if (!byCell.has(key)) byCell.set(key, []);
+    byCell.get(key).push(i);
+  });
+  patches.forEach((p, i) => {
+    const [x, y, z] = big(p.centre);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const j of byCell.get(cellKey(x + dx, y + dy, z + dz)) ?? []) {
+        const o = patches[j];
+        if (j <= i || Math.abs(dot(p.axis, o.axis)) < cosJoin || Math.abs(p.radius - o.radius) > 0.3 * Math.max(p.radius, o.radius)) continue;
+        const d = sub(o.centre, p.centre);
+        const far = Math.hypot(d[0], d[1], d[2]);
+        const off = Math.sqrt(Math.max(far * far - dot(d, p.axis) ** 2, 0));
+        if (far < Math.max(0.03, 2 * p.radius) && off < Math.max(0.004, 0.3 * p.radius)) parent[find(j)] = find(i);
+      }
+    }
+  });
+  const groups = new Map();
+  patches.forEach((p, i) => {
+    if (!groups.has(find(i))) groups.set(find(i), []);
+    groups.get(find(i)).push(p);
+  });
+
+  const tubes = [];
+  for (const group of groups.values()) {
+    if (group.length < 8) continue;
+    const c = [0, 1, 2].map((k) => group.reduce((sum, p) => sum + p.centre[k], 0) / group.length);
+    const cov = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const p of group) {
+      const d = sub(p.centre, c);
+      for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) cov[j][k] += d[j] * d[k];
+    }
+    let axis = eigen3(cov)[2].vector;
+    if (axis[1] < 0) axis = axis.map((x) => -x);
+    const along = group.map((p) => dot(sub(p.centre, c), axis));
+    const [lo, hi] = [Math.min(...along), Math.max(...along)];
+    if (hi - lo < TUBE.length) continue;
+    const radius = median(group.map((p) => p.radius));
+    const from = add(c, axis, lo), to = add(c, axis, hi);
+    const stations = measureTube(from, to, grid, normal, (at, guess) => {
+      const close = group.filter((p, k) => Math.abs(along[k] - lo - at) < 0.02);
+      if (!close.length) return null;
+      const centre = [0, 1, 2].map((k) => close.reduce((sum, p) => sum + p.centre[k], 0) / close.length);
+      return { centre: add(centre, axis, dot(sub(guess, centre), axis)), radius: median(close.map((p) => p.radius)) };
+    });
+    tubes.push({ from, to, radius, stations, source: 'automatic' });
+  }
+
+  return tubes.sort((a, b) => a.from[0] - b.from[0]);
+}
+
+
+function measureTube(from, to, grid, normal, seed, radiusTolerance = 0.55) {
+  const axis = unit(sub(to, from));
+  const [u, v] = planeOf(axis);
+  const length = Math.hypot(...sub(to, from));
+  const stations = [];
+  for (let at = TUBE.station / 2; at < length; at += TUBE.station) {
+    const start = seed(at, add(from, axis, at));
+    if (!start) continue;
+    const { centre, radius } = start;
+    let circle = { x: 0, y: 0, r: radius };
+    let own = [];
+    for (let pass = 0; pass < 2 && circle; pass++) {
+      own = [];
+      grid.near(centre, 2 * radius + 0.012, (i) => {
+        const d = sub(point(grid.positions, i), centre);
+        if (Math.abs(dot(d, axis)) > TUBE.station / 2 + 0.002) return;
+        const x = dot(d, u), y = dot(d, v);
+        const qx = x - circle.x, qy = y - circle.y;
+        const far = Math.hypot(qx, qy);
+        const n = normal(i);
+        const tolerance = pass ? Math.max(0.004, 0.45 * radius) : Math.max(0.009, 0.65 * radius);
+        if (Math.abs(far - circle.r) < tolerance && dot(n, u) * qx + dot(n, v) * qy > 0.65 * far) own.push([x, y]);
+      });
+      circle = own.length >= 8 ? fitCircle(own.map((q) => q[0]), own.map((q) => q[1])) : null;
+    }
+    if (!circle || !(Math.abs(circle.r - radius) <= radiusTolerance * radius)) continue;
+    const distances = own.map((q) => Math.hypot(q[0] - circle.x, q[1] - circle.y)).sort((a, b) => a - b);
+    const sectors = new Set(own.map((q) => Math.floor(((Math.atan2(q[1] - circle.y, q[0] - circle.x) + Math.PI) / (2 * Math.PI)) * 16) % 16));
+    if (sectors.size < TUBE.cover * 16) continue;
+    stations.push({
+      at, centre: add(add(centre, u, circle.x), v, circle.y), radius: circle.r,
+      round: distances[Math.floor(0.95 * (distances.length - 1))] - distances[Math.floor(0.05 * (distances.length - 1))], cover: sectors.size / 16,
+    });
+  }
+  return stations;
+}
+
+const verticesOf = (mesh, triangles) => [...new Set(triangles.flatMap((t) => [mesh.F[3 * t], mesh.F[3 * t + 1], mesh.F[3 * t + 2]]))];
+const areaOf = (mesh, triangles) => triangles.reduce((sum, t) => sum + triangleArea(mesh.P, mesh.F, t), 0);
+const wheelPosition = (p, wheel) => {
+  const d = sub(p, wheel.hub);
+  const side = dot(d, wheel.axis);
+  return { side, radius: Math.sqrt(Math.max(0, dot(d, d) - side * side)) };
+};
+const centreOf = (mesh, t) => {
+  const { P, F } = mesh;
+  return add(add(point(P, F[3 * t]), point(P, F[3 * t + 1])), point(P, F[3 * t + 2])).map((v) => v / 3);
+};
+
+/** Patches with opposing faces closer together than a round cable, including closed geometry. */
+export function thinSheets(mesh, wheels, { sheetDepth: maxDepth, sheetArea: minArea, rotorSheetArea }, normals = vertexNormals(mesh)) {
+  const bvh = visibleBVH(mesh);
+  if (!bvh) return [];
+  const ray = new Ray();
+  const inset = 0.00005;
+  const opposed = (p, normal, inset) => {
+    ray.origin.set(...add(p, normal, -inset));
+    ray.direction.set(...normal.map((x) => -x));
+    const hit = bvh.raycastFirst(ray, DoubleSide, 0, maxDepth - inset);
+    return hit && ray.direction.dot(hit.face.normal) > 0.65 ? hit.distance + inset : 0;
+  };
+  const vertexDepth = new Float32Array(mesh.P.length / 3).fill(-1);
+  const scores = new Float32Array(mesh.shown.length);
+  const nearRotor = new Uint8Array(mesh.shown.length);
+  const { P, F } = mesh;
+  for (let t = 0; t < scores.length; t++) {
+    if (!mesh.shown[t]) continue;
+    const centre = centreOf(mesh, t);
+    if (wheels.some((w) => {
+      const { radius, side } = wheelPosition(centre, w);
+      // Keep the rotor's circular track and the tyre out of the search for ribbons.
+      return (Math.abs(side) < 0.07 && radius > w.radius - 0.083 && radius < w.radius + 0.02) ||
+        (radius <= 0.083 && side < -0.019 && side > -0.075);
+    })) continue;
+    nearRotor[t] = wheels.some((w) => {
+      const { radius, side } = wheelPosition(centre, w);
+      return radius > 0.083 && radius < 0.14 && side < -0.004 && side > -0.025;
+    }) ? 1 : 0;
+    const [a, b, c] = [point(P, F[3 * t]), point(P, F[3 * t + 1]), point(P, F[3 * t + 2])];
+    const normal = unit(cross(sub(b, a), sub(c, a)));
+    scores[t] = opposed(centre, normal, inset);
+    if (!scores[t] && nearRotor[t]) {
+      // A ribbon pinches near its edge, where a vertex normal can see a wall the face normal misses.
+      const depths = [F[3 * t], F[3 * t + 1], F[3 * t + 2]].map((i) => {
+        if (vertexDepth[i] < 0) vertexDepth[i] = opposed(point(P, i), point(normals, i), 0.0002);
+        return vertexDepth[i];
+      }).filter(Boolean);
+      if (depths.length >= 2) scores[t] = median(depths);
+    }
+  }
+  const regions = [
+    ...components(mesh, (t) => scores[t] > 0 && !nearRotor[t]).map((triangles) => ({ triangles, rotor: false })),
+    ...components(mesh, (t) => nearRotor[t]).map((triangles) => ({ triangles, rotor: true })),
+  ];
+  return regions.flatMap(({ triangles, rotor }) => {
+    const measured = triangles.filter((t) => scores[t] > 0);
+    const area = areaOf(mesh, measured);
+    if (area < (rotor ? rotorSheetArea : minArea)) return [];
+    const box = boxOf(P, verticesOf(mesh, triangles));
+    const extent = Math.hypot(...sub(box.max, box.min));
+    const depth = median(measured.map((t) => scores[t]));
+    if (extent < 0.01 || extent < 7 * depth || (rotor && extent > 0.08)) return [];
+    return [{ box, depth, area, extent, rotor }];
+  });
+}
+
+/** Compare tyre crown colours against the usual chroma at the same radial depth and distance across the tread. */
+export function ringColour(mesh, section, threshold, minArea) {
+  if (!mesh.textured) return [];
+  const { wheel } = section;
+  const bands = new Map();
+  for (let t = 0; t < mesh.shown.length; t++) {
+    if (!mesh.shown[t]) continue;
+    const { radius, side } = wheelPosition(centreOf(mesh, t), wheel);
+    const depth = wheel.radius - radius;
+    if (depth < -0.005 || depth > 0.025 || Math.abs(side) > 0.026) continue;
+    const key = `${Math.floor(depth / 0.005)},${Math.floor(side / 0.006)}`;
+    if (!bands.has(key)) bands.set(key, []);
+    bands.get(key).push(t);
+  }
+  // RGB differences suppress lighting changes while retaining a saturated paint streak on a neutral tyre.
+  const chroma = (t) => {
+    const i = 3 * t;
+    return [mesh.color[i] - mesh.color[i + 1], mesh.color[i + 2] - mesh.color[i + 1]];
+  };
+  const scores = new Float32Array(mesh.shown.length);
+  for (const list of bands.values()) {
+    if (list.length < 60) continue;
+    const values = list.map(chroma);
+    const typical = [0, 1].map((c) => median(values.map((v) => v[c])));
+    list.forEach((t, i) => {
+      const score = Math.hypot(values[i][0] - typical[0], values[i][1] - typical[1]);
+      if (score >= threshold) scores[t] = score;
+    });
+  }
+  return components(mesh, (t) => scores[t] > 0).flatMap((triangles) => {
+    const area = areaOf(mesh, triangles);
+    if (area < minArea) return [];
+    const box = boxOf(mesh.P, verticesOf(mesh, triangles));
+    const peak = triangles.reduce((largest, t) => Math.max(largest, scores[t]), 0);
+    return [{ box, peak, area }];
+  });
+}
+
+/** Measure local shape against the measured stations 3–6 cm to either side. */
+export function tubeShape(tube) {
+  const { stations } = tube;
+  return stations.map((station) => {
+    const before = stations.filter((s) => station.at - s.at >= 0.029 && station.at - s.at <= 0.061);
+    const after = stations.filter((s) => s.at - station.at >= 0.029 && s.at - station.at <= 0.061);
+    let centreDeviation = null, widthChange = null, roundChange = null;
+    if (before.length >= 2 && after.length >= 2) {
+      const fraction = (station.at - median(before.map((s) => s.at))) /
+        (median(after.map((s) => s.at)) - median(before.map((s) => s.at)));
+      const baseline = (value) => median(before.map(value)) * (1 - fraction) + median(after.map(value)) * fraction;
+      centreDeviation = Math.hypot(...station.centre.map((x, k) => x - baseline((s) => s.centre[k])));
+      widthChange = 2 * (station.radius - baseline((s) => s.radius));
+      roundChange = station.round - baseline((s) => s.round);
+    }
+    return { ...station, centreDeviation, widthChange, roundChange };
   });
 }

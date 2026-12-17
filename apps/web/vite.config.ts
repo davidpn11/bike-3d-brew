@@ -22,7 +22,7 @@ export default defineConfig({
   },
   test: {
     root,
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,mjs}'],
     // Most tests are pure logic; DOM tests opt in with `// @vitest-environment happy-dom`.
     environment: 'node',
     coverage: {
