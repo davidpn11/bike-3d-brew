@@ -1,0 +1,71 @@
+{
+  "schema": "bike-scenes/1",
+  "bikes": [
+    {
+      "id": "demo",
+      "name": "Demo Road Bike",
+      "scene": "scenes/demo/scene.bike.json",
+      "default": true
+    },
+    {
+      "id": "bombtrack-hook-v0",
+      "name": "Bombtrack Hook v0 (alpha.0)",
+      "scene": "scenes/bombtrack-hook-v0/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook",
+      "name": "Bombtrack Hook v1 (alpha.1)",
+      "scene": "scenes/bombtrack-hook/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v1-1",
+      "name": "Bombtrack Hook v1.1 (alpha.1 rebuilt)",
+      "scene": "scenes/bombtrack-hook-v1-1/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2",
+      "name": "Bombtrack Hook v2 (alpha.2)",
+      "scene": "scenes/bombtrack-hook-v2/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-1",
+      "name": "Bombtrack Hook v2.1 (alpha.2 4K texture)",
+      "scene": "scenes/bombtrack-hook-v2-1/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-2",
+      "name": "Bombtrack Hook v2.2 (alpha.2 + AI)",
+      "scene": "scenes/bombtrack-hook-v2-2/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-3",
+      "name": "Bombtrack Hook v2.3 (photo-matched)",
+      "scene": "scenes/bombtrack-hook-v2-3/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-4",
+      "name": "Bombtrack Hook v2.4 (cut-out photos)",
+      "scene": "scenes/bombtrack-hook-v2-4/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v2-5",
+      "name": "Bombtrack Hook v2.5 (re-aligned photos)",
+      "scene": "scenes/bombtrack-hook-v2-5/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v3",
+      "name": "Bombtrack Hook v3 (alpha.5 test recording)",
+      "scene": "scenes/bombtrack-hook-v3/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v3-1",
+      "name": "Bombtrack Hook v3.1 (alpha.5 test 8K texture)",
+      "scene": "scenes/bombtrack-hook-v3-1/scene.bike.json"
+    },
+    {
+      "id": "bombtrack-hook-v4",
+      "name": "Bombtrack Hook v4 (alpha.7 recording)",
+      "scene": "scenes/bombtrack-hook-v4/scene.bike.json"
+    }
+  ]
+}

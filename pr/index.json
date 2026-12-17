@@ -7,6 +7,13 @@
     "updatedAt": "2026-12-17T12:24:31-06:00"
   },
   {
+    "number": 74,
+    "title": "[roadmap] Review marks: point at what is wrong on a model",
+    "branch": "claude/review-marks",
+    "sha": "b4e1a2e",
+    "updatedAt": "2026-12-17T12:24:28-06:00"
+  },
+  {
     "number": 73,
     "title": "[roadmap] Bike check: a model checked against how a bike is built",
     "branch": "claude/bike-check",
