@@ -96,8 +96,9 @@ Keep captures outside the repo.
 ## Testing
 
 - The Simulator can open the library and run unit tests. Recording needs a real iPhone or iPad with LiDAR.
-- Simulator tests cover frame selection, the manual checklist, how the phone is held (upright, lens-down, landscape
-  or flat), the loop count of a pass, and voice cue timing and assets. From `apps/ios`, run the following commands.
+- Simulator tests cover frame selection, the photo for a phone that stays in one place, the order of the passes and
+  close-ups with their texts, how the phone is held (upright, lens-down, landscape or flat), the loop count of a
+  pass, the corner drawings, and voice cue timing and assets. From `apps/ios`, run the following commands.
   ```sh
   xcodegen generate
   xcrun simctl list devices available
@@ -110,26 +111,31 @@ Keep captures outside the repo.
 
 ## Capturing a bike
 
-1. Put the bike on a plain matte floor in shade or overcast light, at least 1 m from walls, front wheel straight. A stand can anchor the rear wheel.
-   Leave room on both sides and in front. Keep the bike still throughout the recording.
-2. Tap **+**, name the bike, then tap **Start recording**. The app saves JPEG frames with LiDAR
-   depth and camera poses about twice per second while you move and tracking is good. When tracking
-   is limited, saving pauses and the screen tells you why. Keep walking after tracking returns.
-3. Walk three horseshoe passes at hub height, at saddle height, and from above. Start beside the
-   rear wheel on one side, walk slowly around the front, and finish beside the rear wheel on the other side.
-   Then walk a **low pass** (crouch, look up at the underside) and, if the stand allows, a **rear pass**.
-   From 0.1.0-alpha.7 the app asks for three loops in each of the first four passes, each a step closer, and
-   counts them on screen and by voice.
+These steps are for 0.1.0-alpha.8. [Recording workflow](../../docs/RECORDING-WORKFLOW.md#what-alpha8-changed) has every
+text, cue and threshold.
+
+1. Put the bike on a plain matte floor in shade or overcast light, at least 1 m from walls, front wheel straight. A small
+   stand can hold it up. Leave room to walk all the way round it. Keep the bike still throughout the recording.
+2. Tap **+**, name the bike, then tap **Start recording**. Take a step and stop. The app saves a full-resolution
+   photo (`captureHighResolutionFrame`, `"highRes": true` in `poses.json`) with LiDAR depth and the camera pose, and
+   the phone taps and ticks. Take the next step at the tap. A phone that stays in one place for 2 s gets a photo
+   anyway, at most 3 in one place. When tracking is limited, saving pauses and the screen tells you why.
+3. Walk the four passes the app names, each in full circles around the bike. They are high looking down, saddle
+   height, hub height and low looking up. The app asks for three loops in each pass, each a step closer, and counts
+   them on screen and by voice. A loop counts when its circle closes.
    Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
    About a second after recording starts the app locks exposure and white balance (autofocus stays
    continuous) and releases them on Finish or Cancel. Diagnostics show "Exposure locked".
-4. Use **Close-up** to save an extra frame of the fork crown, dropouts, rear derailleur, or cockpit.
-   The shutter takes a full-resolution still (`captureHighResolutionFrame`, `"highRes": true` in `poses.json`),
-   falling back to the stream frame if that fails. Closer than 0.4 m (LiDAR median at the image centre) it
-   warns "Too close for focus, step back" and saves nothing; tap again within 5 s to save anyway.
-   Check each part off yourself. Recorded voice clips play by default. Use the speaker icon to mute them.
-5. Tap **Finish** when you're done. It asks for confirmation below 20 frames. You can also tap **Cancel**
-   and keep the frames already saved. Tap the counter to see tracking and LiDAR diagnostics.
+4. The app then walks through eleven close-ups, from the rear derailleur to the cassette, with the cockpit taken
+   from above and from the front. Each says where to start, to stand about 2 feet (60 cm) away and which way to move.
+   Hold still until the ring fills and the phone taps, then take a small step. For the cassette, raise the phone a
+   little for each photo. A part ticks itself after 5 photos,
+   and **Next part** moves on sooner. Closer than 0.4 m (LiDAR median at the image centre) the hint says
+   "Too close for focus, step back". Recorded voice clips and the tick play by default. Use the speaker icon to
+   mute them.
+5. Tap **Finish** for the review, which lists the frames and loops of each pass and the photos of each part, with
+   **Go back** for a gap. Tap **Finish** there to save. It asks for confirmation below 20 frames. You can also tap
+   **Cancel** and keep the frames already saved. Tap the counter to see tracking and LiDAR diagnostics.
 6. Choose **Export capture bundle** and AirDrop the zip to your Mac. Follow the demo guide to rebuild
    it on the Mac, then open the rebuilt bundle in the viewer. [Demo capture and Mac rebuild](../../docs/DEMO-CAPTURE.md#4-rebuild-at-full-detail-on-the-mac)
 

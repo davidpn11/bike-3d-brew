@@ -1,19 +1,25 @@
-start	Recording started. Take a step, stop, and wait for the tap. Then the next step.
+start	Recording started. Take a step and stop. At the tap, take the next step.
 stop	Recording stopped.
-passHub	Pass one. Phone at hub height, level. Three loops, each a step closer.
+passTop	Pass one. Phone above your head, tilted down. Full circles around the bike. Three loops, each a step closer.
 passSaddle	Pass two. Phone at saddle height, level. Three loops again.
-passTop	Pass three. Hold the phone above your head and tilt it down. Three loops again.
+passHub	Pass three. Phone at hub height, level. Three loops again.
 passLow	Pass four. Crouch, phone at knee height, tilted up. Flipping it lens down is fine. Three loops again.
-passRear	Last pass. Behind the bike, if the stand allows.
-partDerailleur	Close-up one. The rear derailleur and cassette.
-partCrankset	Close-up two. The crankset and chainring.
-partCockpit	Close-up three. The bars and stem, from above.
-partForkCrown	Close-up four. The fork crown, from the front.
-partFrontHub	Close-up five. The front hub, low, from each side.
-partFrontBrake	Close-up six. The front rotor and caliper.
-partRearBrake	Close-up seven. The rear rotor and caliper.
-partRearHub	Last close-up. The rear hub, low, from the brake side and from behind.
-holdStill	Stop until you feel the tap. Then take the next step.
+partDerailleur	Rear derailleur. Behind the rear wheel, chain side, two feet away. Five photos, stepping right.
+partCrankset	Crankset. Beside the rear wheel, chain side, two feet away. Five photos, stepping right.
+partFrontHub	Front hub. Between the pedals and the front wheel, chain side, two feet away. Five photos, stepping right.
+partCockpitTop	Cockpit from above. Beside the front wheel, chain side, phone high, two feet away. Five photos, stepping right.
+partCockpitFront	Cockpit from the front. Beside the front wheel, brake side, at bar height, two feet away. Five photos, stepping left.
+partForkCrown	Fork crown. Beside the front wheel, chain side, just above the tyre, two feet away. Five photos, stepping right.
+partHeadTube	Head tube. Beside the front wheel, brake side, just below the bars, two feet away. Five photos, stepping left.
+partFrontBrake	Front brake. In front of the front wheel, brake side, two feet away. Five photos, stepping right.
+partRearBrake	Rear brake. Between the pedals and the rear wheel, brake side, two feet away. Five photos, stepping right.
+partRearHub	Rear hub. Behind the rear wheel, brake side, two feet away. Five photos, stepping right.
+partCassette	Last one, the cassette. Behind the rear wheel, chain side, hub height, two feet away. Five photos along the cogs, raising the phone.
+holdStill	Stop for a photo.
+takeStep	Take a step.
+stepRight	Small step to the right.
+stepLeft	Small step to the left.
+raisePhone	Raise the phone a little.
 moveCloser	Move closer.
 moveBack	Move back.
 tooCloseForFocus	Too close for focus. Step back.
@@ -27,5 +33,5 @@ loopThree	Loop three, the last one. Closer again.
 loopFour	Loop four. Tick the pass after this one.
 passDone	Pass done.
 partDone	Done.
-allPassesDone	Passes done. Now the close-ups. Hold the phone half a metre from each part, and hold still for each photo.
+allPassesDone	Passes done. Now the close-ups. Two feet from each part. Hold still for the tap, then a small step.
 lowStorage	Low storage.

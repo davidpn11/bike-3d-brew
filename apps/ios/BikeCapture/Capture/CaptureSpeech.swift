@@ -14,6 +14,8 @@ final class CaptureSpeech: NSObject, AVAudioPlayerDelegate {
     private var current: VoiceCues.Clip?
     private var next: VoiceCues.Clip?
     private var audioActive = false
+    /// Its own player, so the tick sounds over a voice clip and no clip's priority can hold it back.
+    private lazy var ticker = try? AVAudioPlayer(data: Self.tick)
 
     func activate() {
         guard enabled else { return }
@@ -61,6 +63,34 @@ final class CaptureSpeech: NSObject, AVAudioPlayerDelegate {
         }
         return false
     }
+
+    /// A click with each saved photo, for when the tap isn't felt. Like the voice it follows the speaker button and the volume
+    /// buttons, not the silent switch.
+    func tick() {
+        guard enabled else { return }
+        if !audioActive { activate() }
+        ticker?.currentTime = 0
+        ticker?.play()
+    }
+
+    /// The tick as a WAV file made in code, like the corner guide's drawings: 2 kHz fading out over 40 ms, 16-bit mono.
+    static let tick: Data = {
+        let rate = 44_100, count = rate * 40 / 1000
+        var wav = Data()
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) } }
+        wav.append(contentsOf: "RIFF".utf8)
+        append(UInt32(36 + count * 2))
+        wav.append(contentsOf: "WAVEfmt ".utf8)
+        // PCM, one channel, 16 bits.
+        append(UInt32(16)); append(UInt16(1)); append(UInt16(1)); append(UInt32(rate)); append(UInt32(rate * 2)); append(UInt16(2)); append(UInt16(16))
+        wav.append(contentsOf: "data".utf8)
+        append(UInt32(count * 2))
+        for index in 0..<count {
+            let fade = 1 - Double(index) / Double(count)
+            append(Int16(0.6 * Double(Int16.max) * fade * fade * sin(2 * .pi * 2000 * Double(index) / Double(rate))))
+        }
+        return wav
+    }()
 
     var remainingPlayback: TimeInterval {
         guard let player, player.isPlaying else { return 0 }

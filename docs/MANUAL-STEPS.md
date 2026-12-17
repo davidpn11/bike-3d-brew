@@ -2,6 +2,17 @@
 
 Things an agent cannot do (hardware, accounts, decisions). Newest first.
 
+- **Check 0.1.0-alpha.8 on the phone** (needs the LiDAR iPhone): install it with `bun run ios:install` and go
+  through row #71 of the [testing guide](TESTING-GUIDE.md#what-each-pr-adds). Nobody has run this build on a phone.
+  First check that a photo saves with a tap you can feel and a tick you can hear, and that standing still after a
+  photo gives another one after about 2 s with the hint *Take a step*. Then walk one full circle in pass 1. The
+  hint should go to *Loop 2 of 3* when you are back where you began. In the close-ups, say whether each part's
+  place to start and direction are clear, and whether any part leaves you standing without a photo. Two of the
+  eleven are new, the head tube and the cassette. For the cassette you raise the phone over the rear wheel and do
+  not step, so say whether the ring fills on the way up. Export the
+  recording and note how long it took, so the estimate of about 25 minutes and the loop count can be checked on
+  its camera poses.
+
 - **Check 0.1.0-alpha.7 on the phone** (needs the LiDAR iPhone): install it with `bun run ios:install` and go
   through row #70 of the [testing guide](TESTING-GUIDE.md#what-each-pr-adds). Nobody has run this build on a phone.
   First check that the text is upright when the phone is upright. Then, in pass 1, walk around the front of the

@@ -1,55 +1,69 @@
 import Foundation
 import simd
 
-/// The recording's fixed order: setup, five passes, eight close-up parts, review. The guide knows the current segment,
+/// The recording's fixed order: setup, four passes, eleven close-up parts, review. The guide knows the current segment,
 /// counts the frames saved in each and keeps the checklist, which stays the overview and the manual override.
 struct CaptureGuide {
     struct Item: Identifiable, Hashable {
         let id: String
         let title: String
         let detail: String
+        /// Close-ups: the phone's move between photos.
+        var direction = Direction.right
+    }
+
+    /// To the right, to the left where the walk turns back, or up: the cogs only show their gaps to a phone in line with them.
+    enum Direction: String {
+        case right, left, up
     }
 
     enum Stage: Hashable {
         case setup, segment(Item), review
     }
 
-    static let setupTip = "A trainer or stand can anchor the rear wheel. Crop the stand out after rebuilding. Expect less coverage behind the bike."
+    static let setupTip = "Leave room to walk all the way round the bike. A small stand can hold it up. Crop the stand out after rebuilding."
     static let shootingTip = "Shade or overcast light, bike ≥ 1 m from walls, front wheel straight."
-    static let rhythm = "Take a step, stop, and wait for the tap. Then the next step."
-    static let closeUpMethod = "Hold the phone about half a metre from the part until the ring fills and you feel the tap. Then move about 10 cm and hold again."
+    static let rhythm = "Take a step and stop. At the tap, take the next step."
+    static let closeUpMethod = "Phone about \(CloseUpHold.distanceLabel) from the part. Hold still for the tap, then move a little. \(closeUpPhotos) photos."
 
-    /// Passes 1 to 4 are walked in loops, each a step closer, so the whole bike gets close photos. `suggestedLoops` is what the app asks
-    /// for, under `enoughLoops` the review shows a gap, and the voice announces up to loop `voicedLoops`. The tick stays manual at any count.
+    /// Every pass is walked in loops, full circles around the bike, each a step closer, so the whole bike gets close photos.
+    /// `suggestedLoops` is what the app asks for, under `enoughLoops` the review shows a gap, and the voice announces up to loop
+    /// `voicedLoops`. The tick stays manual at any count.
     static let suggestedLoops = 3
     static let enoughLoops = 2
     static let voicedLoops = 4
     static let loopsTip = "Three loops, each a step closer."
 
+    /// From the top down: arms up while they are fresh, the crouch last. The ids are older than this order and stay, as bundles carry them.
     static let passes = [
-        Item(id: "orbit-hub", title: "Pass 1 · hub height",
-             detail: "Phone at hub height, level. Start beside the rear wheel, step around the front, finish beside the rear wheel on the other side. \(loopsTip)"),
-        Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: "Phone at saddle height, level. Same walk around the front. \(loopsTip)"),
-        Item(id: "orbit-top", title: "Pass 3 · high, looking down", detail: "Hold the phone above your head and tilt it down. Same walk. \(loopsTip)"),
-        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height, tilted up. Flipping it lens-down is fine. The lenses sit about 10 cm lower. \(loopsTip)"),
-        Item(id: "pass-rear", title: "Pass 5 · rear, if the stand allows", detail: "Behind the bike: rear wheel, seat stays and saddle. Skip it if a stand or wall is in the way."),
+        Item(id: "orbit-top", title: "Pass 1 · high, looking down", detail: "Hold the phone above your head and tilt it down. Walk full circles around the bike. \(loopsTip)"),
+        Item(id: "orbit-saddle", title: "Pass 2 · saddle height", detail: "Phone at saddle height, level. Full circles again. \(loopsTip)"),
+        Item(id: "orbit-hub", title: "Pass 3 · hub height", detail: "Phone at hub height, level. Full circles again. \(loopsTip)"),
+        Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height, tilted up. Flipping it lens-down is fine. The lenses sit about 10 cm lower. Full circles again. \(loopsTip)"),
     ]
 
-    /// Ordered so the walk stays short, starting on the drive side where the passes end.
+    /// One more walk around the bike: each part's arc starts where the one before ended. The second look at the cockpit and the head
+    /// tube turn back. The head tube's arc is as wide as the others so its two ends see the logo behind the cables from both sides.
     static let closeUps = [
-        Item(id: "derailleur", title: "Rear derailleur", detail: "Cassette, mech and chain line, from the drive side at hub height."),
-        Item(id: "crankset", title: "Crankset", detail: "Crank arm and chainring, from the drive side."),
-        Item(id: "cockpit", title: "Cockpit", detail: "Bars, stem and levers, from above."),
-        Item(id: "fork-crown", title: "Fork crown", detail: "Head tube and crown, from the front, then each side."),
-        Item(id: "front-hub", title: "Front hub", detail: "Front axle and fork ends, low, from each side."),
-        Item(id: "front-brake", title: "Front brake", detail: "Front rotor and caliper, from the brake side."),
-        Item(id: "rear-brake", title: "Rear brake", detail: "Rear rotor and caliper, from the brake side."),
-        Item(id: "rear-hub", title: "Rear hub", detail: "Rear axle and frame ends, low, from the brake side and from behind."),
+        closeUp("derailleur", "Rear derailleur", start: "behind the rear wheel, on the chain side"),
+        closeUp("crankset", "Crankset", start: "beside the rear wheel, on the chain side"),
+        closeUp("front-hub", "Front hub", start: "between the pedals and the front wheel, on the chain side"),
+        closeUp("cockpit-top", "Cockpit from above", start: "beside the front wheel, on the chain side, phone high above the bars and tilted down"),
+        closeUp("cockpit-front", "Cockpit from the front", start: "beside the front wheel, on the brake side, phone at bar height", direction: .left),
+        closeUp("fork-crown", "Fork crown", start: "beside the front wheel, on the chain side, phone just above the tyre"),
+        closeUp("head-tube", "Head tube", start: "beside the front wheel, on the brake side, phone just below the bars", direction: .left),
+        closeUp("front-brake", "Front brake", start: "in front of the front wheel, on the brake side"),
+        closeUp("rear-brake", "Rear brake", start: "between the pedals and the rear wheel, on the brake side"),
+        closeUp("rear-hub", "Rear hub", start: "behind the rear wheel, on the brake side"),
+        closeUp("cassette", "Cassette", start: "behind the rear wheel, on the chain side, phone at hub height", direction: .up),
     ]
+
+    private static func closeUp(_ id: String, _ title: String, start: String, direction: Direction = .right) -> Item {
+        let move = direction == .up ? "Raise it a little for each photo, up and over the wheel." : "Small steps to the \(direction.rawValue), around the part."
+        return Item(id: id, title: title, detail: "Start \(start). \(move)", direction: direction)
+    }
 
     static let segments = passes + closeUps
-    /// The rear pass is one arc behind the bike, not a loop.
-    static let loopPasses = Array(passes.dropLast())
 
     /// Close-ups: a part ticks itself at `closeUpPhotos`; *Next part* ticks it from `closeUpMinimumPhotos`.
     static let closeUpPhotos = 5
@@ -84,13 +98,12 @@ struct CaptureGuide {
     func isDone(_ item: Item) -> Bool { checked[item.id] != nil }
     func frames(for item: Item) -> Int { frames[item.id, default: 0] }
 
-    /// Loops walked in a pass so far, the one in progress included once it has swept far enough. Nil for the rear pass and the close-ups.
-    func loops(for item: Item) -> Int? { Self.loopPasses.contains(item) ? loopCounters[item.id]?.counted ?? 0 : nil }
+    /// Loops walked in a pass so far, the one in progress included once it is nearly full. Nil for the close-ups.
+    func loops(for item: Item) -> Int? { Self.passes.contains(item) ? loopCounters[item.id]?.counted ?? 0 : nil }
     func hasFewLoops(_ item: Item) -> Bool { loops(for: item).map { $0 < Self.enoughLoops } ?? false }
 
-    /// Loops that have ended. The cues follow this and not `loops`: a cue when the sweep is wide enough invites turning back before
-    /// the rear of the bike is photographed.
-    func endedLoops(for item: Item) -> Int? { Self.loopPasses.contains(item) ? loopCounters[item.id]?.ended ?? 0 : nil }
+    /// Loops that have ended, back where they began. The cues follow this and not `loops`, so "Loop two" comes at the full circle.
+    func endedLoops(for item: Item) -> Int? { Self.passes.contains(item) ? loopCounters[item.id]?.ended ?? 0 : nil }
 
     /// The loop being walked: "Loop 1 of 3", "Loop 3 of 3, then tick the pass", "Loop 4, then tick the pass".
     func loopsLine(for item: Item) -> String? {
@@ -98,6 +111,16 @@ struct CaptureGuide {
             let loop = ended + 1, of = Self.suggestedLoops
             return loop < of ? "Loop \(loop) of \(of)" : loop == of ? "Loop \(loop) of \(of), then tick the pass" : "Loop \(loop), then tick the pass"
         }
+    }
+
+    /// A close-up's move between photos: "Small step to the right".
+    static func move(for item: Item) -> String { item.direction == .up ? "Raise the phone a little" : "Small step to the \(item.direction.rawValue)" }
+
+    /// The photo a close-up waits for. The first says how far and where to start, the others the move from the photo before.
+    func photoLine(for item: Item) -> String {
+        let photo = min(frames(for: item) + 1, Self.closeUpPhotos)
+        let line = "Photo \(photo) of \(Self.closeUpPhotos) · "
+        return photo == 1 ? "\(line)about \(CloseUpHold.distanceLabel) away\n\(item.detail)" : line + Self.move(for: item).lowercased()
     }
 
     /// Start recording, or carry on from the review: the first segment not done.
@@ -116,7 +139,7 @@ struct CaptureGuide {
         return true
     }
 
-    /// *Next part* or *Skip*: moves on. A close-up with enough photos is ticked; a pass is not.
+    /// *Next part*: moves on. A close-up with enough photos is ticked; a pass is not.
     mutating func next(at time: Double) {
         guard let item = current else { return }
         if Self.closeUps.contains(item), frames(for: item) >= Self.closeUpMinimumPhotos { checked[item.id] = time }
@@ -127,7 +150,7 @@ struct CaptureGuide {
     /// photo: the part is ticked and the guide moved on.
     mutating func recordFrame(in item: Item, at time: Double, camera: simd_float4x4? = nil) -> Bool {
         frames[item.id, default: 0] += 1
-        if let camera, Self.loopPasses.contains(item) { loopCounters[item.id, default: LoopCounter()].add(camera) }
+        if let camera, Self.passes.contains(item) { loopCounters[item.id, default: LoopCounter()].add(camera) }
         guard item == current, Self.closeUps.contains(item), frames(for: item) >= Self.closeUpPhotos, !isDone(item) else { return false }
         checked[item.id] = time
         advance(at: time)
@@ -171,6 +194,10 @@ struct CloseUpHold {
     /// alpha.0's soft close-ups were at 0.2–0.35 m; over 0.7 m a frame is another pass frame.
     static let range: ClosedRange<Float> = 0.4...0.7
     static let seconds = 0.6
+    /// What the app asks for, inside `range` and away from its near edge, where alpha.7's photos crowded. Two feet are 0.61 m.
+    static let distance: Float = 0.6
+    static let distanceLabel = "2 feet (60 cm)"
+    static let shortDistanceLabel = "2 ft"
 
     enum State: Equatable {
         case tooClose, tooFar
@@ -197,6 +224,40 @@ struct CloseUpHold {
         }
         anchor = frame
         return .holding(0)
+    }
+
+    mutating func reset() { anchor = nil }
+}
+
+/// Nobody stands still without a photo. When the phone has stayed in one place for `seconds` and nothing was saved, a photo is
+/// taken whatever the other rules say: the 4 cm between two photos, the close-up's focus band and its ring.
+struct StillPhoto {
+    /// Longer than the 1.4 s between two pass photos in the alpha.7 recording (the median), so the usual step and stop comes first.
+    static let seconds = 2.0
+    /// Fallback photos in one place before the phone has to move. A phone left on a table stops here, and with the photo that
+    /// began the stop it makes four, one short of a close-up's five, so no part fills from one place.
+    static let limit = 3
+    /// In one place: slower than the steadiness limits, taken over the wait. 20 cm and 11.5°, so a shaky hold still counts.
+    static let meters = FrameSelection.steadyMetersPerSecond * Float(seconds)
+    static let radians = FrameSelection.steadyRadiansPerSecond * Float(seconds)
+
+    private var anchor: FrameSelection?
+    private var taken = 0
+
+    /// Whether a fallback photo is due at `frame`. `moved` is the usual rule, 4 cm or 3° from the last photo: it makes a new place.
+    mutating func isDue(_ frame: FrameSelection, moved: Bool) -> Bool {
+        if moved { taken = 0 }
+        guard let anchor, frame.distance(from: anchor) <= Self.meters, frame.angle(from: anchor) <= Self.radians else {
+            anchor = frame
+            return false
+        }
+        return frame.time - anchor.time >= Self.seconds && taken < Self.limit
+    }
+
+    /// A photo was saved at `frame`, and the wait starts again.
+    mutating func saved(_ frame: FrameSelection, fallback: Bool) {
+        anchor = frame
+        if fallback { taken += 1 }
     }
 
     mutating func reset() { anchor = nil }

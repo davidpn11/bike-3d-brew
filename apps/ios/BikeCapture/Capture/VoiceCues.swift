@@ -2,9 +2,9 @@ import Foundation
 
 struct VoiceCues {
     enum Clip: String, CaseIterable {
-        case start, stop, passHub, passSaddle, passTop, passLow, passRear
-        case partDerailleur, partCrankset, partCockpit, partForkCrown, partFrontHub, partFrontBrake, partRearBrake, partRearHub
-        case holdStill, moveCloser, moveBack, keepInView, tooCloseForFocus, turnToPortrait
+        case start, stop, passTop, passSaddle, passHub, passLow
+        case partDerailleur, partCrankset, partFrontHub, partCockpitTop, partCockpitFront, partForkCrown, partHeadTube, partFrontBrake, partRearBrake, partRearHub, partCassette
+        case holdStill, takeStep, stepRight, stepLeft, raisePhone, moveCloser, moveBack, keepInView, tooCloseForFocus, turnToPortrait
         case trackingLost, trackingLostCloseUp, trackingBack, passDone, partDone, allPassesDone, lowStorage
         case loopTwo, loopThree, loopFour
 
@@ -13,11 +13,12 @@ struct VoiceCues {
             case .stop: 5
             case .trackingLost, .trackingLostCloseUp, .lowStorage: 4
             case .start, .trackingBack: 3
-            case .passHub, .passSaddle, .passTop, .passLow, .passRear, .passDone, .partDone, .allPassesDone,
-                 .partDerailleur, .partCrankset, .partCockpit, .partForkCrown, .partFrontHub, .partFrontBrake, .partRearBrake, .partRearHub: 2
+            case .passTop, .passSaddle, .passHub, .passLow, .passDone, .partDone, .allPassesDone,
+                 .partDerailleur, .partCrankset, .partFrontHub, .partCockpitTop, .partCockpitFront, .partForkCrown, .partHeadTube, .partFrontBrake, .partRearBrake,
+                 .partRearHub, .partCassette: 2
             // Over the hints, so "Move back" can't swallow a loop. Under the step clips, so a tick while one talks is heard at once.
             case .loopTwo, .loopThree, .loopFour: 1
-            case .holdStill, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus, .turnToPortrait: 0
+            case .holdStill, .takeStep, .stepRight, .stepLeft, .raisePhone, .moveCloser, .moveBack, .keepInView, .tooCloseForFocus, .turnToPortrait: 0
             }
         }
 
@@ -27,22 +28,33 @@ struct VoiceCues {
             return ([.loopTwo, .loopThree, .loopFour] as [Self]).dropFirst(number - 2).first
         }
 
+        /// A close-up's move between photos.
+        static func move(_ item: CaptureGuide.Item) -> Self {
+            switch item.direction {
+            case .right: .stepRight
+            case .left: .stepLeft
+            case .up: .raisePhone
+            }
+        }
+
         /// The clip a segment's intro plays.
         static func step(_ item: CaptureGuide.Item?) -> Self? {
             switch item?.id {
-            case "orbit-hub": .passHub
-            case "orbit-saddle": .passSaddle
             case "orbit-top": .passTop
+            case "orbit-saddle": .passSaddle
+            case "orbit-hub": .passHub
             case "pass-low": .passLow
-            case "pass-rear": .passRear
             case "derailleur": .partDerailleur
             case "crankset": .partCrankset
-            case "cockpit": .partCockpit
-            case "fork-crown": .partForkCrown
             case "front-hub": .partFrontHub
+            case "cockpit-top": .partCockpitTop
+            case "cockpit-front": .partCockpitFront
+            case "fork-crown": .partForkCrown
+            case "head-tube": .partHeadTube
             case "front-brake": .partFrontBrake
             case "rear-brake": .partRearBrake
             case "rear-hub": .partRearHub
+            case "cassette": .partCassette
             default: nil
             }
         }

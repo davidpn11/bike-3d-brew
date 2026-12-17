@@ -1,37 +1,26 @@
 import simd
 
-/// Counts the loops of one pass from the camera poses of its saved photos, with no knowledge of where the bike is. The direction the
-/// phone faces says whether a loop is big enough. That takes a sweep of 120° with half a metre walked sideways, so turning in place
-/// is no loop. Walking sideways says when a loop ends, because facing the bike you walk to one side on the way round and to the
-/// other side on the way back. A loop ends once the phone is 0.8 m back from its far end. It also ends after a full turn in one
-/// direction (a free-standing bike walked in circles) and at a stretch walked without saving a photo.
+/// Counts the loops of one pass from the camera poses of its saved photos, with no knowledge of where the bike is. A loop is a full
+/// circle around the bike: the direction the phone faces turns 360° one way while the phone walks sideways around what it faces.
+/// Turning on the spot is no loop. The phone walks nowhere then, or the wrong way round when it is held out.
 struct LoopCounter {
-    static let sweep: Float = 120
     static let fullTurn: Float = 360
-    /// A heading step over this between two photos is a stretch that saved none, because the phone wasn't steady on the way.
+    /// The review counts a loop in progress from here, so a last loop that stops a few steps short of where it began is no gap.
+    static let nearlyFull: Float = 300
+    /// A heading step over this between two photos is a stretch that saved none. It adds no turn, so a loop is 360° with photos.
     static let gap: Float = 100
     /// Metres between two photos. A longer step is a tracking jump or a walk that saved no photo, so it adds no sideways walking.
     static let jump: Float = 1
-    /// Metres walked sideways before a sweep is a loop.
-    static let travel: Float = 0.5
-    /// Metres walked sideways back from the far end. Under this it is a step back to redo a part, and the loop goes on.
-    static let walkBack: Float = 0.8
+    /// Metres walked sideways before a full turn is a loop: alpha.7's 0.5 m for each 120°.
+    static let travel: Float = 1.5
 
     /// Loops that have ended. Never goes down.
     private(set) var ended = 0
-    /// Degrees turned and metres walked sideways since the first photo.
+    /// Ended loops, plus the one in progress once it is nearly full. Never goes down.
+    private(set) var counted = 0
+    /// Degrees turned and metres walked sideways in the loop in progress.
     private var turned: Float = 0, side: Float = 0
-    /// The loop in progress, as the range of each.
-    private var low: Float = 0, high: Float = 0, sideLow: Float = 0, sideHigh: Float = 0
-    /// Which side the walk extended last, and how far the phone had turned then. Walking back is measured from there.
-    private var farIsHigh = true
-    private var farTurned: Float = 0
     private var last: (heading: Float, position: SIMD2<Float>)?
-
-    private var sized: Bool { high - low >= Self.sweep && sideHigh - sideLow >= Self.travel }
-
-    /// Ended loops, plus the one in progress once it is big enough. Never goes down.
-    var counted: Int { ended + (sized ? 1 : 0) }
 
     /// A saved photo's camera transform. The camera looks along its own -z.
     mutating func add(_ transform: simd_float4x4) {
@@ -49,38 +38,20 @@ struct LoopCounter {
         var step = (heading - previous.heading + 180).truncatingRemainder(dividingBy: 360)
         if step < 0 { step += 360 }
         step -= 180
+        guard abs(step) <= Self.gap else { return }
         turned += step
-        if abs(step) > Self.gap {
-            // No photos on the way, so no sweep. The loop so far counts if it was one, and the next starts here.
-            if sized { ended += 1 }
-            startLoop()
-            return
-        }
         let moved = position - previous.position
         if simd_length(moved) <= Self.jump {
             // Sideways is across the direction the phone faced halfway between the two photos.
             let facing = (previous.heading + step / 2) * .pi / 180
             side += moved.x * cos(facing) - moved.y * sin(facing)
         }
-        (low, high) = (min(low, turned), max(high, turned))
-        if side > sideHigh {
-            (sideHigh, farIsHigh, farTurned) = (side, true, turned)
-        } else if side < sideLow {
-            (sideLow, farIsHigh, farTurned) = (side, false, turned)
-        }
-        let far = farIsHigh ? sideHigh : sideLow
-        if sized, high - low >= Self.fullTurn {
-            ended += 1
-            startLoop()
-        } else if sized, abs(side - far) >= Self.walkBack {
-            // The next loop starts at the far end, so the way back counts in full.
-            ended += 1
-            (low, high, farTurned) = (min(turned, farTurned), max(turned, farTurned), turned)
-            (sideLow, sideHigh, farIsHigh) = (min(side, far), max(side, far), side > far)
-        }
-    }
-
-    private mutating func startLoop() {
-        (low, high, sideLow, sideHigh, farIsHigh, farTurned) = (turned, turned, side, side, true, turned)
+        // Around the bike the phone turns one way and walks the other. Turned on the spot at arm's length it walks the same way.
+        let walked = (turned > 0 ? -side : side) >= Self.travel
+        if walked, abs(turned) >= Self.nearlyFull { counted = max(counted, ended + 1) }
+        guard abs(turned) >= Self.fullTurn else { return }
+        // A full turn without the walk was made on the spot and counts nothing.
+        if walked { ended += 1 }
+        (turned, side) = (turned.truncatingRemainder(dividingBy: Self.fullTurn), 0)
     }
 }
