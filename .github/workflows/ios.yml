@@ -26,5 +26,8 @@ jobs:
         run: |
           xcodebuild -project BikeCapture.xcodeproj -scheme BikeCapture -configuration Debug \
             -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build | tail -50
-          test "${PIPESTATUS[0]}" -eq 0
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || status=$?
+          # The compiler's errors come long before the summary, so the last lines alone don't show them.
+          grep -E "error:" build.log | sort -u | head -40 || true
+          tail -50 build.log
+          test "${status:-0}" -eq 0
