@@ -5,16 +5,16 @@ final class CaptureGuideTests: XCTestCase {
     private let passes = CaptureGuide.passes
     private let parts = CaptureGuide.closeUps
 
-    func testSegmentsRunFourPassesFromTheTopDownThenNinePartsWithStableIds() {
+    func testSegmentsRunFourPassesFromTheTopDownThenElevenPartsWithStableIds() {
         XCTAssertEqual(passes.map(\.id), ["orbit-top", "orbit-saddle", "orbit-hub", "pass-low"], "the ids are older than the order")
         XCTAssertEqual(passes.map(\.title), ["Pass 1 · high, looking down", "Pass 2 · saddle height", "Pass 3 · hub height", "Pass 4 · low, looking up"])
-        XCTAssertEqual(parts.map(\.id), ["derailleur", "crankset", "front-hub", "cockpit-top", "cockpit-front", "fork-crown", "front-brake", "rear-brake", "rear-hub"])
+        XCTAssertEqual(parts.map(\.id), ["derailleur", "crankset", "front-hub", "cockpit-top", "cockpit-front", "fork-crown", "head-tube", "front-brake", "rear-brake", "rear-hub", "cassette"])
         var guide = CaptureGuide()
         XCTAssertEqual(guide.stage, .setup)
         guide.start(at: 0)
         XCTAssertEqual(guide.current, passes[0])
         XCTAssertFalse(guide.isCloseUp)
-        XCTAssertEqual(guide.total, 13)
+        XCTAssertEqual(guide.total, 15)
     }
 
     func testTickingTheCurrentPassMovesOnAndTheFourthLeadsToTheCloseUps() {
@@ -70,7 +70,7 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertFalse(guide.isDone(parts[1]))
         for part in parts.dropFirst(2) { guide.next(at: 6); XCTAssertNotEqual(guide.current, part) }
         XCTAssertEqual(guide.stage, .review)
-        XCTAssertEqual(CaptureGuide.segments.filter { !guide.isDone($0) }.map(\.id), ["crankset", "front-hub", "cockpit-top", "cockpit-front", "fork-crown", "front-brake", "rear-brake", "rear-hub"])
+        XCTAssertEqual(CaptureGuide.segments.filter { !guide.isDone($0) }.map(\.id), ["crankset", "front-hub", "cockpit-top", "cockpit-front", "fork-crown", "head-tube", "front-brake", "rear-brake", "rear-hub", "cassette"])
 
         guide.goBack(to: parts[1], at: 10)
         for photo in 1...3 { _ = guide.recordFrame(in: parts[1], at: 10 + Double(photo)) }
@@ -93,7 +93,7 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(guide.done, 1)
     }
 
-    func testEveryCloseUpSaysWhereToStartHowFarAndWhichWay() {
+    func testEveryCloseUpSaysWhereToStartHowFarAndWhichWay() throws {
         XCTAssertTrue(CloseUpHold.range.contains(CloseUpHold.distance))
         XCTAssertTrue(CloseUpHold.range.contains(2 * 0.3048), "two feet are inside the band where the ring fills")
         XCTAssertFalse(CloseUpHold.range.contains(0.3048), "one foot is not")
@@ -102,11 +102,16 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertTrue(CaptureGuide.closeUpMethod.contains("\(CaptureGuide.closeUpPhotos) photos"))
         for part in parts {
             XCTAssertTrue(part.detail.hasPrefix("Start "), part.id)
-            XCTAssertTrue(part.detail.contains("Small steps to the \(part.stepsLeft ? "left" : "right")"), part.id)
             XCTAssertNotEqual(part.detail.contains("chain side"), part.detail.contains("brake side"), "one side of the bike: \(part.id)")
-            XCTAssertEqual(CaptureGuide.move(for: part), "Small step to the \(part.stepsLeft ? "left" : "right")")
+            guard part.direction != .up else { continue }
+            XCTAssertTrue(part.detail.contains("Small steps to the \(part.direction.rawValue)"), part.id)
+            XCTAssertEqual(CaptureGuide.move(for: part), "Small step to the \(part.direction.rawValue)")
         }
-        XCTAssertEqual(parts.filter(\.stepsLeft).map(\.id), ["cockpit-front"], "only the second look at the cockpit turns back")
+        XCTAssertEqual(parts.filter { $0.direction == .left }.map(\.id), ["cockpit-front", "head-tube"], "the walk turns back twice, in front of the bike")
+        let cassette = try XCTUnwrap(parts.last)
+        XCTAssertEqual(parts.filter { $0.direction == .up }, [cassette], "only the cassette is taken in line with its cogs, going up")
+        XCTAssertTrue(cassette.detail.hasSuffix("Raise it a little for each photo, up and over the wheel."))
+        XCTAssertEqual(CaptureGuide.move(for: cassette), "Raise the phone a little")
     }
 
     func testTheCloseUpHintNamesThePhotoBeingTakenAndItsMove() {
@@ -123,6 +128,8 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(guide.photoLine(for: parts[0]), "Photo 5 of 5 · small step to the right", "a late frame names no sixth photo")
         _ = guide.recordFrame(in: parts[4], at: 5)
         XCTAssertEqual(guide.photoLine(for: parts[4]), "Photo 2 of 5 · small step to the left")
+        _ = guide.recordFrame(in: parts[10], at: 6)
+        XCTAssertEqual(guide.photoLine(for: parts[10]), "Photo 2 of 5 · raise the phone a little")
     }
 
     /// The phone walks round the bike from `from` turns to `to` turns, a photo every 5°.

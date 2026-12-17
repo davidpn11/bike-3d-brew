@@ -30,20 +30,20 @@ Words used below:
 The Bike Capture app (`apps/ios`, version `0.1.0-alpha.8` in `apps/ios/project.yml:33`) records one walk around the bike on an iPhone with LiDAR. It saves a 12
 MP photo each time the phone is steady and has moved 4 cm or 3° since the last photo, with the phone's pose and LiDAR depth
 (`apps/ios/BikeCapture/Capture/FrameSelection.swift:8-24`, `RecordingSession.swift:297`, `:315`). From alpha.4 the walk has passes and then close-up
-parts of 5 photos each. Alpha.8 has four passes, walked in full circles from the high one down to the low one, and nine parts
-(`CaptureGuide.swift:33-61`). Alpha.4 to alpha.7 had five passes, with a rear pass that alpha.8 removed, and six parts until alpha.5 and eight from alpha.6.
-The app asks for three loops in each pass, each a step closer, and counts them from the camera poses of the saved photos (`CaptureGuide.swift:27-30`,
+parts of 5 photos each. Alpha.8 has four passes, walked in full circles from the high one down to the low one, and eleven parts
+(`CaptureGuide.swift:38-70`). Alpha.4 to alpha.7 had five passes, with a rear pass that alpha.8 removed, and six parts until alpha.5 and eight from alpha.6.
+The app asks for three loops in each pass, each a step closer, and counts them from the camera poses of the saved photos (`CaptureGuide.swift:32-35`,
 `LoopCounter.swift`). From alpha.8 a loop is a full circle, and a phone that stays in one place for 2 s gets a photo whatever the other rules say, at
-most 3 in one place (`CaptureGuide.swift:223-255`).
+most 3 in one place (`CaptureGuide.swift:232-264`).
 
 - **In and out.** A bike that stands still goes in. `<name>.bikecapture.zip` comes out, with the photos, depth and confidence per photo, `poses.json`, browser
   copies and a manifest with the checklist ([Architecture](ARCHITECTURE.md#bike-capture1-ios-export-zip-or-toolsreconstruct-package)).
 - **Checks.** The device log, `imageCount` and the photo count per segment in the manifest. The scorecard adds coverage per part. From alpha.7 the review on
   the phone shows the loops per pass and marks a pass with fewer than 2 in orange (`CaptureScreen.swift:223-238`). The loop count is not written to the bundle
-  (`CaptureGuide.swift:159-166`).
+  (`CaptureGuide.swift:168-175`).
 - **Limits today.**
-  - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:60`, `:142-149`), so the two
-    drivetrain parts add 10 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
+  - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:69`, `:151-158`), so the three
+    drivetrain parts, which are the rear derailleur, the crankset and from alpha.8 the cassette, add 15 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
   - The photos carry no exposure or ISO tags. The first real recording with the segmented flow is the alpha.5 test of 2026-12-15 (212 photos in 7.5 minutes,
     picker v3). Its five derailleur close-ups were taken from a median 0.73 m, at the far edge of the app's 0.4 to 0.7 m band.
   - The app does not notice when ARKit's frame jumps. In that test it moved 1.11 m and 51° between two photos 2.9 s apart, with tracking reported as normal on

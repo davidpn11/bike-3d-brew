@@ -80,15 +80,16 @@ path from installing the app to opening the result in the viewer.
 
 ### How does a recording go?
 
-App 0.1.0-alpha.8 walks you through 13 steps, each with a 4 s intro, a voice line and a small drawing of the
-move (`apps/ios/BikeCapture/Capture/CaptureGuide.swift:33-51`, `RecordingSession.swift:383-385`). First come four
+App 0.1.0-alpha.8 walks you through 15 steps, each with a 4 s intro, a voice line and a small drawing of the
+move (`apps/ios/BikeCapture/Capture/CaptureGuide.swift:38-59`, `RecordingSession.swift:383-385`). First come four
 passes, each walked in full circles around the bike. They run from the top down, which is high, saddle height, hub
 height and low. The app asks for three loops in each pass, each a step closer, and counts them
-(`CaptureGuide.swift:27-30`). The rhythm is to take a step and stop, and to take the next step at the tap. A tick
-sounds with the tap, and a phone that stays in one place for 2 s gets a photo anyway. Then come nine close-ups, from
-the rear derailleur to the rear hub, with the cockpit taken twice, from above and from the front. For each, the app
-says where to start, to stand about 2 feet (60 cm) away and which way to step. Hold still until the ring fills and
-you feel the tap, then take a small step and hold again. A part is done after 5 photos.
+(`CaptureGuide.swift:32-35`). The rhythm is to take a step and stop, and to take the next step at the tap. A tick
+sounds with the tap, and a phone that stays in one place for 2 s gets a photo anyway. Then come eleven close-ups,
+from the rear derailleur to the cassette, with the cockpit taken twice, from above and from the front. For each, the
+app says where to start, to stand about 2 feet (60 cm) away and which way to move. Hold still until the ring fills
+and you feel the tap, then take a small step and hold again. For the cassette you raise the phone a little each
+time and do not step. A part is done after 5 photos.
 [How does the app know what it is looking at?](#how-does-the-app-know-what-it-is-looking-at) says what sets off
 the tap, and [Recording workflow](RECORDING-WORKFLOW.md#what-alpha8-changed) has every step, cue and threshold.
 
@@ -120,24 +121,24 @@ Everything you see, hear and feel follows from those:
 | What happens | What the app measured |
 |---|---|
 | A pass photo is saved | Tracking is normal, depth is ready, 0.5 s have passed, the phone has moved 4 cm or turned 3° since the last photo, and it is steady, under 0.1 m/s and 0.1 rad/s (`FrameSelection.swift:8-24`, `RecordingSession.swift:263-271`, `:297`) |
-| The ring fills and a close-up photo is saved | The same 0.5 s and 4 cm or 3°, then 0.6 s within 6 cm and 3.4° of where the hold began, with the centre distance from 0.4 to 0.7 m. No depth reading counts as in range (`CaptureGuide.swift:183-221`, `RecordingSession.swift:268-296`) |
-| A photo is saved though you did not move, in a pass or a close-up | The phone has stayed within 20 cm and 11.5° of one place for 2 s with no photo, and it is steady. The 4 cm, the distance band and the ring do not count then. At most 3 in one place (`CaptureGuide.swift:223-255`, `RecordingSession.swift:272-273`) |
+| The ring fills and a close-up photo is saved | The same 0.5 s and 4 cm or 3°, then 0.6 s within 6 cm and 3.4° of where the hold began, with the centre distance from 0.4 to 0.7 m. No depth reading counts as in range (`CaptureGuide.swift:192-230`, `RecordingSession.swift:268-296`) |
+| A photo is saved though you did not move, in a pass or a close-up | The phone has stayed within 20 cm and 11.5° of one place for 2 s with no photo, and it is steady. The 4 cm, the distance band and the ring do not count then. At most 3 in one place (`CaptureGuide.swift:232-264`, `RecordingSession.swift:272-273`) |
 | The tap and the tick | One photo was saved (`RecordingSession.swift:334-335`) |
 | "Move back" or "Move closer" in a pass | The centre distance of the photo just saved is under 0.4 m or over 3.8 m (`RecordingSession.swift:498-502`) |
 | "Too close for focus, step back" or "Move closer, about 2 feet (60 cm)" in a close-up | The centre distance is under 0.4 m or over 0.7 m (`RecordingSession.swift:281-291`) |
 | "Keep the bike in view" | The pass photo just saved had fewer than 5 usable depth values in its centre (`RecordingFrameWriter.swift:121`, `RecordingSession.swift:503`). The app did not look for a bike |
 | "Stop for a photo" | A pass photo is due, the phone is moving and no photo has been saved for over 2 s (`RecordingSession.swift:297-303`) |
 | "Take a step" | A pass photo was just saved by the 2 s rule, so the phone has been in one place (`RecordingSession.swift:346-349`) |
-| "Photo 2 of 5 · small step to the right" in a close-up, and the voice "Small step to the right." | The number of photos saved in this part so far (`CaptureGuide.swift:107-115`, `RecordingSession.swift:340-343`). The app does not measure which way you stepped |
+| "Photo 2 of 5 · small step to the right" in a close-up, and the voice "Small step to the right." | The number of photos saved in this part so far (`CaptureGuide.swift:116-124`, `RecordingSession.swift:340-343`). The app does not measure which way you stepped |
 | "Turn the phone to portrait" | The camera pose has read as landscape for 1 s during a pass or a close-up (`PhoneRoll.swift:12-24`, `RecordingSession.swift:413-422`, `CaptureScreen.swift:51-52`). Photos keep saving |
 | The hint goes from "Loop 1 of 3" to "Loop 2 of 3" and the voice says "Loop two. A step closer." | The poses of the saved photos show that a full circle closed. The direction the phone faces turned 360° one way while the phone walked at least 1.5 m sideways around what it faces (`LoopCounter.swift:50-55`, `RecordingSession.swift:425-430`, `CaptureScreen.swift:307`). The app does not know where the bike is |
 | "Tracking lost" by voice, "Saving paused. Moving too fast" on screen | ARKit's tracking state left normal (`RecordingSession.swift:492`, `:508-518`, `CaptureScreen.swift:47-48`) |
 
 The part names (rear derailleur, crankset, front hub and so on) come from the order of the checklist. Each photo
-gets the id of the step that is current when it is saved (`CaptureGuide.swift:41-51`, `RecordingSession.swift:263`,
+gets the id of the step that is current when it is saved (`CaptureGuide.swift:47-59`, `RecordingSession.swift:263`,
 `:323-324`). If you point at the wrong part, the app does not notice. It does not know where you stand either, so
 the place to start and the direction of the steps in a close-up are advice. A part ticks itself after 5 photos, and
-**Next part** ticks it from 3 (`CaptureGuide.swift:59-61`, `:133-149`).
+**Next part** ticks it from 3 (`CaptureGuide.swift:68-70`, `:142-158`).
 
 Holding the phone lens-down is fine, and its photos are saved like any other. On an iPhone the app then turns its
 text and buttons by 180° so they stay readable (`RecordingSession.swift:416-417`, `CaptureScreen.swift:61-63`).
@@ -154,9 +155,9 @@ There it counts 3, 4, 3 and 3 loops in the four passes. Nobody has tried alpha.8
 ### Does it only work for this bike?
 
 No. Nothing in the app is specific to one bike, because it measures the phone and distances and never the bike
-([the answer above](#how-does-the-app-know-what-it-is-looking-at)). Its checklist does assume a rear derailleur
-and disc brakes (`apps/ios/BikeCapture/Capture/CaptureGuide.swift:41-51`), and **Next part** moves past a part
-the bike does not have (`CaptureGuide.swift:133-138`). Further down [the pipeline](PIPELINE.md), three things depend
+([the answer above](#how-does-the-app-know-what-it-is-looking-at)). Its checklist does assume a rear derailleur, a
+cassette and disc brakes (`apps/ios/BikeCapture/Capture/CaptureGuide.swift:47-59`), and **Next part** moves past a part
+the bike does not have (`CaptureGuide.swift:142-147`). Further down [the pipeline](PIPELINE.md), three things depend
 on the bike:
 
 - **The bike box.** The rebuild keeps a box 2.1 m long, 0.8 m wide and 1.35 m tall, sized for a bike up to about

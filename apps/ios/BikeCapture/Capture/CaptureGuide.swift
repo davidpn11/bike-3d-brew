@@ -1,15 +1,20 @@
 import Foundation
 import simd
 
-/// The recording's fixed order: setup, four passes, nine close-up parts, review. The guide knows the current segment,
+/// The recording's fixed order: setup, four passes, eleven close-up parts, review. The guide knows the current segment,
 /// counts the frames saved in each and keeps the checklist, which stays the overview and the manual override.
 struct CaptureGuide {
     struct Item: Identifiable, Hashable {
         let id: String
         let title: String
         let detail: String
-        /// Close-ups: the phone steps to the right between photos, or to the left where the walk turns back.
-        var stepsLeft = false
+        /// Close-ups: the phone's move between photos.
+        var direction = Direction.right
+    }
+
+    /// To the right, to the left where the walk turns back, or up: the cogs only show their gaps to a phone in line with them.
+    enum Direction: String {
+        case right, left, up
     }
 
     enum Stage: Hashable {
@@ -19,7 +24,7 @@ struct CaptureGuide {
     static let setupTip = "Leave room to walk all the way round the bike. A small stand can hold it up. Crop the stand out after rebuilding."
     static let shootingTip = "Shade or overcast light, bike ≥ 1 m from walls, front wheel straight."
     static let rhythm = "Take a step and stop. At the tap, take the next step."
-    static let closeUpMethod = "Phone about \(CloseUpHold.distanceLabel) from the part. Hold still for the tap, then a small step. \(closeUpPhotos) photos."
+    static let closeUpMethod = "Phone about \(CloseUpHold.distanceLabel) from the part. Hold still for the tap, then move a little. \(closeUpPhotos) photos."
 
     /// Every pass is walked in loops, full circles around the bike, each a step closer, so the whole bike gets close photos.
     /// `suggestedLoops` is what the app asks for, under `enoughLoops` the review shows a gap, and the voice announces up to loop
@@ -37,21 +42,25 @@ struct CaptureGuide {
         Item(id: "pass-low", title: "Pass 4 · low, looking up", detail: "Crouch, phone at knee height, tilted up. Flipping it lens-down is fine. The lenses sit about 10 cm lower. Full circles again. \(loopsTip)"),
     ]
 
-    /// One more walk around the bike: each part's arc starts where the one before ended. Only the second look at the cockpit turns back.
+    /// One more walk around the bike: each part's arc starts where the one before ended. The second look at the cockpit and the head
+    /// tube turn back. The head tube's arc is as wide as the others so its two ends see the logo behind the cables from both sides.
     static let closeUps = [
         closeUp("derailleur", "Rear derailleur", start: "behind the rear wheel, on the chain side"),
         closeUp("crankset", "Crankset", start: "beside the rear wheel, on the chain side"),
         closeUp("front-hub", "Front hub", start: "between the pedals and the front wheel, on the chain side"),
         closeUp("cockpit-top", "Cockpit from above", start: "beside the front wheel, on the chain side, phone high above the bars and tilted down"),
-        closeUp("cockpit-front", "Cockpit from the front", start: "beside the front wheel, on the brake side, phone at bar height", stepsLeft: true),
+        closeUp("cockpit-front", "Cockpit from the front", start: "beside the front wheel, on the brake side, phone at bar height", direction: .left),
         closeUp("fork-crown", "Fork crown", start: "beside the front wheel, on the chain side, phone just above the tyre"),
+        closeUp("head-tube", "Head tube", start: "beside the front wheel, on the brake side, phone just below the bars", direction: .left),
         closeUp("front-brake", "Front brake", start: "in front of the front wheel, on the brake side"),
         closeUp("rear-brake", "Rear brake", start: "between the pedals and the rear wheel, on the brake side"),
         closeUp("rear-hub", "Rear hub", start: "behind the rear wheel, on the brake side"),
+        closeUp("cassette", "Cassette", start: "behind the rear wheel, on the chain side, phone at hub height", direction: .up),
     ]
 
-    private static func closeUp(_ id: String, _ title: String, start: String, stepsLeft: Bool = false) -> Item {
-        Item(id: id, title: title, detail: "Start \(start). Small steps to the \(stepsLeft ? "left" : "right"), around the part.", stepsLeft: stepsLeft)
+    private static func closeUp(_ id: String, _ title: String, start: String, direction: Direction = .right) -> Item {
+        let move = direction == .up ? "Raise it a little for each photo, up and over the wheel." : "Small steps to the \(direction.rawValue), around the part."
+        return Item(id: id, title: title, detail: "Start \(start). \(move)", direction: direction)
     }
 
     static let segments = passes + closeUps
@@ -105,7 +114,7 @@ struct CaptureGuide {
     }
 
     /// A close-up's move between photos: "Small step to the right".
-    static func move(for item: Item) -> String { "Small step to the \(item.stepsLeft ? "left" : "right")" }
+    static func move(for item: Item) -> String { item.direction == .up ? "Raise the phone a little" : "Small step to the \(item.direction.rawValue)" }
 
     /// The photo a close-up waits for. The first says how far and where to start, the others the move from the photo before.
     func photoLine(for item: Item) -> String {
