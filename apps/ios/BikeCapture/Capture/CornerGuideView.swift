@@ -272,9 +272,12 @@ struct GuideDrawing {
         guard let part = guide.parts.first else { return }
         // The part also gets a thicker stroke, so it doesn't rely on colour alone.
         stroke(circle(p(part), 0.045), &context, shading: accent, width: line * 2.4)
-        let path = { (fraction: Double) in
+        // Typed, and in Double throughout: Xcode 26's compiler gives up on this closure when it mixes CGFloat and Double.
+        let path: (Double) -> CGPoint = { fraction in
             let angle = (from + (to - from) * fraction) * Double.pi / 180
-            return CGPoint(x: part.x + CornerGuide.arcRadius * cos(angle), y: part.y + CornerGuide.arcRadius * sin(angle))
+            let x = Double(part.x) + CornerGuide.arcRadius * cos(angle)
+            let y = Double(part.y) + CornerGuide.arcRadius * sin(angle)
+            return CGPoint(x: x, y: y)
         }
         // The distance, from the first stop to the part.
         stroke(Path { $0.addLines([p(path(0)), p(part)]) }, &context, dash: [line * 2, line * 2])
