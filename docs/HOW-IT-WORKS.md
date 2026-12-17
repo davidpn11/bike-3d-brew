@@ -442,7 +442,7 @@ checks, updates the docs and marks the PR ready
   - PR #68 (alpha.6) names the close-ups by wheel (front hub, rear hub, front brake, rear brake) and ties the hold to the tap.
   - PR #70 (alpha.7) asks for portrait when the phone is held in landscape, turns the screen's text and buttons
     when the phone is held lens-down, and counts the loops of passes 1 to 4.
-  - PR #72 (alpha.8) runs the passes from the top down in full circles, drops the rear pass, takes a photo when the
+  - PR #71 (alpha.8) runs the passes from the top down in full circles, drops the rear pass, takes a photo when the
     phone has stayed in one place for 2 s, adds a tick sound to the tap, tells you where to stand and which way to
     step in each close-up, and takes the cockpit twice.
 - *In review:* v2.1, v2.2 and v2.3 (PR #62): texture from the 4K photos, Marigold-IID materials, and the

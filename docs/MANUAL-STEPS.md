@@ -3,7 +3,7 @@
 Things an agent cannot do (hardware, accounts, decisions). Newest first.
 
 - **Check 0.1.0-alpha.8 on the phone** (needs the LiDAR iPhone): install it with `bun run ios:install` and go
-  through row #72 of the [testing guide](TESTING-GUIDE.md#what-each-pr-adds). Nobody has run this build on a phone.
+  through row #71 of the [testing guide](TESTING-GUIDE.md#what-each-pr-adds). Nobody has run this build on a phone.
   First check that a photo saves with a tap you can feel and a tick you can hear, and that standing still after a
   photo gives another one after about 2 s with the hint *Take a step*. Then walk one full circle in pass 1. The
   hint should go to *Loop 2 of 3* when you are back where you began. In the close-ups, say whether each part's
