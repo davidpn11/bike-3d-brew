@@ -25,7 +25,8 @@ export interface BakeJob {
   minComponent: number; triangles: number; colorSize: number; normalSize: number; aoSize: number;
   aoDistance: number; aoSamples: number; cage: number; rayDistance: number; margin: number; roughness: number;
   spokes: SpokeWheel[];
-  hollow: { hub: Vec3; axis: Vec3; inner: number; outer: number; half: number }[];
+  hollow: ({ hub: Vec3; axis: Vec3; inner: number; outer: number } & ({ half: number } | { flanges: number[]; flangeRadius: number; rim: number }))[];
+  tyres: { hub: Vec3; axis: Vec3; rim: number }[];
 }
 export function bakeJob(options: WebModelOptions, params: Record<string, unknown>, paths: { work: string; refPoints?: string }): BakeJob;
 export function glbPositions(bytes: Uint8Array): Promise<Float32Array>;
