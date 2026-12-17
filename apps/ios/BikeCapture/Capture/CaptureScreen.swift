@@ -256,7 +256,7 @@ struct CaptureScreen: View {
         return model.guide.loops(for: item).map { "\(photos) · \($0 == 1 ? "1 loop" : "\($0) loops")" } ?? photos
     }
 
-    /// "Close-up 2 of 6 · Crankset", or the pass title.
+    /// "Close-up 2 of 9 · Crankset", or the pass title.
     private func heading(_ item: CaptureGuide.Item) -> String {
         guard let index = CaptureGuide.closeUps.firstIndex(of: item) else { return item.title }
         return "Close-up \(index + 1) of \(CaptureGuide.closeUps.count) · \(item.title)"
@@ -286,7 +286,7 @@ struct CaptureScreen: View {
     private var controls: some View {
         switch model.phase {
         case .ready:
-            hint("Fit the whole bike in view. Start beside the rear wheel. \(CaptureGuide.rhythm)")
+            hint("Fit the whole bike in view. Every pass is full circles around it. \(CaptureGuide.rhythm)")
             bigButton("Start recording") { model.start() }
                 .disabled(model.error != nil)
         case .recording:
@@ -296,7 +296,7 @@ struct CaptureScreen: View {
                     intro(item)
                     bigButton("Finish") { model.review() }
                 case .segment(let item) where model.guide.isCloseUp:
-                    hint("\(heading(item)) · \(min(model.guide.frames(for: item), CaptureGuide.closeUpPhotos)) of \(CaptureGuide.closeUpPhotos)\n\(item.detail)")
+                    hint("\(heading(item))\n\(model.guide.photoLine(for: item))")
                     HStack(spacing: 16) {
                         Button("Next part") { model.next() }
                             .buttonStyle(.bordered)
@@ -306,14 +306,7 @@ struct CaptureScreen: View {
                 case .segment(let item):
                     hint(model.guide.loopsLine(for: item).map { "\($0)\n\(item.detail)" } ?? item.detail)
                     bigButton("✓ \(item.title) done") { model.toggleChecklistItem(item) }
-                    HStack(spacing: 16) {
-                        if item == CaptureGuide.passes.last {
-                            Button("Skip") { model.next() }
-                                .buttonStyle(.bordered)
-                                .controlSize(.large)
-                        }
-                        bigButton("Finish") { model.review() }
-                    }
+                    bigButton("Finish") { model.review() }
                 case .setup, .review:
                     bigButton("Finish") {
                         if model.shotCount < 20 { confirmFewFrames = true }

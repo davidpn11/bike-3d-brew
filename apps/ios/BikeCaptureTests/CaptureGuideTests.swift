@@ -5,9 +5,10 @@ final class CaptureGuideTests: XCTestCase {
     private let passes = CaptureGuide.passes
     private let parts = CaptureGuide.closeUps
 
-    func testSegmentsRunPassesThenEightPartsWithStableIds() {
-        XCTAssertEqual(passes.map(\.id), ["orbit-hub", "orbit-saddle", "orbit-top", "pass-low", "pass-rear"])
-        XCTAssertEqual(parts.map(\.id), ["derailleur", "crankset", "cockpit", "fork-crown", "front-hub", "front-brake", "rear-brake", "rear-hub"])
+    func testSegmentsRunFourPassesFromTheTopDownThenNinePartsWithStableIds() {
+        XCTAssertEqual(passes.map(\.id), ["orbit-top", "orbit-saddle", "orbit-hub", "pass-low"], "the ids are older than the order")
+        XCTAssertEqual(passes.map(\.title), ["Pass 1 · high, looking down", "Pass 2 · saddle height", "Pass 3 · hub height", "Pass 4 · low, looking up"])
+        XCTAssertEqual(parts.map(\.id), ["derailleur", "crankset", "front-hub", "cockpit-top", "cockpit-front", "fork-crown", "front-brake", "rear-brake", "rear-hub"])
         var guide = CaptureGuide()
         XCTAssertEqual(guide.stage, .setup)
         guide.start(at: 0)
@@ -16,17 +17,14 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(guide.total, 13)
     }
 
-    func testTickingTheCurrentPassMovesOnAndSkipDoesNotTick() {
+    func testTickingTheCurrentPassMovesOnAndTheFourthLeadsToTheCloseUps() {
         var guide = CaptureGuide()
         guide.start(at: 0)
-        for (index, pass) in passes.prefix(4).enumerated() {
-            XCTAssertTrue(guide.recordFrame(in: pass, at: Double(index) * 10 + 1) == false)
+        for (index, pass) in passes.enumerated() {
+            XCTAssertFalse(guide.recordFrame(in: pass, at: Double(index) * 10 + 1))
             XCTAssertTrue(guide.toggle(pass, at: Double(index + 1) * 10))
         }
-        XCTAssertEqual(guide.current, passes[4])
-        guide.next(at: 45)
-        XCTAssertFalse(guide.isDone(passes[4]))
-        XCTAssertEqual(guide.current, parts[0])
+        XCTAssertEqual(guide.current, parts[0], "no rear pass: the close-ups follow pass 4")
         XCTAssertTrue(guide.isCloseUp)
         XCTAssertEqual(guide.completedPasses, 4)
 
@@ -72,7 +70,7 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertFalse(guide.isDone(parts[1]))
         for part in parts.dropFirst(2) { guide.next(at: 6); XCTAssertNotEqual(guide.current, part) }
         XCTAssertEqual(guide.stage, .review)
-        XCTAssertEqual(CaptureGuide.segments.filter { !guide.isDone($0) }.map(\.id), ["crankset", "cockpit", "fork-crown", "front-hub", "front-brake", "rear-brake", "rear-hub"])
+        XCTAssertEqual(CaptureGuide.segments.filter { !guide.isDone($0) }.map(\.id), ["crankset", "front-hub", "cockpit-top", "cockpit-front", "fork-crown", "front-brake", "rear-brake", "rear-hub"])
 
         guide.goBack(to: parts[1], at: 10)
         for photo in 1...3 { _ = guide.recordFrame(in: parts[1], at: 10 + Double(photo)) }
@@ -95,59 +93,86 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(guide.done, 1)
     }
 
-    /// The phone walks 180° around the front and back again, `sweeps` times, a photo every 5°.
-    private func walk(_ guide: inout CaptureGuide, _ item: CaptureGuide.Item, sweeps: Range<Int>) {
-        for sweep in sweeps {
-            for step in 0...36 {
-                let angle = Float(sweep.isMultiple(of: 2) ? step : 36 - step) * 5
-                _ = guide.recordFrame(in: item, at: 1, camera: LoopWalk.camera(at: angle))
-            }
+    func testEveryCloseUpSaysWhereToStartHowFarAndWhichWay() {
+        XCTAssertTrue(CloseUpHold.range.contains(CloseUpHold.distance))
+        XCTAssertTrue(CloseUpHold.range.contains(2 * 0.3048), "two feet are inside the band where the ring fills")
+        XCTAssertFalse(CloseUpHold.range.contains(0.3048), "one foot is not")
+        XCTAssertEqual(CloseUpHold.distanceLabel, "2 feet (\(Int(CloseUpHold.distance * 100)) cm)")
+        XCTAssertTrue(CaptureGuide.closeUpMethod.contains(CloseUpHold.distanceLabel))
+        XCTAssertTrue(CaptureGuide.closeUpMethod.contains("\(CaptureGuide.closeUpPhotos) photos"))
+        for part in parts {
+            XCTAssertTrue(part.detail.hasPrefix("Start "), part.id)
+            XCTAssertTrue(part.detail.contains("Small steps to the \(part.stepsLeft ? "left" : "right")"), part.id)
+            XCTAssertNotEqual(part.detail.contains("chain side"), part.detail.contains("brake side"), "one side of the bike: \(part.id)")
+            XCTAssertEqual(CaptureGuide.move(for: part), "Small step to the \(part.stepsLeft ? "left" : "right")")
         }
+        XCTAssertEqual(parts.filter(\.stepsLeft).map(\.id), ["cockpit-front"], "only the second look at the cockpit turns back")
     }
 
-    func testPassesOneToFourCountLoopsAndTheLineNamesTheLoopBeingWalked() {
-        XCTAssertEqual(CaptureGuide.loopPasses.map(\.id), ["orbit-hub", "orbit-saddle", "orbit-top", "pass-low"])
+    func testTheCloseUpHintNamesThePhotoBeingTakenAndItsMove() {
+        var guide = CaptureGuide()
+        guide.start(at: 0)
+        guide.goBack(to: parts[0], at: 1)
+        XCTAssertEqual(guide.photoLine(for: parts[0]),
+                       "Photo 1 of 5 · about 2 feet (60 cm) away\nStart behind the rear wheel, on the chain side. Small steps to the right, around the part.")
+        _ = guide.recordFrame(in: parts[0], at: 2)
+        XCTAssertEqual(guide.photoLine(for: parts[0]), "Photo 2 of 5 · small step to the right")
+        for _ in 1...3 { _ = guide.recordFrame(in: parts[0], at: 3) }
+        XCTAssertEqual(guide.photoLine(for: parts[0]), "Photo 5 of 5 · small step to the right")
+        XCTAssertTrue(guide.recordFrame(in: parts[0], at: 4))
+        XCTAssertEqual(guide.photoLine(for: parts[0]), "Photo 5 of 5 · small step to the right", "a late frame names no sixth photo")
+        _ = guide.recordFrame(in: parts[4], at: 5)
+        XCTAssertEqual(guide.photoLine(for: parts[4]), "Photo 2 of 5 · small step to the left")
+    }
+
+    /// The phone walks round the bike from `from` turns to `to` turns, a photo every 5°.
+    private func walk(_ guide: inout CaptureGuide, _ item: CaptureGuide.Item, from: Float = 0, to: Float) {
+        for step in Int(from * 72)...Int(to * 72) { _ = guide.recordFrame(in: item, at: 1, camera: LoopWalk.camera(at: Float(step) * 5)) }
+    }
+
+    func testEveryPassCountsFullCirclesAndTheLineNamesTheLoopBeingWalked() {
         XCTAssertEqual([CaptureGuide.enoughLoops, CaptureGuide.suggestedLoops, CaptureGuide.voicedLoops], [2, 3, 4])
-        for pass in CaptureGuide.loopPasses { XCTAssertTrue(pass.detail.hasSuffix(CaptureGuide.loopsTip), pass.id) }
+        for pass in passes {
+            XCTAssertTrue(pass.detail.hasSuffix(CaptureGuide.loopsTip), pass.id)
+            XCTAssertTrue(pass.detail.localizedCaseInsensitiveContains("full circles"), pass.id)
+        }
         var guide = CaptureGuide()
         guide.start(at: 0)
         XCTAssertEqual(guide.loopsLine(for: passes[0]), "Loop 1 of 3")
         XCTAssertEqual(guide.loops(for: passes[0]), 0)
-        XCTAssertNil(guide.loopsLine(for: passes[4]), "the rear pass is one arc")
         XCTAssertNil(guide.loopsLine(for: parts[0]))
 
-        walk(&guide, passes[0], sweeps: 0..<1)
-        XCTAssertEqual(guide.loopsLine(for: passes[0]), "Loop 1 of 3", "the line and the voice wait for the turn back")
+        walk(&guide, passes[0], to: 0.75)
+        XCTAssertEqual(guide.loops(for: passes[0]), 0, "three quarters round, alpha.7's C shape, is no loop")
+        walk(&guide, passes[0], from: 0.75, to: 0.9)
+        XCTAssertEqual(guide.loopsLine(for: passes[0]), "Loop 1 of 3", "the line and the voice wait for the full circle")
         XCTAssertEqual(guide.endedLoops(for: passes[0]), 0)
-        XCTAssertEqual(guide.loops(for: passes[0]), 1, "the review counts the arc already")
+        XCTAssertEqual(guide.loops(for: passes[0]), 1, "the review counts a loop that is nearly round")
         XCTAssertTrue(guide.hasFewLoops(passes[0]))
-        walk(&guide, passes[1], sweeps: 0..<2)
+        walk(&guide, passes[1], to: 1.9)
         XCTAssertEqual(guide.loopsLine(for: passes[1]), "Loop 2 of 3")
         XCTAssertEqual(guide.loops(for: passes[1]), 2)
         XCTAssertFalse(guide.hasFewLoops(passes[1]))
-        walk(&guide, passes[2], sweeps: 0..<3)
+        walk(&guide, passes[2], to: 2.05)
         XCTAssertEqual(guide.loopsLine(for: passes[2]), "Loop 3 of 3, then tick the pass")
-        XCTAssertEqual(guide.loops(for: passes[2]), 3)
-        walk(&guide, passes[3], sweeps: 0..<4)
+        XCTAssertEqual(guide.loops(for: passes[2]), 2)
+        walk(&guide, passes[3], to: 3.05)
         XCTAssertEqual(guide.loopsLine(for: passes[3]), "Loop 4, then tick the pass")
-        walk(&guide, passes[3], sweeps: 4..<6)
+        walk(&guide, passes[3], from: 3.05, to: 5.05)
         XCTAssertEqual(guide.loopsLine(for: passes[3]), "Loop 6, then tick the pass")
         XCTAssertEqual(guide.endedLoops(for: passes[3]), 5)
         XCTAssertEqual(guide.loops(for: passes[0]), 1, "each pass has its own count")
-        XCTAssertEqual(guide.frames(for: passes[3]), 6 * 37)
 
-        walk(&guide, passes[4], sweeps: 0..<3)
-        walk(&guide, parts[0], sweeps: 0..<3)
-        XCTAssertNil(guide.loops(for: passes[4]))
+        walk(&guide, parts[0], to: 3)
+        XCTAssertNil(guide.loops(for: parts[0]))
         XCTAssertNil(guide.endedLoops(for: parts[0]))
-        XCTAssertFalse(guide.hasFewLoops(passes[4]), "no loops are asked of the rear pass or a close-up")
-        XCTAssertFalse(guide.hasFewLoops(parts[0]))
+        XCTAssertFalse(guide.hasFewLoops(parts[0]), "no loops are asked of a close-up")
     }
 
     func testGoingBackToATickedPassKeepsItsLoopsAndUnticksIt() {
         var guide = CaptureGuide()
         guide.start(at: 0)
-        walk(&guide, passes[0], sweeps: 0..<1)
+        walk(&guide, passes[0], to: 0.9)
         XCTAssertTrue(guide.toggle(passes[0], at: 2), "the tick works with any number of loops")
         guide.review()
         XCTAssertTrue(guide.isDone(passes[0]) && guide.hasFewLoops(passes[0]), "the review shows it as a gap")
@@ -155,8 +180,8 @@ final class CaptureGuideTests: XCTestCase {
         XCTAssertEqual(guide.current, passes[0])
         XCTAssertEqual(guide.loops(for: passes[0]), 1)
         XCTAssertFalse(guide.isDone(passes[0]))
-        walk(&guide, passes[0], sweeps: 1..<2)
-        XCTAssertEqual(guide.loops(for: passes[0]), 2, "the way back carries on from the first loop")
+        walk(&guide, passes[0], from: 0.9, to: 1.9)
+        XCTAssertEqual(guide.loops(for: passes[0]), 2, "the walk carries on from where the pass stopped")
         XCTAssertEqual(guide.loopsLine(for: passes[0]), "Loop 2 of 3")
         XCTAssertTrue(guide.toggle(passes[0], at: 5), "one tap ticks it again and moves on")
         XCTAssertEqual(guide.current, passes[1])

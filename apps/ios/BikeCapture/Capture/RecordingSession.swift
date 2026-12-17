@@ -48,10 +48,12 @@ final class RecordingSession: NSObject, ARSessionDelegate {
     @ObservationIgnored private var exposureTask: Task<Void, Never>?
     @ObservationIgnored private var introTask: Task<Void, Never>?
     @ObservationIgnored private var hold = CloseUpHold()
+    @ObservationIgnored private var stillPhoto = StillPhoto()
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var previousIdleTimer: Bool?
     @ObservationIgnored private var voice = CaptureSpeech()
-    @ObservationIgnored private let haptic = UIImpactFeedbackGenerator(style: .light)
+    // The strongest standard tap: alpha.7's light one went unnoticed with the phone overhead or mid-step.
+    @ObservationIgnored private let haptic = UIImpactFeedbackGenerator(style: .heavy)
     @ObservationIgnored private let success = UINotificationFeedbackGenerator()
     private let logger = Logger(subsystem: "com.bike3dbrew.capture", category: "capture")
 
@@ -115,7 +117,7 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         moveOn(from: item, ticked: true)
     }
 
-    /// *Next part*, or *Skip* on the rear pass.
+    /// *Next part*.
     func next() {
         guard phase == .recording, let previous = guide.current else { return }
         let time = recordingTime
@@ -257,42 +259,49 @@ final class RecordingSession: NSObject, ARSessionDelegate {
         let previous = previousFrame
         previousFrame = normal ? current : nil
 
-        // Saving waits during intros and the review.
-        guard let segment = guide.current, !inIntro, let depth, let confidence, pendingWrite == nil,
-              lastAttempt.map({ current.time - $0 >= 0.5 }) ?? true else { return }
-        let closeUp = guide.isCloseUp
-        guard current.shouldSave(after: lastSaved, trackingNormal: normal, hasDepth: depthReady) else {
-            if closeUp {
-                resetHold()
-                if normal, depthReady, guide.frames(for: segment) > 0 { setFeedback("Move the phone about 10 cm, keep the part centred") }
-            }
+        // Saving waits during intros and the review, and while tracking is limited.
+        guard let segment = guide.current, !inIntro, normal else {
+            resetHold()
+            stillPhoto.reset()
             return
         }
-        if closeUp {
-            // No "Hold still", "Move back" or "Keep the bike in view" here: the ring shows the hold, and small glossy parts give no depth.
-            switch hold.update(current, distance: RecordingFrameWriter.centerDepth(depth, confidence: confidence)) {
-            case .tooClose:
-                setHold(0)
-                setFeedback("Too close for focus, step back")
-                voice.play(.tooCloseForFocus)
+        guard let depth, let confidence, pendingWrite == nil, lastAttempt.map({ current.time - $0 >= 0.5 }) ?? true else { return }
+        let closeUp = guide.isCloseUp
+        let steady = previous.map(current.isSteady) ?? false
+        let moved = current.shouldSave(after: lastSaved, trackingNormal: normal, hasDepth: depthReady)
+        // A phone that stays in one place gets its photo whatever the rules below say, so nobody waits for a tap that can't come.
+        let fallback = stillPhoto.isDue(current, moved: moved) && steady
+        if !fallback {
+            guard moved else {
+                if closeUp { resetHold() }
                 return
-            case .tooFar:
-                setHold(0)
-                setFeedback("Move closer, about half a metre")
-                voice.play(.moveCloser)
+            }
+            if closeUp {
+                // No "Hold still" or "Keep the bike in view" here: the ring shows the hold, and small glossy parts give no depth.
+                switch hold.update(current, distance: RecordingFrameWriter.centerDepth(depth, confidence: confidence)) {
+                case .tooClose:
+                    setHold(0)
+                    setFeedback("Too close for focus, step back")
+                    voice.play(.tooCloseForFocus)
+                    return
+                case .tooFar:
+                    setHold(0)
+                    setFeedback("Move closer, about \(CloseUpHold.distanceLabel)")
+                    voice.play(.moveCloser)
+                    return
+                case .holding(let progress):
+                    setHold(progress)
+                    setFeedback(nil)
+                    guard progress >= 1 else { return }
+                }
+            } else if !steady {
+                // A photo is due but the phone is moving. Ask for the stop once none has been saved for a while.
+                if current.time - (lastSaved?.time ?? startedAt) > 2 {
+                    feedback = "Stop for a photo"
+                    voice.play(.holdStill)
+                }
                 return
-            case .holding(let progress):
-                setHold(progress)
-                setFeedback(nil)
-                guard progress >= 1 else { return }
             }
-        } else if !(previous.map(current.isSteady) ?? false) {
-            // A photo is due but the phone is moving. Ask for the step-and-pause rhythm once none has been saved for a while.
-            if current.time - (lastSaved?.time ?? startedAt) > 2 {
-                feedback = "Stop until the tap, then step"
-                voice.play(.holdStill)
-            }
-            return
         }
         lastAttempt = current.time
         let number = samples.count + 1
@@ -307,8 +316,8 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 let source = still ?? frame
                 let (sourceDepth, sourceConfidence) = still?.sceneDepth.flatMap { d in d.confidenceMap.map { (d, $0) } } ?? (depth, confidence)
                 let highRes = still.map { CVPixelBufferGetWidth($0.capturedImage) > CVPixelBufferGetWidth(frame.capturedImage) } ?? false
-                if closeUp || number == 1 || still == nil {
-                    logger.info("Frame \(number) \(segment.id, privacy: .public) still=\(still != nil) highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))")
+                if closeUp || fallback || number == 1 || still == nil {
+                    logger.info("Frame \(number) \(segment.id, privacy: .public) fallback=\(fallback) still=\(still != nil) highRes=\(highRes) \(CVPixelBufferGetWidth(source.capturedImage))x\(CVPixelBufferGetHeight(source.capturedImage))")
                 }
                 let result = try await Task.detached(priority: .userInitiated) {
                     try RecordingFrameWriter.write(source, depth: sourceDepth, confidence: sourceConfidence, to: folder, sample: number, time: time,
@@ -317,18 +326,30 @@ final class RecordingSession: NSObject, ARSessionDelegate {
                 samples.append(result.sample)
                 shotCount = samples.count
                 lastSaved = current
+                stillPhoto.saved(current, fallback: fallback)
                 let partDone = guide.recordFrame(in: segment, at: time, camera: source.camera.transform)
                 guard phase == .recording else { return }
                 error = nil
-                // A tap per photo: the cue to take the next step.
+                // A tap and a tick per photo: the cue to take the next step.
                 haptic.impactOccurred()
+                voice.tick()
                 if partDone {
                     logTick(segment, at: time)
                     success.notificationOccurred(.success)
                     moveOn(from: segment, ticked: true)
-                } else if !closeUp {
+                } else if closeUp {
+                    // The hint already names the next photo's move. The voice says it too, every 6 s at most like any cue.
+                    feedback = nil
+                    voice.play(.move(segment))
+                } else {
                     announceLoops(in: segment)
-                    updateGuidance(distance: result.distance)
+                    if fallback {
+                        // Still in one place after a photo: no analysis, just the next move.
+                        feedback = "Take a step"
+                        voice.play(.takeStep)
+                    } else {
+                        updateGuidance(distance: result.distance)
+                    }
                 }
             } catch {
                 let message = error.localizedDescription
