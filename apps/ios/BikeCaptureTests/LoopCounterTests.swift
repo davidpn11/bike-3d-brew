@@ -56,57 +56,55 @@ final class LoopCounterTests: XCTestCase {
         return [walk.counter.ended, walk.counter.counted]
     }
 
-    func testThereAndBackEachSweepIsALoopThatEndsOnTheWayBack() {
-        XCTAssertEqual(walked { $0.walk(to: 180); $0.walk(to: 0); $0.walk(to: 180) }, [2, 3])
-        XCTAssertEqual(walked { $0.walk(to: 250); $0.walk(to: 0); $0.walk(to: 250); $0.walk(to: 0) }, [3, 4])
-        XCTAssertEqual(walked { $0.walk(to: 177); $0.walk(to: 0) }, [1, 2])
-        XCTAssertEqual(walked { $0.walk(to: -177); $0.walk(to: 0) }, [1, 2], "starting the other way round")
-        XCTAssertEqual(walked { $0.walk(to: 130); $0.walk(to: 0); $0.walk(to: 130) }, [2, 3], "a tight space")
-        XCTAssertEqual(walked(radius: 0.5) { $0.walk(to: 200); $0.walk(to: 0) }, [1, 2], "close in, the way back takes more of the arc to show")
-        XCTAssertEqual(walked { $0.walk(to: 200); $0.radius = 0.75; $0.walk(to: 0); $0.radius = 0.5; $0.walk(to: 200) }, [2, 3], "each loop a step closer")
-    }
-
-    func testAnArcCountsOnceItIsWideEnoughButEndsNothing() {
-        XCTAssertEqual(walked { $0.walk(to: 110) }, [0, 0])
-        XCTAssertEqual(walked { $0.walk(to: 130) }, [0, 1])
-        XCTAssertEqual(walked { $0.walk(to: 250) }, [0, 1], "the cues wait for the turn, so the rear of the bike gets its photos")
-        XCTAssertEqual(walked { $0.walk(to: 110); $0.walk(to: 0); $0.walk(to: 110) }, [0, 0], "a narrow arc is no loop")
-    }
-
-    func testAFullTurnOneWayEndsALoop() {
-        XCTAssertEqual(walked { $0.walk(to: 715) }, [1, 2], "a free-standing bike walked in circles, nearly twice round")
+    func testAFullCircleEitherWayIsALoop() {
+        XCTAssertEqual(walked { $0.walk(to: 365) }, [1, 1])
+        XCTAssertEqual(walked { $0.walk(to: -365) }, [1, 1], "the other way round")
+        XCTAssertEqual(walked { $0.walk(to: 1085) }, [3, 3])
+        XCTAssertEqual(walked { $0.walk(to: 715) }, [1, 2], "nearly twice round")
         XCTAssertEqual(walked { $0.walk(to: -730) }, [2, 2])
+        XCTAssertEqual(walked(radius: 0.5) { $0.walk(to: 365) }, [1, 1], "close in")
+        XCTAssertEqual(walked { $0.walk(to: 365); $0.radius = 0.75; $0.walk(to: 725); $0.radius = 0.5; $0.walk(to: 1085) }, [3, 3], "each loop a step closer")
+        XCTAssertEqual(walked { $0.walk(to: 730, step: 30) }, [2, 2], "photos half a metre apart")
     }
 
-    func testAStretchWithoutPhotosIsNoSweep() {
-        XCTAssertEqual(walked { $0.walk(to: 180); $0.hurry(to: 0); $0.walk(to: 180); $0.hurry(to: 0); $0.walk(to: 180) }, [2, 3],
-                       "the same way three times, hurrying back to the start")
-        XCTAssertEqual(walked { $0.walk(to: 250); $0.hurry(to: 0); $0.walk(to: 250) }, [1, 2])
-        XCTAssertEqual(walked { $0.walk(to: 110); $0.hurry(to: 0); $0.walk(to: 110) }, [0, 0], "the way back doesn't widen a narrow arc")
-        XCTAssertEqual(walked { $0.walk(to: 210, step: 30) }, [0, 1], "photos half a metre apart still sweep")
+    func testTheCShapeIsNoLoopAndTheReviewCountsALoopFrom300Degrees() {
+        XCTAssertEqual(walked { $0.walk(to: 250) }, [0, 0], "alpha.7's walk around the front, from rear wheel to rear wheel")
+        XCTAssertEqual(walked { $0.walk(to: 180); $0.walk(to: 0); $0.walk(to: 180) }, [0, 0], "there, back and there again")
+        XCTAssertEqual(walked { $0.walk(to: 295) }, [0, 0])
+        XCTAssertEqual(walked { $0.walk(to: 305) }, [0, 1], "a few steps short of where it began: the cues wait, the review counts it")
+        XCTAssertEqual(walked { $0.walk(to: 305); $0.walk(to: 200) }, [0, 1], "walking back takes no loop away")
+        XCTAssertEqual(walked { $0.walk(to: 365); $0.walk(to: 670) }, [1, 2])
     }
 
-    func testLookingBackDoesNotEndALoop() {
-        XCTAssertEqual(walked { $0.walk(to: 160); $0.lookBack(70); $0.walk(to: 220) }, [0, 1], "70° back in place, then on")
-        XCTAssertEqual(walked { $0.walk(to: 150); $0.walk(to: 127); $0.walk(to: 200) }, [0, 1], "0.4 m back on foot to redo a part, then on")
-        XCTAssertEqual(walked {
-            $0.walk(to: 150)
-            for k in 1...12 {
-                $0.angle += 5
-                $0.photo(pan: -60 * sin(.pi * Float(k) / 12))
-            }
-            $0.walk(to: 250)
-        }, [0, 1], "60° back while walking on")
-        XCTAssertEqual(walked { $0.walk(to: 180); $0.lookBack(70); $0.walk(to: 0) }, [1, 2], "the walk back after it still ends the loop")
+    func testAStretchWithoutPhotosAddsNoTurn() {
+        XCTAssertEqual(walked { $0.walk(to: 180); $0.hurry(to: 300); $0.walk(to: 365) }, [0, 0], "120° hurried, so only 245° have photos")
+        XCTAssertEqual(walked { $0.walk(to: 180); $0.hurry(to: 300); $0.walk(to: 485) }, [1, 1], "the loop ends once 360° have them")
+        XCTAssertEqual(walked { $0.walk(to: 180); $0.hurry(to: 270); $0.walk(to: 365) }, [1, 1], "a stretch of 90° still turns")
     }
 
-    func testTurningInPlaceIsNoLoop() {
-        XCTAssertEqual(walked { for pan in stride(from: Float(5), through: 130, by: 5) { $0.photo(pan: pan) } }, [0, 0])
-        XCTAssertEqual(walked { for pan in stride(from: Float(5), through: 720, by: 5) { $0.photo(pan: pan) } }, [0, 0], "twice round")
+    func testLookingBackDoesNotEndOrUndoALoop() {
+        XCTAssertEqual(walked { $0.walk(to: 160); $0.lookBack(70); $0.walk(to: 365) }, [1, 1], "70° back in place, then on")
+        XCTAssertEqual(walked { $0.walk(to: 150); $0.walk(to: 127); $0.walk(to: 365) }, [1, 1], "0.4 m back on foot to redo a part, then on")
+        XCTAssertEqual(walked { $0.walk(to: 310); $0.lookBack(70) }, [0, 1])
     }
 
-    /// Along one side of a 1.8 m bike, round its front and along the other side, `distance` from it and facing it all the way.
-    private func hug(_ distance: Float) -> [(heading: Float, position: SIMD2<Float>)] {
+    func testTurningOnTheSpotIsNoLoop() {
+        let spin = { (walk: inout LoopWalk) in for pan in stride(from: Float(5), through: 720, by: 5) { walk.photo(pan: pan) } }
+        XCTAssertEqual(walked(spin), [0, 0], "twice round with the phone on the body's axis")
+        XCTAssertEqual(walked { spin(&$0); $0.walk(to: 365) }, [1, 1], "and the turns are not kept for the walk that follows")
+
+        // Held out 0.4 m, the phone walks 2.5 m in a full turn, but the same way it turns. Around a bike it walks the other way.
+        var counter = LoopCounter()
+        for degrees in stride(from: Float(0), through: 720, by: 5) {
+            let angle = degrees * .pi / 180
+            counter.add(heading: degrees, position: SIMD2(0.4 * sin(angle), 0.4 * cos(angle)))
+        }
+        XCTAssertEqual([counter.ended, counter.counted], [0, 0])
+    }
+
+    /// Once round a 1.8 m bike, `distance` from it and facing it all the way: along one side, round the front, along the other
+    /// side and round the rear.
+    private func hug(_ distance: Float, rear: Bool = true) -> [(heading: Float, position: SIMD2<Float>)] {
         var path: [(heading: Float, position: SIMD2<Float>)] = []
         for k in 0...18 { path.append((180, SIMD2(Float(k) / 10 - 0.9, distance))) }
         for k in 1...17 {
@@ -114,12 +112,18 @@ final class LoopCounterTests: XCTestCase {
             path.append((180 + Float(k) * 10, SIMD2(0.9 + distance * sin(angle), distance * cos(angle))))
         }
         for k in 0...18 { path.append((0, SIMD2(0.9 - Float(k) / 10, -distance))) }
+        guard rear else { return path }
+        for k in 1...17 {
+            let angle = Float(k) * 10 * .pi / 180
+            path.append((Float(k) * 10, SIMD2(-0.9 - distance * sin(angle), -distance * cos(angle))))
+        }
         return path
     }
 
-    func testHuggingTheBikeALoopEndsOnTheWayBackAlongItsSide() {
-        // The phone faces the same way all along a side, so only walking sideways shows the way back there.
-        let walks = [(hug(0.5) + hug(0.5).reversed() + hug(0.5), [2, 3]), (hug(0.3) + hug(0.3).reversed(), [1, 2])]
+    func testHuggingTheBikeALoopEndsBackWhereItBegan() {
+        // The phone faces the same way all along a side, and turns only at the two ends.
+        let walks = [(hug(0.5) + hug(0.5) + hug(0.5).prefix(1), [2, 2]), (hug(0.3) + hug(0.3).prefix(1), [1, 1]),
+                     (hug(0.3, rear: false) + hug(0.3, rear: false).reversed(), [0, 0])]
         for (path, counts) in walks {
             var counter = LoopCounter()
             for photo in path {
@@ -133,18 +137,18 @@ final class LoopCounterTests: XCTestCase {
 
     func testAPhotoLookingDownChangesNothing() {
         var walk = LoopWalk()
-        walk.walk(to: 100)
-        // Its heading is noise: level, the same photo would widen the sweep to 190°.
+        walk.walk(to: 290)
+        // Its heading is noise: level, the same photo would take the turn past 300°.
         walk.photo(pan: 90, pitch: -80)
         XCTAssertEqual(walk.counter.counted, 0)
-        walk.walk(to: 110)
+        walk.walk(to: 295)
         XCTAssertEqual(walk.counter.counted, 0)
-        walk.walk(to: 130)
+        walk.walk(to: 305)
         XCTAssertEqual(walk.counter.counted, 1)
 
         var level = LoopWalk()
-        level.walk(to: 100)
+        level.walk(to: 290)
         level.photo(pan: 90, pitch: -35)
-        XCTAssertEqual(level.counter.counted, 1, "tilted like pass 3, it counts")
+        XCTAssertEqual(level.counter.counted, 1, "tilted like pass 1, it counts")
     }
 }

@@ -58,3 +58,57 @@ final class CloseUpHoldTests: XCTestCase {
         XCTAssertEqual(hold.update(frame(0.9), distance: 0.7), .holding(0))
     }
 }
+
+final class StillPhotoTests: XCTestCase {
+    private func frame(_ time: Double, x: Float = 0, degrees: Float = 0) -> FrameSelection {
+        var transform = simd_float4x4(simd_quatf(angle: degrees * .pi / 180, axis: SIMD3<Float>(0, 1, 0)))
+        transform.columns.3.x = x
+        return FrameSelection(time: time, transform: transform)
+    }
+
+    func testAStillPhoneGetsAPhotoAfterTwoSecondsWhateverTheMovementRuleSays() {
+        XCTAssertEqual(StillPhoto.seconds, 2)
+        var still = StillPhoto()
+        XCTAssertFalse(still.isDue(frame(0), moved: true), "the wait begins")
+        still.saved(frame(0), fallback: false)
+        XCTAssertFalse(frame(1.9, x: 0.01).shouldSave(after: frame(0), trackingNormal: true, hasDepth: true), "1 cm on, the usual rule saves nothing")
+        XCTAssertFalse(still.isDue(frame(1.9, x: 0.01), moved: false))
+        XCTAssertTrue(still.isDue(frame(2, x: 0.01), moved: false), "2 s in one place")
+        XCTAssertTrue(still.isDue(frame(2.1, x: 0.01), moved: false), "it stays due until the phone is steady enough for the photo")
+        still.saved(frame(2.1, x: 0.01), fallback: true)
+        XCTAssertFalse(still.isDue(frame(4, x: 0.01), moved: false), "the wait starts again at each photo")
+        XCTAssertTrue(still.isDue(frame(4.5, x: 0.01), moved: false))
+    }
+
+    func testItStopsAfterThreeInOnePlaceUntilThePhoneMoves() {
+        XCTAssertEqual(StillPhoto.limit, 3)
+        XCTAssertLessThan(1 + StillPhoto.limit, CaptureGuide.closeUpPhotos, "one place can't fill a close-up")
+        var still = StillPhoto()
+        still.saved(frame(0), fallback: false)
+        for photo in 1...3 {
+            XCTAssertTrue(still.isDue(frame(Double(photo) * 2), moved: false), "\(photo)")
+            still.saved(frame(Double(photo) * 2), fallback: true)
+        }
+        XCTAssertFalse(still.isDue(frame(600), moved: false), "a phone left on a table for ten minutes saves 3 more photos, not 300")
+
+        XCTAssertFalse(still.isDue(frame(601, x: 0.3), moved: true), "a step makes a new place and a new wait")
+        XCTAssertTrue(still.isDue(frame(603, x: 0.3), moved: true), "as in a close-up outside the focus band, where the usual rule saves nothing")
+        for photo in 0...2 {
+            XCTAssertTrue(still.isDue(frame(603 + Double(photo) * 2, x: 0.3), moved: photo == 0), "\(photo)")
+            still.saved(frame(603 + Double(photo) * 2, x: 0.3), fallback: true)
+        }
+        XCTAssertFalse(still.isDue(frame(609, x: 0.3), moved: false), "three there too")
+    }
+
+    func testMovingOnOrAPauseStartsTheWaitAgainAndAShakyHoldDoesNot() {
+        var still = StillPhoto()
+        still.saved(frame(0), fallback: false)
+        XCTAssertFalse(still.isDue(frame(1.5, x: 0.25), moved: true), "a small step of 25 cm is another place")
+        XCTAssertFalse(still.isDue(frame(3, x: 0.27), moved: true))
+        XCTAssertTrue(still.isDue(frame(3.5, x: 0.4, degrees: 10), moved: true), "15 cm and 10° of sway is still one place")
+        XCTAssertFalse(still.isDue(frame(3.6, x: 0.27, degrees: 15), moved: true), "turned 15° away is not")
+        still.reset()
+        XCTAssertFalse(still.isDue(frame(10, x: 0.27, degrees: 15), moved: true), "after an intro or lost tracking the wait begins again")
+        XCTAssertTrue(still.isDue(frame(12, x: 0.27, degrees: 15), moved: true))
+    }
+}

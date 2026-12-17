@@ -4,12 +4,13 @@ import SwiftUI
 /// Points are in a unit square, y down.
 struct CornerGuide: Equatable {
     enum Move: Equatable {
-        /// Top-down: a dot walks the horseshoe around the front, or the arc behind the rear wheel.
-        case horseshoe, behind
+        /// Top-down: a dot walks a full circle around the bike.
+        case circle
         /// Side view: the phone at a height, tilted (degrees, positive = top toward the bike, looking down), aimed at a point.
         case pass(height: Double, tilt: Double, target: CGPoint)
-        /// Side view: the phone half a metre from the part visits a plus, a ring filling at each stop.
-        case plus
+        /// Top-down: the phone stops for each photo on an arc around the part, from one angle to the other. Degrees on screen:
+        /// 0 is the chain side, 90 behind the bike, -90 in front of it. `label` is where the distance is written.
+        case arc(from: Double, to: Double, label: CGPoint)
     }
 
     let move: Move
@@ -26,35 +27,43 @@ struct CornerGuide: Equatable {
     static let saddle = CGPoint(x: 0.44, y: 0.37)
     static let topTube = CGPoint(x: 0.57, y: 0.4)
 
-    private static let partPoints: [String: [CGPoint]] = [
-        "derailleur": [CGPoint(x: 0.27, y: 0.74)],
-        "crankset": [bottomBracket],
-        "cockpit": [CGPoint(x: 0.69, y: 0.34)],
-        "fork-crown": [CGPoint(x: 0.72, y: 0.48)],
-        "front-hub": [frontHub],
-        "front-brake": [CGPoint(x: 0.77, y: 0.66)],
-        "rear-brake": [CGPoint(x: 0.27, y: 0.66)],
-        "rear-hub": [rearHub],
+    /// The arc's radius in the drawing. It stands for the 60 cm between phone and part.
+    static let arcRadius = 0.22
+
+    /// Top-down, front wheel up, chain side right. Every arc is 100° around its part, so the five photos are 25° apart, which at
+    /// 60 cm is a small step of 26 cm. Stepping right, the angle goes down. `height` is the caption's first line: a view from above
+    /// can't show how high the phone is, and three of the arcs are in front of the bike.
+    private static let arcs: [String: (part: CGPoint, from: Double, to: Double, label: CGPoint, height: String)] = [
+        "derailleur": (CGPoint(x: 0.53, y: 0.72), 90, -10, CGPoint(x: 0.36, y: 0.92), "Phone at hub height"),
+        "crankset": (CGPoint(x: 0.53, y: 0.56), 50, -50, CGPoint(x: 0.64, y: 0.84), "Phone at hub height"),
+        "front-hub": (CGPoint(x: 0.5, y: 0.29), 50, -50, CGPoint(x: 0.69, y: 0.57), "Phone at hub height"),
+        "cockpit-top": (CGPoint(x: 0.5, y: 0.34), -40, -140, CGPoint(x: 0.75, y: 0.31), "Above, tilted down"),
+        "cockpit-front": (CGPoint(x: 0.5, y: 0.34), -140, -40, CGPoint(x: 0.25, y: 0.31), "Phone at bar height"),
+        "fork-crown": (CGPoint(x: 0.5, y: 0.31), -40, -140, CGPoint(x: 0.75, y: 0.28), "Just above the tyre"),
+        "front-brake": (CGPoint(x: 0.47, y: 0.29), 230, 130, CGPoint(x: 0.52, y: 0.07), "Phone at hub height"),
+        "rear-brake": (CGPoint(x: 0.47, y: 0.71), 230, 130, CGPoint(x: 0.23, y: 0.45), "Phone at hub height"),
+        "rear-hub": (CGPoint(x: 0.5, y: 0.71), 140, 40, CGPoint(x: 0.25, y: 0.73), "Phone at hub height"),
     ]
 
     static func step(_ stage: CaptureGuide.Stage) -> CornerGuide? {
         switch stage {
         case .setup:
-            return CornerGuide(move: .horseshoe, caption: "Around the front\nRear wheel to rear",
-                               label: "Setup. Each pass starts beside the rear wheel, goes around the front and ends beside the rear wheel on the other side.")
+            return CornerGuide(move: .circle, caption: "Full circles\nAround the bike",
+                               label: "Setup. Every pass is walked in full circles around the bike. \(CaptureGuide.loopsTip)")
         case .review:
             return nil
         case .segment(let item):
             let label = "\(item.title). \(item.detail)"
             switch item.id {
-            case "orbit-hub": return CornerGuide(move: .pass(height: 0.68, tilt: 0, target: rearHub), caption: "Hub height\nLevel · step, stop", label: label)
-            case "orbit-saddle": return CornerGuide(move: .pass(height: 0.37, tilt: 0, target: saddle), caption: "Saddle height\nLevel · step, stop", label: label)
             case "orbit-top": return CornerGuide(move: .pass(height: 0.12, tilt: 35, target: topTube), caption: "Above your head\nTilt it down", label: label)
+            case "orbit-saddle": return CornerGuide(move: .pass(height: 0.37, tilt: 0, target: saddle), caption: "Saddle height\nLevel · step, stop", label: label)
+            case "orbit-hub": return CornerGuide(move: .pass(height: 0.68, tilt: 0, target: rearHub), caption: "Hub height\nLevel · step, stop", label: label)
             case "pass-low": return CornerGuide(move: .pass(height: 0.84, tilt: -25, target: bottomBracket), caption: "Knee height, tilt up\nLens-down is fine", label: label)
-            case "pass-rear": return CornerGuide(move: .behind, caption: "Behind the bike\nIf the stand allows", label: label)
             default:
-                guard let parts = partPoints[item.id] else { return nil }
-                return CornerGuide(move: .plus, parts: parts, caption: "\(item.title)\nHold until the tap, then 10 cm", label: "\(label) \(CaptureGuide.closeUpMethod)")
+                guard let arc = arcs[item.id] else { return nil }
+                return CornerGuide(move: .arc(from: arc.from, to: arc.to, label: arc.label), parts: [arc.part],
+                                   caption: "\(arc.height)\n\(CaptureGuide.closeUpPhotos) photos, step \(item.stepsLeft ? "left" : "right")",
+                                   label: "\(label) \(arc.height). \(CaptureGuide.closeUpMethod)")
             }
         }
     }
@@ -123,7 +132,7 @@ struct CornerGuideView: View {
 }
 
 /// Draws one frame of a guide. `time` is seconds into the loop; nil draws the key frame.
-private struct GuideDrawing {
+struct GuideDrawing {
     let guide: CornerGuide
     let size: CGFloat
     let time: Double?
@@ -134,10 +143,9 @@ private struct GuideDrawing {
 
     func draw(in context: inout GraphicsContext) {
         switch guide.move {
-        case .horseshoe: drawTopDown(&context, path: horseshoe, steps: 6)
-        case .behind: drawTopDown(&context, path: behind, steps: 4)
+        case .circle: drawCircle(&context)
         case .pass(let height, let tilt, let target): drawPass(&context, height: height, tilt: tilt, target: target)
-        case .plus: drawPlus(&context)
+        case .arc(let from, let to, let label): drawArc(&context, from: from, to: to, label: label)
         }
     }
 
@@ -168,8 +176,6 @@ private struct GuideDrawing {
         bike.addLines([head, p(0.68, 0.33), p(0.73, 0.33)])
         bike.addPath(circle(bb, 0.035))
         stroke(bike, &context)
-        // The part also gets a thicker stroke, so it doesn't rely on colour alone.
-        for part in guide.parts { stroke(circle(p(part), 0.065), &context, shading: accent, width: line * 2.4) }
     }
 
     private func drawPhone(_ context: inout GraphicsContext, at center: CGPoint, tilt: Double) {
@@ -201,67 +207,46 @@ private struct GuideDrawing {
         if tilt < 0 { drawPhone(&context, at: p(0.9, 0.12), tilt: tilt + 180) }
     }
 
-    private func drawPlus(_ context: inout GraphicsContext) {
-        drawSideBike(&context)
-        guard let part = guide.parts.first else { return }
-        let base = CGPoint(x: min(0.9, max(0.1, part.x - 0.17)), y: min(0.9, max(0.1, part.y - 0.15)))
-        let stops = [CGPoint(x: 0, y: 0), CGPoint(x: -0.05, y: 0), CGPoint(x: 0.05, y: 0), CGPoint(x: 0, y: -0.05), CGPoint(x: 0, y: 0.05)]
-        let slot = CornerGuide.loop / Double(stops.count)
-        var offset = stops[0], ring = 1.0
-        if let time {
-            // Each stop: 0.12 s to move there, then the ring fills while the phone holds.
-            let index = min(stops.count - 1, Int(time / slot))
-            let local = time - Double(index) * slot
-            let from = stops[index == 0 ? stops.count - 1 : index - 1], to = stops[index]
-            let move = ease(min(1, local / 0.12))
-            offset = CGPoint(x: from.x + (to.x - from.x) * move, y: from.y + (to.y - from.y) * move)
-            ring = max(0, (local - 0.12) / (slot - 0.12))
-        } else {
-            // The still shows the plus as four short marks around the phone.
-            var marks = Path()
-            for stop in stops.dropFirst() {
-                marks.addLines([p(base.x + stop.x * 1.6, base.y + stop.y * 1.6), p(base.x + stop.x * 2, base.y + stop.y * 2)])
-            }
-            stroke(marks, &context, shading: accent)
-        }
-        let phone = p(base.x + offset.x, base.y + offset.y)
-        stroke(Path { $0.addLines([phone, p(part)]) }, &context, shading: accent, dash: [line * 2, line * 2])
-        drawPhone(&context, at: phone, tilt: 0)
-        stroke(circle(phone, 0.075).trimmedPath(from: 0, to: ring), &context, shading: accent, width: line * 1.4)
-    }
-
     // MARK: Top-down
 
-    private func drawTopDown(_ context: inout GraphicsContext, path: (Double) -> CGPoint, steps: Int) {
+    /// From above, front wheel up. The chainring marks the chain side, on the right.
+    private func drawTopBike(_ context: inout GraphicsContext) {
         var bike = Path()
-        bike.addLines([p(0.5, 0.32), p(0.5, 0.7)])
-        bike.addLines([p(0.42, 0.3), p(0.58, 0.3)])
+        bike.addLines([p(0.5, 0.34), p(0.5, 0.66)])
+        bike.addLines([p(0.41, 0.34), p(0.59, 0.34)])
+        bike.addLines([p(0.535, 0.5), p(0.535, 0.6)])
         stroke(bike, &context)
         var wheels = Path()
-        wheels.addLines([p(0.5, 0.14), p(0.5, 0.36)])
-        wheels.addLines([p(0.5, 0.66), p(0.5, 0.88)])
+        wheels.addLines([p(0.5, 0.2), p(0.5, 0.38)])
+        wheels.addLines([p(0.5, 0.62), p(0.5, 0.8)])
         stroke(wheels, &context, width: line * 2.6)
+    }
 
+    /// The dashed route up to `end`. The arrowhead there gives the direction, also in the still.
+    private func drawRoute(_ context: inout GraphicsContext, path: (Double) -> CGPoint, end: Double) {
         var route = Path()
         route.move(to: p(path(0)))
-        for index in 1...48 { route.addLine(to: p(path(Double(index) / 48))) }
+        for index in 1...48 { route.addLine(to: p(path(end * Double(index) / 48))) }
         stroke(route, &context, shading: accent, dash: [line * 1.5, line * 2.5])
-        // An arrowhead at the end gives the direction, also in the still.
-        let end = p(path(1)), before = p(path(0.97))
-        let angle = atan2(end.y - before.y, end.x - before.x)
+        let tip = p(path(end)), before = p(path(end * 0.97))
+        let angle = atan2(tip.y - before.y, tip.x - before.x)
         var head = Path()
         for side in [-1.0, 1.0] {
-            head.addLines([end, CGPoint(x: end.x - cos(angle + side * 0.5) * 0.05 * size, y: end.y - sin(angle + side * 0.5) * 0.05 * size)])
+            head.addLines([tip, CGPoint(x: tip.x - cos(angle + side * 0.5) * 0.05 * size, y: tip.y - sin(angle + side * 0.5) * 0.05 * size)])
         }
         stroke(head, &context, shading: accent)
+    }
 
-        // Step and stop: each step moves for 60% of its slot, then pulses.
+    /// Step and stop: the dot takes `steps` steps along the path. Each moves for 60% of its slot, then pulses like the tap.
+    /// With `stopsFirst` it begins with a stop, so 4 steps make 5 stops.
+    private func drawWalker(_ context: inout GraphicsContext, path: (Double) -> CGPoint, steps: Int, stopsFirst: Bool = false) {
         var fraction = 0.0
         if let time {
-            let slot = CornerGuide.loop / Double(steps)
-            let index = min(steps - 1, Int(time / slot))
+            let first = stopsFirst ? 1 : 0
+            let slot = CornerGuide.loop / Double(steps + first)
+            let index = min(steps + first - 1, Int(time / slot))
             let local = (time - Double(index) * slot) / slot
-            fraction = (Double(index) + ease(min(1, local / 0.6))) / Double(steps)
+            fraction = index < first ? 0 : (Double(index - first) + ease(min(1, local / 0.6))) / Double(steps)
             if local > 0.6 {
                 var pulse = context
                 pulse.opacity = 1 - (local - 0.6) / 0.4
@@ -271,23 +256,38 @@ private struct GuideDrawing {
         context.fill(circle(p(path(fraction)), 0.028), with: accent)
     }
 
-    /// Beside the rear wheel, up one side, around the front, down the other side.
-    private func horseshoe(_ fraction: Double) -> CGPoint {
-        let straight = 0.5, arc = Double.pi * 0.3
-        var distance = fraction * (2 * straight + arc)
-        if distance <= straight { return CGPoint(x: 0.2, y: 0.8 - distance) }
-        distance -= straight
-        if distance <= arc {
-            let angle = Double.pi + distance / 0.3
-            return CGPoint(x: 0.5 + 0.3 * cos(angle), y: 0.3 + 0.3 * sin(angle))
+    private func drawCircle(_ context: inout GraphicsContext) {
+        drawTopBike(&context)
+        // Once round, from behind the bike. The route stops short of where it began, so the arrowhead reads.
+        let path = { (fraction: Double) in
+            let angle = (0.25 + fraction) * 2 * Double.pi
+            return CGPoint(x: 0.5 + 0.3 * cos(angle), y: 0.5 + 0.42 * sin(angle))
         }
-        return CGPoint(x: 0.8, y: 0.3 + distance - arc)
+        drawRoute(&context, path: path, end: 0.94)
+        drawWalker(&context, path: path, steps: 8)
     }
 
-    /// An arc behind the rear wheel, from one side to the other.
-    private func behind(_ fraction: Double) -> CGPoint {
-        let angle = (160 - 140 * fraction) * Double.pi / 180
-        return CGPoint(x: 0.5 + 0.24 * cos(angle), y: 0.74 + 0.2 * sin(angle))
+    private func drawArc(_ context: inout GraphicsContext, from: Double, to: Double, label: CGPoint) {
+        drawTopBike(&context)
+        guard let part = guide.parts.first else { return }
+        // The part also gets a thicker stroke, so it doesn't rely on colour alone.
+        stroke(circle(p(part), 0.045), &context, shading: accent, width: line * 2.4)
+        // Typed, and in Double throughout: Xcode 26's compiler gives up on this closure when it mixes CGFloat and Double.
+        let path: (Double) -> CGPoint = { fraction in
+            let angle = (from + (to - from) * fraction) * Double.pi / 180
+            let x = Double(part.x) + CornerGuide.arcRadius * cos(angle)
+            let y = Double(part.y) + CornerGuide.arcRadius * sin(angle)
+            return CGPoint(x: x, y: y)
+        }
+        // The distance, from the first stop to the part.
+        stroke(Path { $0.addLines([p(path(0)), p(part)]) }, &context, dash: [line * 2, line * 2])
+        context.draw(Text(CloseUpHold.shortDistanceLabel).font(.system(size: size * 0.09, weight: .semibold)), at: p(label))
+        // The route runs on past the last stop, so the arrowhead stays clear of it.
+        drawRoute(&context, path: path, end: 1.14)
+        let steps = CaptureGuide.closeUpPhotos - 1
+        // A mark for each photo.
+        for stop in 0...steps { context.fill(circle(p(path(Double(stop) / Double(steps))), 0.017), with: accent) }
+        drawWalker(&context, path: path, steps: steps, stopsFirst: true)
     }
 }
 
