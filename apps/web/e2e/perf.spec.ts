@@ -148,6 +148,7 @@ for (const [dir, name, spokes, cutout] of [
   ['bombtrack-hook-v2-5', 'Bombtrack Hook v2.5 (re-aligned photos)', true, true],
   ['bombtrack-hook-v3', 'Bombtrack Hook v3 (alpha.5 test recording)', true, true],
   ['bombtrack-hook-v3-1', 'Bombtrack Hook v3.1 (alpha.5 test 8K texture)', true, true],
+  ['bombtrack-hook-v4', 'Bombtrack Hook v4 (alpha.7 recording)', true, true],
 ] as const) {
   test(`the published ${name} renders with its compressed color, normal and AO maps`, async ({ page }) => {
     const errors = collectErrors(page);

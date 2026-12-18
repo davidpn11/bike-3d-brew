@@ -101,6 +101,11 @@ in RealityKit's frame, which stage 4 and the splat use to project every photo.
     solve is off is not known.
   - RealityKit's frame and scale change from run to run. One rebuild of the same photos came out 1.30 times the size of the published run, so stand boxes,
     spokes, areas and pins belong to one run's frame.
+  - RealityKit can place a photo on the wrong side of the bike, upside down. On the alpha.7 recording it did that to 130 of 721 photos, 49 of the hub-height
+    loop's 113 and 81 of the low pass's 147. A wheel fills much of each of them, and a wheel looks the same from the other side turned over. Each of those
+    cameras is rolled 180° against the phone's own gravity reading and sits a median 0.83 m from where ARKit has it. The tool's only message was "scale differs
+    by -17.3%", and the bike box it fitted through those cameras cut the wheels' bottoms off. Nothing in the rebuild compares a camera's roll with the
+    phone's gravity ([roadmap](../ROADMAP.md)). v4 was rebuilt without those photos, so they add nothing to its shape or its colour.
 
 ### 2c. Shape
 
@@ -135,7 +140,15 @@ ambient occlusion at 2048² from the dense model (`web-model.mjs:110-113`). Then
   - A person or a one-off script writes `crop.json`, and the repo has none. "Fit wheels automatically" and "Bike frame for the web step from the rebuild" are
     open in the [roadmap](../ROADMAP.md).
   - The 150,000 triangles spread evenly, at a 4.9 mm median edge where the dense model has 1.8 mm.
+  - More triangles did not change any part's outline on v4. Scored like the dense model, the web model reads the same at 300,000 and at 600,000 triangles,
+    and within 0.01 of the dense model for every part.
   - The spokes are added geometry, and the stand boxes cut the floor rack where it touches the tyre, which leaves a gap and a ragged edge under the rear tyre.
+  - When the floor is inside the rebuild's box, as on the alpha.7 recording, the ground cleanup leaves a fringe of floor under each tyre, and the rack's
+    rails where the rear tyre stands on them. v4's crop removes both with 240 boxes of 4 mm that follow each tyre's outline from below, written by a one-off
+    script.
+  - The one-off wheel fit can put a hub in the wrong place. On v4 its rim step ran away on the front wheel (its residual grew from 9.3 to 13.5 mm in three
+    rounds) and left the hub 29 mm from the centre of the tyre's outline. The spoke clean-up then removed 39,691 triangles. With the hub on the outline's
+    centre it removed 8,442 (the crop's boxes also changed between the two runs).
     No test runs a whole Blender bake.
 
 ## Stage 4. Surface from the photos
@@ -296,6 +309,7 @@ the same outline as the real parts.
 
 | v3 (alpha.5 test recording) | 1: a new recording, 212 photos. 2: its first 62 ARKit cameras moved into the later tracking frame. 3: a crop that follows the rear tyre. 4: one focal length of 2940 px, no de-lighting, unseen texels coloured from their neighbours | Against v2.5: chainring overlap 0.86 to 0.91, cassette and derailleur 0.75 to 0.83 with missing 17.9% to 8.3%, cockpit 0.85 to 0.76 | Chainring teeth and windows, a whole pedal, a derailleur cage; dark drivetrain parts match the photos. Cassette still a lump, cockpit worse. [Capture quality, v11](CAPTURE-QUALITY.md#web-model-v11-the-alpha5-test-recording-published) |
 | v3.1 (alpha.5 test 8K texture) | 3: 300,000 triangles and an 8192² colour atlas, v3's crop. 4: v3's settings on the new atlas | Against v3: texel 0.54 to 0.26 mm; edge strength on the chainring close-up 6.6 to 10.1, where the photo has 16.0; download 8.46 to 16.89 MB, GPU memory 18.7 to 50.7 MB | Readable print on the crank and derailleur, single chain links. Same shape. Not checked on a phone. [Capture quality, v11](CAPTURE-QUALITY.md#web-model-v11-the-alpha5-test-recording-published) |
+| v4 (alpha.7 recording) | 1: a new recording, 721 photos. 2: rebuilt without 132 photos, 130 of which RealityKit had placed upside down on the other side of the bike. 3: v3.1's settings, with a crop that follows both tyres from below and a front hub moved 29 mm onto the tyre's centre. 4: v3.1's settings | Against v3: cockpit overlap 0.76 to 0.86 with missing 18.1% to 10.2%, chainring 0.91 to 0.88, front hub missing 9.5% to 15.5%. Against v3.1: texels with 3 or more photos 95.3% to 96.7%, holes 2.19% to 1.49%, download 16.89 to 15.30 MB, GPU memory 50.7 MB in both | The first whole cockpit with straight bars; frame, rim and crank print readable; a derailleur with both pulleys. Cassette still a lump, lever blades thin. Not checked on a phone. [Capture quality, v12](CAPTURE-QUALITY.md#web-model-v12-the-alpha7-recording-published) |
 
 The stage 2c rows of the baseline read 0.02 to 0.07 higher through v2.5's cameras with the same shape (cockpit 0.78 to 0.85, cassette 0.69 to 0.75). Compare a
 new shape through the same cameras as the old one.

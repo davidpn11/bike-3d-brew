@@ -559,6 +559,160 @@ now paints from 12 MP photos, and on the drivetrain the atlas holds less than th
   tracking jump and the rebuild tool does not bridge one ([roadmap](../ROADMAP.md)).
 - The scripts ran once on the Mac, outside the repo, like v7 to v10. No photo left the Mac.
 
+## Web model v12: the alpha.7 recording (published)
+
+A recording by the owner with app 0.1.0-alpha.7, on 2026-12-16. It has 721 photos in 24.7 minutes, against 212
+for the alpha.5 test. The passes have 113, 265, 144, 147 and 16 photos, and the eight close-ups have 5 each,
+except the cockpit's, which has 1. The bike stands in the garage with the door open and the rear wheel in the
+floor rack of alpha.2. The bars are straight for the first time. v12 is picker **v4 (alpha.7 recording)**. The
+owner asked for the highest quality so far, realistic and not waxy, with the known recipe first and every
+difference written down. The recipe is v3.1's. What differs is marked "new" below.
+
+**What each stage did, and what it had to work around:**
+- **Stage 1, record.** Every photo is 4032 x 3024 with its segment label and depth. Tracking is normal on all
+  721, the rebuild's blur test drops none, and the phone's tracking did not jump (the check that finds the
+  alpha.5 jump finds none here). 61 photos are softer than 0.7 times their neighbours. The low pass was held
+  lens-down for 136 of its 147 photos. The cockpit close-up has 1 photo, from 1.12 m, and the next photo comes
+  70 s later. The close-up labelled fork crown shows the bars, the stem and the head tube from the front, from a
+  median 0.84 m. The other six close-ups were taken from a median 0.45 to 0.60 m, inside the app's 0.4 to 0.7 m
+  band.
+- **Stage 2, rebuild.** The first rebuild, with the usual settings, is wrong. It is 1.68 x 0.82 x 0.64 m with
+  the wheels' bottoms cut off, the tool says "scale differs by -17.3%", and ARKit's cameras sit a median
+  315.7 mm from RealityKit's. This time ARKit is right and RealityKit is not. It placed 130 photos on the other
+  side of the bike, upside down, 49 of the hub-height loop's 113 and 81 of the low pass's 147. A wheel fills much
+  of each of them, and a wheel looks the same from the other side turned over.
+  - New: a check that compares each camera's roll with the phone's gravity reading. The 130 are rolled 180° and
+    sit a median 0.83 m from ARKit's place, at most 1.33 m. The photos placed right sit a median 23 mm away. The
+    same check finds no such photo in alpha.2 (462 photos) or in the alpha.5 test (195).
+  - New: the second rebuild leaves out the 130 and 2 more that sat over 0.1 m off. It has 589 photos, 586 of
+    them placed and none rolled, a scale of 0.9956 and a median 22.5 mm between the two sets of cameras. The
+    model is whole, with 1,298,139 triangles and a 2.1 mm median edge.
+  - The box reaches the floor this time, so the floor and the rack are in the model.
+  - Both rebuilds ended with the known error for bundles over 2 GB, after the model and the cameras were
+    written.
+- **Stage 3, web model.** v3.1's settings, 300,000 triangles and an 8192² colour atlas. The crop is made for
+  each rebuild, and this one needed three new things.
+  - Eight boxes remove the rack. They end 0.2 m ahead of the rear hub, before the left pedal, because the left
+    crank points back in this recording. The rack's inner hoop touches the tyre, so its boxes end 2 mm outside
+    the tyre's side.
+  - The ground cleanup removes the floor (74,541 triangles). A fringe of floor stayed under each tyre, and so
+    did the rails the rear tyre stands on. 240 boxes of 4 mm follow each tyre's outline from below and remove
+    both. The outline is a circle fitted to the tyre's outer edge, 0.345 m with a 0.6 mm residual at the rear
+    and 0.348 m with 0.4 mm at the front.
+  - The one-off wheel fit put the front hub 29 mm from that circle's centre. Its rim step ran away, with a
+    residual that grew from 9.3 to 13.5 mm in three rounds, so the hub now sits on the circle's centre. With
+    the hub off, the spoke clean-up removed 39,691 triangles, and with it in place 8,442.
+- **Stage 4, surface from the photos.** v3.1's settings, unchanged. They are one focal length of 2940 px, no
+  de-lighting, and unseen texels coloured from their neighbours. The focal scan was run again on this recording
+  and peaks at 2940 px again.
+
+**The focal scan.** Outline overlap of the cut-outs with the dense model, on every fifth photo (98 far and 20
+close):
+
+| Focal length | Far photos | Close photos |
+|---|---|---|
+| ARKit's own, per photo (median 2887 px) | 0.794 | 0.820 |
+| 2900 px for all | 0.820 | 0.810 |
+| 2940 px for all | 0.856 | 0.829 |
+| 2980 px for all | 0.822 | 0.821 |
+| ARKit's own times 1.02, per photo | 0.852 | 0.825 |
+
+**Against v2.5, v3 and v3.1.** `bun run scorecard` on the second rebuild, with the shared focal length. The
+part boxes are v2.5's, moved by each hub's offset between the bike frames. The dense model is scored after the
+same floor and rack cut as the web model. The stage 1 rows count the 586 placed photos.
+
+| Stage | Row | v2.5 (474 photos) | v3 and v3.1 (212 photos) | v4 (721 photos, 589 used) |
+|---|---|---|---|---|
+| 1 | Photos that see the chainring / the cassette | 247 / 217 | 123 / 84 | 255 / 312 |
+| 1 | Photos that see the cockpit | 247 | 95 | 237 |
+| 1 | Cassette, mm per pixel, best 10% / median | 0.20 / 0.41 | 0.16 / 0.48 | 0.23 / 0.38 |
+| 2b | Outline overlap, far photos | 0.82 | 0.85 | 0.85 |
+| 2b | Outline overlap, close photos | 0.82 | 0.86 | 0.82 |
+| 2c | Chainring + crank, overlap / missing | 0.86 / 5.8% | 0.91 / 2.4% | 0.88 / 6.3% |
+| 2c | Cassette + rear derailleur | 0.75 / 17.9% | 0.83 / 8.3% | 0.76 / 20.1%, and 0.82 / 9.9% with the rack left in |
+| 2c | Rear rotor + caliper | 0.81 / 11.3% | 0.83 / 7.7% | 0.77 / 18.0%, and 0.85 / 8.2% with the rack left in |
+| 2c | Front hub + rotor | 0.76 / 13.8% | 0.79 / 9.5% | 0.79 / 15.5% |
+| 2c | Fork + head tube | 0.83 / 6.3% | 0.87 / 6.9% | 0.86 / 9.1% |
+| 2c | Cockpit | 0.85 / 8.3% | 0.76 / 18.1% | 0.86 / 10.2% |
+| 2c | Frame, main tubes | 0.88 / 4.9% | 0.93 / 3.9% | 0.91 / 4.9% |
+| 3 | Triangles, atlas used | 150,767, 38.6% | v3.1: 300,768, 40.2% | 300,767, 36.3% |
+| 3 | Median edge | 4.9 mm | v3.1: 3.5 mm | 3.4 mm |
+| 4 | Texel size, median | not recorded | v3: 0.54 mm, v3.1: 0.26 mm | 0.26 mm |
+| 4 | Texels with 3 or more photos | 97.6% | v3.1: 95.3% | 96.7% |
+| 4 | Holes cut | 1.73% | v3.1: 2.19% | 1.49% |
+| 5 | Download | 8.69 MB | v3.1: 16.89 MB | 15.30 MB |
+| 5 | GPU memory, from `repack.mjs` | 18.7 MB (v2.4) | v3.1: 50.7 MB | 50.7 MB |
+
+The cut-outs keep the rack in many photos, and the check counts it as bike that the model lacks. That is why
+the cassette and the rear rotor read 20.1% and 18.0% missing. Scored with the rack left in the model they read
+0.82 and 0.85, level with v3. v2.5 has the same rack.
+
+**Edge strength against the close-up photos.** It is the mean absolute Laplacian of the grey image, in a
+close-up photo and in the model rendered from that photo's camera, over the pixels the model covers. The
+published v11 numbers used a crop that was not recorded, so v3.1 is measured again here with the same script on
+the whole photo. Each recording has its own photos, so compare the share of the photo that the model holds. Edge
+strength counts every edge, a wrong one too.
+
+| Close-up | Photo | Model | Share |
+|---|---|---|---|
+| v3.1, derailleur | 17.4 | 8.9 | 51% |
+| v3.1, chainring and crank | 15.7 | 7.0 | 45% |
+| v4, derailleur | 22.1 | 16.5 | 75% |
+| v4, crankset | 12.8 | 11.3 | 88% |
+| v4, cockpit (the one photo) | 18.5 | 15.9 | 86% |
+| v4, bars and stem from the front | 17.7 | 17.1 | 97% |
+| v4, front hub | 16.6 | 14.9 | 90% |
+| v4, rear brake | 19.5 | 14.8 | 76% |
+
+**What you see.** Judged by eye on renders from 22 viewpoints, and from two close-up cameras beside their photos.
+- **Frame.** The paint, "BOMBTRACK" on the down tube and the "BIKE & BREW" patch on the frame bag are readable.
+  The bottle's small print is smeared.
+- **Wheels.** Round tyres with their tread, and "GR 531 db" and "DT SWISS" on the rims. The spokes are added
+  geometry, as before. The rear tyre has a ragged edge at the bottom where the rails touched it, and the front
+  rotor lacks parts of its arms.
+- **Drivetrain.** The chainring has teeth and windows, the crank reads "BOMBTRACK", the pedal is whole, the
+  derailleur has its cage and both pulleys, and the chain shows links. The cassette is still one lump with the
+  sprockets painted on it. Some drivetrain surfaces carry blue from the frame behind them.
+- **Cockpit.** The whole bar with the tape's wraps, both hoods, the stem and the phone mount. It scores 0.86
+  with 10.2% missing, against 0.85 and 8.3% for v2.5 and 0.76 and 18.1% for v3, and it is the first with
+  straight bars. The brake lever blades are thin and look melted, the parts on the stem are lumps, and the
+  cables are flat strips.
+- **Fork.** Whole legs and crown, with the tyre's tread behind them. The black fork and stem are smooth and
+  shiny, which is the nearest thing to waxy left in this model.
+
+**Tried and not kept:**
+- The first rebuild, with all 721 photos. It is the one with the wheels cut off.
+- ARKit's own focal length times 1.01 or 1.02 for each photo, in place of one shared value. It reaches 0.852
+  on the far photos where 2940 px reaches 0.856. On the alpha.5 test the mean over all photos is 0.823 against
+  0.830.
+- The tracking-jump fix of v3. This recording has no jump.
+- alpha.2's rack boxes, the same rack. They reach 0.15 m further forward and would have cut the left pedal.
+- A web model with the rack boxes only. It kept the rails' ends and a floor fringe under the tyres, and it had
+  the front hub 29 mm off.
+- De-lighting stays off, as in v3. The ratio it would apply here has a median of 1.05, with 5% of the texels
+  under 0.34 and 5% over 2.55.
+- 600,000 triangles in stage 3 with stage 4 unchanged, as a possible v4.1. Scored like the dense model, the web
+  model's outline is the same for every part at 300,000 and at 600,000 triangles (cockpit 0.86, cassette 0.75,
+  front hub 0.79), and within 0.01 of the dense model's. So the cut to 300,000 triangles costs no outline. The
+  median edge goes from 3.4 to 2.4 mm and edge strength rises by 2 to 5% (derailleur 16.5 to 16.9, rear brake
+  14.8 to 15.6). The download goes from 15.30 to 21.23 MB, over the 20 MB goal. Side by side the lever blades,
+  the cassette and the front rotor look the same, so it is not published.
+- A stronger pull towards the best view in stage 4's blend (power 8 where the recipe has 4). Edge strength moves
+  by 0.3 at most (derailleur 16.5 to 16.8).
+
+**Limits:**
+- 132 of the 721 photos are not used, in the shape or in the colour. All of them are from the hub-height loop
+  and the low pass, which are the passes that look at the drivetrain and the hubs from the side and from below.
+  Placing them again is open in the [roadmap](../ROADMAP.md).
+- The cockpit has one close-up photo, so its detail comes from the passes (44 photos from under 0.6 m).
+- The 8192² texture has not been opened on a phone, as for v3.1.
+- The cassette lump, the lever blades and the front rotor are the rebuild's shape (stage 2c).
+- Behind the derailleur, between the cassette and the chainstay, a patch is painted in flat facets and some
+  drivetrain surfaces carry the frame's blue. The view from hub height on the drive side belongs to the loops
+  whose photos were left out, which is the likely cause (estimate, not checked per texel).
+- The crop, the wheel fit and the roll check were made by hand for this recording. The scripts ran once on the
+  Mac, outside the repo, like v7 to v11. No photo left the Mac.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096
