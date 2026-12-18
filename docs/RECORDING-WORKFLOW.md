@@ -25,7 +25,7 @@ The app's current screens, components, tokens, voice and haptics are drawn in th
 - **Every frame says which segment it belongs to**, and every tick gets a time, so the rebuild and the
   viewer can find the close-ups.
 
-From alpha.8 the recording has four passes and nine close-ups. The passes run from the high one down to the low
+From alpha.8 the recording has four passes and eleven close-ups. The passes run from the high one down to the low
 one and are walked in full circles, the rear pass is gone, each close-up says where to stand and which way to step,
 and a phone that stays in one place for 2 s gets a photo anyway ([What alpha.8 changed](#what-alpha8-changed)).
 
@@ -106,7 +106,7 @@ The checklist stays as the overview and the manual override (tick, untick, skip)
 | 6–11 | **Close-ups**, one part each (below) | 5th photo, *Next part* or *Skip* | 157 s for all; aim for 20–30 s a part |
 | 12 | **Review**: frames per pass, photos per part, gaps in orange | *Finish*, or go back to a gap | |
 
-From alpha.8 the segments are setup, four passes, nine close-ups and the review. Pass 1 is the high pass, pass 2
+From alpha.8 the segments are setup, four passes, eleven close-ups and the review. Pass 1 is the high pass, pass 2
 saddle height, pass 3 hub height and pass 4 the low pass. There is no rear pass and no *Skip* button
 ([The passes run from the top down](#the-passes-run-from-the-top-down), [Loops are full circles](#loops-are-full-circles)).
 
@@ -153,8 +153,9 @@ stays short, starting on the drive side where the passes end:
 | 6 | `dropouts` | Front and rear axles | each side, low | 5 |
 
 From alpha.6 the list has eight parts: `dropouts` is split into `front-hub` and `rear-hub`, and `rear-brake` is new
-([What alpha.6 changed](#what-alpha6-changed)). From alpha.8 it has nine, in a new order. `cockpit` is split into
-`cockpit-top` and `cockpit-front`, and every part has a place to start, a distance and a direction
+([What alpha.6 changed](#what-alpha6-changed)). From alpha.8 it has eleven, in a new order. `cockpit` is split into
+`cockpit-top` and `cockpit-front`, `head-tube` and `cassette` are new, and every part has a place to start, a
+distance and a direction
 ([Close-ups say where to stand and which way to step](#close-ups-say-where-to-stand-and-which-way-to-step)).
 
 **Distance 0.4–0.7 m** (LiDAR median at the image centre). The 0.4 m floor comes from alpha.0's video frames (the
@@ -181,7 +182,7 @@ the next part's intro starts. *Next part* ends early (the part stays unticked if
 **What the app shows:** the corner guide (the part highlighted on a bike outline, the plus pattern), the
 reticle and ring in the centre, and the hint "Close-up 2 of 6 · Crankset · 3 of 5". Buttons: *Next part* and
 *Finish*. The separate *Close-up* shutter goes (decision 2). From alpha.8 the hint has two lines, such as
-*Close-up 2 of 9 · Crankset* and under it *Photo 3 of 5 · small step to the right*.
+*Close-up 2 of 11 · Crankset* and under it *Photo 3 of 5 · small step to the right*.
 
 ### Review
 
@@ -201,7 +202,7 @@ orange with a *Go back* button. *Finish* saves as today (the under-20-frames ale
 | `allPassesDone` | – | – | – | ✓ first part | – | – | → "Passes done. Now the close-ups." |
 | `holdStill` | – | – | ✓ | – | **–** | – | the ring shows it; from alpha.8 it says "Stop for a photo." |
 | `takeStep` *(alpha.8)* | – | – | ✓ a photo taken in one place | – | – | – | "Take a step." ([A still phone always gets a photo](#a-still-phone-always-gets-a-photo)) |
-| `stepRight`, `stepLeft` *(alpha.8)* | – | – | – | – | ✓ after a photo | – | "Small step to the right." or "Small step to the left.", the part's move |
+| `stepRight`, `stepLeft`, `raisePhone` *(alpha.8)* | – | – | – | – | ✓ after a photo | – | "Small step to the right.", "Small step to the left." or, for the cassette, "Raise the phone a little.", the part's move |
 | `slowDown` | – | – | – | – | – | – | dropped (can't fire) |
 | `moveBack` (< 0.4 m) | – | – | ✓ | – | **–** | – | `tooCloseForFocus` before saving instead |
 | `moveCloser` | – | – | ✓ > 3.8 m | – | ✓ > 0.7 m | – | threshold per segment |
@@ -219,17 +220,17 @@ orange with a *Go back* button. *Finish* saves as today (the under-20-frames ale
 
 Saving is paused during intros, Setup and Review, so walk and hold cues can't fire there. `turnToPortrait` does not
 depend on saving, so it can fire in an intro, after the step's clip (`RecordingSession.swift:419`,
-`VoiceCues.swift:11-22`).
+`VoiceCues.swift:11-23`).
 
 From alpha.7 the voice has six priority levels, and a clip never interrupts one of the same or a higher level
-(`VoiceCues.swift:11-22`, `:56-59`). From the top they are:
+(`VoiceCues.swift:11-23`, `:65-68`). From the top they are:
 
 1. `stop`
 2. `trackingLost` and `lowStorage`
 3. `start` and `trackingBack`
 4. the step clips, `passDone`, the part's "Done." and `allPassesDone`
 5. the loop clips
-6. the hints, such as `holdStill`, `moveBack` and `turnToPortrait`, and from alpha.8 `takeStep`, `stepRight` and `stepLeft`
+6. the hints, such as `holdStill`, `moveBack` and `turnToPortrait`, and from alpha.8 `takeStep`, `stepRight`, `stepLeft` and `raisePhone`
 
 ## Corner guide
 
@@ -281,7 +282,7 @@ From alpha.7 the pass 4 drawing has no ✕. A small lens-down phone in the corne
 too ([What alpha.7 changed](#what-alpha7-changed)).
 
 From alpha.8 the setup drawing shows a dot walking a full circle around the bike, and there is no rear pass
-drawing. Each close-up is drawn from above. It shows the part with a ring around it, the arc of five photo spots,
+drawing. Each close-up is drawn from above, and the cassette from the side. It shows the part with a ring around it, the arc of five photo spots,
 an arrow for the direction and the label *2 ft*, and its caption says how high to hold the phone
 ([The corner drawings](#the-corner-drawings)).
 
@@ -416,7 +417,7 @@ it changes what is saved.
   pose with normal tracking counts (`RecordingSession.swift:250-251`).
 - **Landscape gets a hint, and saving goes on.** After 1 s in landscape during a pass or a close-up, the hint says
   *Turn the phone to portrait* and the new clip `turnToPortrait` says the same, at most every 6 s like the other
-  cues (`RecordingSession.swift:418-422`, `CaptureScreen.swift:51-52`, `VoiceCues.swift:58`). The 1 s wait is there
+  cues (`RecordingSession.swift:418-422`, `CaptureScreen.swift:51-52`, `VoiceCues.swift:67`). The 1 s wait is there
   because turning the phone lens-down passes through landscape. A landscape photo is valid data and is saved like
   any other. Setup, the review and a flat phone get no hint.
 - **Lens-down is fine, and the screen follows.** On an iPhone held lens-down the overlay turns by 180° so it reads
@@ -426,9 +427,9 @@ it changes what is saved.
   (`apps/ios/project.yml:40`).
 - **Pass 4 no longer asks for an upright phone.** The voice says "Pass four. Crouch, phone at knee height, tilted
   up. Flipping it lens down is fine. Three loops again." The checklist says "Crouch, phone at knee height, tilted up. Flipping it
-  lens-down is fine. The lenses sit about 10 cm lower." (`CaptureGuide.swift:37`). The corner caption says *Knee
+  lens-down is fine. The lenses sit about 10 cm lower." (`CaptureGuide.swift:42`). The corner caption says *Knee
   height, tilt up / Lens-down is fine*, and the crossed-out upside-down phone in the drawing is now a plain small
-  lens-down phone (`CornerGuideView.swift:61`, `:206-207`). The 10 cm is an estimate from the phone's size, with the
+  lens-down phone (`CornerGuideView.swift:65`, `:212-213`). The 10 cm is an estimate from the phone's size, with the
   lenses near the top edge of a phone about 15 to 16 cm tall, and is not measured.
 
 The proposal kept the phone upright because no other capture app turns it over
@@ -448,25 +449,25 @@ back was the next loop, a step closer to the bike.
 
 - **The app asks for three and shows the count.** In passes 1 to 4 the hint starts with the loop being walked. It
   reads *Loop 1 of 3*, then *Loop 2 of 3*, then *Loop 3 of 3, then tick the pass*, and *Loop 4, then tick the
-  pass* if you go on (`CaptureGuide.swift:100-105`, `CaptureScreen.swift:307`). The text of each of those passes ends
+  pass* if you go on (`CaptureGuide.swift:109-114`, `CaptureScreen.swift:307`). The text of each of those passes ends
   with *Three loops, each a step closer.*, and the pass 1 clip says it too. The clips of passes 2 to 4 end with "Three loops again."
-  (`CaptureGuide.swift:30-37`, `tools/ios/voice-phrases.tsv:3-6`). In alpha.7 the rear pass was one arc and had no
-  loops. The close-ups are holds and have none (`CaptureGuide.swift:93`).
+  (`CaptureGuide.swift:35-42`, `tools/ios/voice-phrases.tsv:3-6`). In alpha.7 the rear pass was one arc and had no
+  loops. The close-ups are holds and have none (`CaptureGuide.swift:102`).
 - **The voice names each new loop.** When a loop ends the app says "Loop two. A step closer.", then "Loop three,
   the last one. Closer again.", then "Loop four. Tick the pass after this one.", and nothing after that
-  (`tools/ios/voice-phrases.tsv:28-30`, `VoiceCues.swift:24-28`). These clips sit one level under the step clips
-  and one over the hints, so "Move back" cannot swallow them (`VoiceCues.swift:11-22`). If a louder clip is
+  (`tools/ios/voice-phrases.tsv:31-33`, `VoiceCues.swift:25-29`). These clips sit one level under the step clips
+  and one over the hints, so "Move back" cannot swallow them (`VoiceCues.swift:11-23`). If a louder clip is
   playing, the app tries again on the next photos (`RecordingSession.swift:425-430`).
-- **The tick stays manual.** You can tick a pass at any count (`CaptureGuide.swift:123-131`). The review shows
+- **The tick stays manual.** You can tick a pass at any count (`CaptureGuide.swift:132-140`). The review shows
   *N frames · K loops* for each pass. A pass ticked with fewer than 2 loops shows in orange with
   *Go back*, and going back unticks it, so its button ticks it again (`CaptureScreen.swift:223-238`, `:252-257`,
-  `CaptureGuide.swift:94`, `:153-157`). In alpha.7 the review counted a loop as soon as it was wide enough. From
+  `CaptureGuide.swift:103`, `:162-166`). In alpha.7 the review counted a loop as soon as it was wide enough. From
   alpha.8 it counts a loop from 300° of the circle. In both, the hint and the voice move on only when the loop ends
-  (`CaptureGuide.swift:92-97`).
+  (`CaptureGuide.swift:101-106`).
 - **The count is not saved.** It is shown and spoken, and the checklist in the bundle has no loop field
-  (`CaptureGuide.swift:159-166`).
+  (`CaptureGuide.swift:168-175`).
 
-The numbers are `suggestedLoops` 3, `enoughLoops` 2 and `voicedLoops` 4 (`CaptureGuide.swift:27-29`).
+The numbers are `suggestedLoops` 3, `enoughLoops` 2 and `voicedLoops` 4 (`CaptureGuide.swift:32-34`).
 
 **How alpha.7 counted.** The counter is `LoopCounter.swift`. It uses only the ARKit camera pose of each saved photo
 (`RecordingSession.swift:330`) and does not know where the bike is. It follows the direction the phone faces in the
@@ -524,7 +525,7 @@ full-circle rule.
 The clips `passHub`, `passSaddle`, `passTop` and `passLow` were made again, and `turnToPortrait`, `loopTwo`,
 `loopThree` and `loopFour` are new. In alpha.7 the pass 4 clip was 6.7 s long and the pass 1 clip 4.8 s, so both
 talked past the 4 s intro, and a hint such as "Move back" waited until they ended
-(`tools/ios/voice-phrases.tsv:3-6`, `:24`, `:28-30`, with the audio in `apps/ios/BikeCapture/Resources/Voice/`).
+(`tools/ios/voice-phrases.tsv:3-6`, `:27`, `:31-33`, with the audio in `apps/ios/BikeCapture/Resources/Voice/`).
 The lengths of alpha.8's clips are under [The voice clips](#the-voice-clips).
 
 ## What alpha.8 changed
@@ -537,7 +538,7 @@ counts, timings and measurements read from its saved camera poses and depth maps
 
 The owner asked to "start with the over-the-top, to the saddle, to the hub, to the underpass", because that is
 "friendlier to the body". The segment ids are older than this order and stay as they are, because recordings carry
-them (`CaptureGuide.swift:32-38`).
+them (`CaptureGuide.swift:37-43`).
 
 | Pass | Id | Title on screen | Voice | Clip |
 |---|---|---|---|---|
@@ -548,10 +549,10 @@ them (`CaptureGuide.swift:32-38`).
 
 When pass 4 is ticked the voice says "Passes done. Now the close-ups. Two feet from each part. Hold still for the
 tap, then a small step." (6.6 s) in place of "Pass done.", and then the first close-up's own line
-(`RecordingSession.swift:367-371`, `:378-379`, `tools/ios/voice-phrases.tsv:3-6`, `:33`).
+(`RecordingSession.swift:367-371`, `:378-379`, `tools/ios/voice-phrases.tsv:3-6`, `:36`).
 
 In `record.json` a ticked pass has a `pass` number, which is its place in this list. So `orbit-top` now gets 1 where
-alpha.7 wrote 3, and `orbit-hub` gets 3 where alpha.7 wrote 1 (`CaptureGuide.swift:159-166`). The exported manifest
+alpha.7 wrote 3, and `orbit-hub` gets 3 where alpha.7 wrote 1 (`CaptureGuide.swift:168-175`). The exported manifest
 has no `pass` field.
 
 ### A still phone always gets a photo
@@ -581,7 +582,7 @@ tracking. Whether tracking dropped between two photos is not in the bundle (not 
 **Why a still phone saved nothing in a close-up.** Three things caused it.
 
 - **The centre of the picture saw the floor.** The ring fills only while the distance at the centre of the picture
-  is between 0.4 and 0.7 m (`CaptureGuide.swift:184-221`). That distance is the middle value of the depth readings
+  is between 0.4 and 0.7 m (`CaptureGuide.swift:193-230`). That distance is the middle value of the depth readings
   in the centre of the picture, the middle quarter of its width and of its height
   (`RecordingFrameWriter.swift:108-123`). Bars are thin, so from above part of that centre sees the bars and part
   sees the floor. In the one cockpit photo that did save, 61% of the centre readings were on the bars, at 0.56 to
@@ -601,7 +602,7 @@ Inside a part, the middle gap between two photos was 3.95 s, and 13 of the 28 ga
 photo of a part came 7.1 to 18.4 s after the part began, and 4 s of that is the intro.
 
 **The rule.** Alpha.8 adds one rule for passes and close-ups, `StillPhoto`
-(`CaptureGuide.swift:223-255`, `RecordingSession.swift:270-274`).
+(`CaptureGuide.swift:232-264`, `RecordingSession.swift:270-274`).
 
 - A photo is saved when the phone has stayed in one place for 2 s without a photo, whatever the other rules say.
   The other rules are the 4 cm or 3° since the last photo, the close-up's distance band and the ring.
@@ -641,7 +642,7 @@ is moving (`RecordingSession.swift:297-303`).
 | Start clip | "Recording started. Take a step, stop, and wait for the tap. Then the next step." | "Recording started. Take a step and stop. At the tap, take the next step." (4.8 s) |
 | Moving in a pass, no photo for 2 s | *Stop until the tap, then step*, and the voice "Stop until you feel the tap. Then take the next step." (3.3 s) | *Stop for a photo*, and the voice "Stop for a photo." (1.2 s) |
 | A photo saved by the 2 s rule in a pass | nothing | *Take a step*, and the voice "Take a step." (0.8 s) (`RecordingSession.swift:346-349`) |
-| After each close-up photo | *Move the phone about 10 cm, keep the part centred*, on screen only | the hint names the next photo and its move, and the voice says "Small step to the right." (1.3 s) or "Small step to the left." (1.4 s), at most every 6 s (`RecordingSession.swift:340-343`) |
+| After each close-up photo | *Move the phone about 10 cm, keep the part centred*, on screen only | the hint names the next photo and its move, and the voice says "Small step to the right." (1.3 s), "Small step to the left." (1.4 s) or, for the cassette, "Raise the phone a little." (1.1 s), at most every 6 s (`RecordingSession.swift:340-343`) |
 
 ### The tap and the tick
 
@@ -671,15 +672,17 @@ Every close-up now says five things on screen, by voice or in its corner drawing
 - **Where to start.** For example *Start behind the rear wheel, on the chain side*.
 - **How far.** *About 2 feet (60 cm)*. The ring fills between 0.4 and 0.7 m, so 60 cm is inside the band and away
   from its near edge, where the owner's alpha.7 photos crowded. A foot is 30 cm, which is under the 0.4 m floor.
-  Two feet are 61 cm. The band itself did not change (`CaptureGuide.swift:184-191`).
-- **Which way to step.** *Small steps to the right, around the part*. One part steps left.
+  Two feet are 61 cm. The band itself did not change (`CaptureGuide.swift:193-200`).
+- **Which way to move.** *Small steps to the right, around the part*. Two parts step left, and for the cassette the
+  phone goes up.
 - **Which photo is next.** *Photo 2 of 5 · small step to the right*.
 - **How high.** The caption under the drawing says how high to hold the phone, for example *Phone at bar height*
   ([The corner drawings](#the-corner-drawings)).
 
-The nine parts make one more walk around the bike. Each part starts about where the one before ended, and only
-the second look at the cockpit turns back (`CaptureGuide.swift:40-55`). The chain side is the side with the chain,
-and the brake side is the other one.
+The eleven parts make one more walk around the bike. Each part starts about where the one before ended
+(`CaptureGuide.swift:45-64`). The walk turns back twice, for the second look at the cockpit and for the head tube.
+After the head tube it goes around the front wheel to the brake side, about 1 m, which is an estimate. The chain
+side is the side with the chain, and the brake side is the other one.
 
 | # | Id | Title | Where to start | Step | The arc | Why this arc |
 |---|---|---|---|---|---|---|
@@ -689,36 +692,69 @@ and the brake side is the other one.
 | 4 | `cockpit-top` *(new)* | *Cockpit from above* | beside the front wheel, on the chain side, phone high above the bars and tilted down | right | around the front, from the chain side to the brake side | From above the photos see the tops of the bars, the stem and the levers. Coming in from the side keeps the front wheel and the frame in the picture, which is the front end rule below |
 | 5 | `cockpit-front` *(new)* | *Cockpit from the front* | beside the front wheel, on the brake side, phone at bar height | left | the same arc walked back | At bar height the photos see what the high ones cannot, which is the front of the bars, the faces of the levers and the cables. Walking the arc back means no walk between the two cockpit parts |
 | 6 | `fork-crown` | *Fork crown* | beside the front wheel, on the chain side, phone just above the tyre | right | around the front, from the chain side to the brake side | The crown sits behind the tyre, between the fork legs. From just above the tyre the photos look over it, and the arc shows both fork legs, one at a time |
-| 7 | `front-brake` | *Front brake* | in front of the front wheel, on the brake side | right | along the brake side, 50° to each side of square on | The rotor is a flat disc that faces the brake side, and the caliper sits on the fork leg behind it. The middle photo sees the rotor square on, and the outer ones see the caliper from ahead and from behind |
-| 8 | `rear-brake` | *Rear brake* | between the pedals and the rear wheel, on the brake side | right | along the brake side, 50° to each side of square on | As for the front brake. The caliper sits inside the rear of the frame, so the outer photos see it past the frame tubes from two sides |
-| 9 | `rear-hub` | *Rear hub* | behind the rear wheel, on the brake side | right | around the back of the wheel, from the brake side to the chain side | The rotor and the cassette hide the hub from the sides, so the arc goes around the back, where the axle ends show. It ends near where the first close-up began |
+| 7 | `head-tube` *(new)* | *Head tube* | beside the front wheel, on the brake side, phone just below the bars | left | the fork crown's arc walked back, a little higher | The logo is on the front of the head tube and the cables hang in front of it. The photos at the two ends of the arc look past the cables from the brake side and from the chain side, so each sees what a cable hides from the other |
+| 8 | `front-brake` | *Front brake* | in front of the front wheel, on the brake side | right | along the brake side, 50° to each side of square on | The rotor is a flat disc that faces the brake side, and the caliper sits on the fork leg behind it. The middle photo sees the rotor square on, and the outer ones see the caliper from ahead and from behind |
+| 9 | `rear-brake` | *Rear brake* | between the pedals and the rear wheel, on the brake side | right | along the brake side, 50° to each side of square on | As for the front brake. The caliper sits inside the rear of the frame, so the outer photos see it past the frame tubes from two sides |
+| 10 | `rear-hub` | *Rear hub* | behind the rear wheel, on the brake side | right | around the back of the wheel, from the brake side to the chain side | The rotor and the cassette hide the hub from the sides, so the arc goes around the back, where the axle ends show. It ends behind the wheel on the chain side, where the cassette starts |
+| 11 | `cassette` *(new)* | *Cassette* | behind the rear wheel, on the chain side, phone at hub height | up | from behind the wheel, up and over it, in line with the cogs | The cogs are flat rings stacked along the axle. The gaps between them show only to a phone that is in line with the rings, and on this arc all five photos are |
 
 The reasons come from the shape of the parts. No rebuild has tested them (not checked).
 
+**The head tube.** The owner asked for it after seeing the model from the alpha.7 recording, where the logo on the
+head tube is smeared and a cable hangs in front of it in every photo. This page did not check the photos (not
+checked). He asked for "a parabolic recording of that as well", which is the arc the other close-ups use. The arc
+is 100° wide, 50° to each side of straight ahead. For a cable 4 cm in front of the logo, the photo at each end sees
+the cable 4.8 cm to one side of where the middle photo sees it (4 cm × tan 50°). A head tube is 4 to 5 cm wide. Both
+numbers are estimates. So the cable covers a different part of the logo in each photo. The fork crown's photos and
+the front cockpit's photos have the head tube in view as well, from the same arc a little lower and a little
+higher. Whether five photos are enough for the rebuild to keep the logo and drop the cable is not checked.
+
+**The cassette.** The owner said the rear cassette "is one of the most important ones", because "people do wanna
+see how many cogs there are", and that it "has to be a very high definition". In the model from the alpha.7
+recording the cogs are one lump. The cogs are flat rings stacked along the axle, and a photo sees the gaps between
+them only from in line with the rings, which is from behind the wheel, from above it or from below it. The rear
+derailleur's arc already stands behind and beside the cassette at hub height, at 60 cm. Only its first photo is in
+line with the cogs. The other four look from the side, 25° to 100° off that line, where each cog covers the gap
+behind it. The rear hub's arc is at hub height too. So a second arc at hub height would repeat photos the recording
+already has, and a wider derailleur arc would not help either. The cassette is a close-up of its own, and its arc
+goes up. It starts where the derailleur's arc starts, and each photo is taken a little higher, up and over the
+wheel, until the phone looks down on the cogs. The phone stays on the chain side of the tyre, so all five photos
+look along the cogs. It is the last close-up, because the rear hub's arc ends where it starts.
+
+**The distance stays at 2 feet.** A closer photo would show the cogs larger, and it was not taken. The ring fills
+from 0.4 m, because alpha.0's photos from 0.2 to 0.35 m were soft (`CaptureGuide.swift:193-200`). Asking for 45 cm
+would leave 5 cm to that floor, and 16 of the 36 close-up photos of the alpha.7 recording were already at 0.45 m or
+less, where *Too close for focus* stops the ring. At 60 cm one pixel of the photo covers about 0.2 mm of the
+cassette, so a gap of about 2 mm between two cogs is about 10 pixels wide. That is an estimate from a photo 4032
+pixels wide, a field of view of about 70° and an 11-speed cassette. Whether that is enough for the rebuild is not
+checked. One distance for every part also keeps the label *2 ft* in each drawing true.
+
 **The size of the arcs.** Every arc is 100° around its part, so the five photo spots are 25° apart, which at
-60 cm is a step of 26 cm (`CornerGuideView.swift:30-46`). Alpha.7 asked for 10 cm between photos, which at 50 cm
+60 cm is a step of 26 cm (`CornerGuideView.swift:31-50`). The cassette's arc is the same 100° stood upright, so its
+last photo is taken about 60 cm above the hub. Alpha.7 asked for 10 cm between photos, which at 50 cm
 is 11°. The 25° is this page's reading of "clearly different angles" and is an estimate. Whether photos 25° apart
 still match each other in the rebuild is not checked. The app does not measure the arc. It saves a photo when its
 usual rules are met, so the arc is guidance.
 
 **On screen.** The intro card of the first part reads as follows (`CaptureScreen.swift:265-281`).
 
-- *Close-up 1 of 9 · Rear derailleur*
+- *Close-up 1 of 11 · Rear derailleur*
 - *Start behind the rear wheel, on the chain side. Small steps to the right, around the part.*
-- *Phone about 2 feet (60 cm) from the part. Hold still for the tap, then a small step. 5 photos.*
+- *Phone about 2 feet (60 cm) from the part. Hold still for the tap, then move a little. 5 photos.*
 - *Starts in a moment. Tap to start now.*
 
 After the intro the hint has the same heading and, under it, the photo that is next
-(`CaptureGuide.swift:107-115`, `CaptureScreen.swift:299`).
+(`CaptureGuide.swift:116-124`, `CaptureScreen.swift:299`).
 
 - Before the first photo it reads *Photo 1 of 5 · about 2 feet (60 cm) away*, with the line that says where to
   start under it.
-- After the first photo it reads *Photo 2 of 5 · small step to the right*, and so on to *Photo 5 of 5*.
+- After the first photo it reads *Photo 2 of 5 · small step to the right*, and so on to *Photo 5 of 5*. For the
+  cassette it reads *Photo 2 of 5 · raise the phone a little*.
 - Outside the band it reads *Too close for focus, step back* or *Move closer, about 2 feet (60 cm)*
   (`RecordingSession.swift:281-291`).
 
 **By voice.** Each part's line gives the part, the start, the distance, the count and the direction
-(`tools/ios/voice-phrases.tsv:7-15`).
+(`tools/ios/voice-phrases.tsv:7-17`).
 
 | Part | Voice | Clip |
 |---|---|---|
@@ -728,11 +764,14 @@ After the intro the hint has the same heading and, under it, the photo that is n
 | Cockpit from above | "Cockpit from above. Beside the front wheel, chain side, phone high, two feet away. Five photos, stepping right." | 7.7 s |
 | Cockpit from the front | "Cockpit from the front. Beside the front wheel, brake side, at bar height, two feet away. Five photos, stepping left." | 7.8 s |
 | Fork crown | "Fork crown. Beside the front wheel, chain side, just above the tyre, two feet away. Five photos, stepping right." | 8.0 s |
+| Head tube | "Head tube. Beside the front wheel, brake side, just below the bars, two feet away. Five photos, stepping left." | 7.7 s |
 | Front brake | "Front brake. In front of the front wheel, brake side, two feet away. Five photos, stepping right." | 6.6 s |
 | Rear brake | "Rear brake. Between the pedals and the rear wheel, brake side, two feet away. Five photos, stepping right." | 6.9 s |
-| Rear hub | "Last one, the rear hub. Behind the rear wheel, brake side, two feet away. Five photos, stepping right." | 7.2 s |
+| Rear hub | "Rear hub. Behind the rear wheel, brake side, two feet away. Five photos, stepping right." | 6.1 s |
+| Cassette | "Last one, the cassette. Behind the rear wheel, chain side, hub height, two feet away. Five photos along the cogs, raising the phone." | 8.8 s |
 
-**The new ids.** `cockpit-top` and `cockpit-front` are new in `poses.json`, `record.json` and the manifest. `cockpit`
+**The new ids.** `cockpit-top`, `cockpit-front`, `head-tube` and `cassette` are new in `poses.json`, `record.json`
+and the manifest. `cockpit`
 and `pass-rear` are no longer written, and older recordings still carry them. Nothing reads a segment id by name.
 A search of `apps/web/src` and `tools/` finds no list of segment ids and no reader of the `segment` field. The word
 "cockpit" there is a part of the demo bike and a box in the scorecard example, which are other things.
@@ -740,8 +779,10 @@ A search of `apps/web/src` and `tools/` finds no list of segment ids and no read
 ### The corner drawings
 
 Each close-up is now drawn from above, with the front wheel at the top and the chain side on the right. A short
-line for the chainring marks that side (`CornerGuideView.swift:212-223`). The drawing shows these things
-(`CornerGuideView.swift:270-288`).
+line for the chainring marks that side (`CornerGuideView.swift:218-229`). The cassette is the exception. Its arc
+goes up, which a drawing from above cannot show, so it is drawn on the side view that the passes use, with the rear
+wheel on the left (`CornerGuideView.swift:172-185`). The drawing shows these things
+(`CornerGuideView.swift:276-297`).
 
 - The part, with a ring around it.
 - The arc, as a dashed line that ends in an arrowhead, with a dot for each of the five photos.
@@ -749,8 +790,8 @@ line for the chainring marks that side (`CornerGuideView.swift:212-223`). The dr
 - A dot that walks the arc and stops at each photo dot with a pulse, like the tap.
 
 The caption under the drawing has two lines. A drawing from above cannot show how high the phone is, so the first
-line says it. The second line reads *5 photos, step right*, or *step left* for the cockpit from the front
-(`CornerGuideView.swift:33-46`, `:62-66`). The distance stays in the drawing as *2 ft*, and in full in the hint and
+line says it. The second line reads *5 photos, step right*, *step left* for the cockpit from the front and the
+head tube, or *move up* for the cassette (`CornerGuideView.swift:34-50`, `:66-72`). The distance stays in the drawing as *2 ft*, and in full in the hint and
 in the voice.
 
 | Part | First line of the caption |
@@ -759,17 +800,22 @@ in the voice.
 | Cockpit from above | *Above, tilted down* |
 | Cockpit from the front | *Phone at bar height* |
 | Fork crown | *Just above the tyre* |
+| Head tube | *Just below the bars* |
+| Cassette | *Look along the cogs* |
 
-Without that line the two cockpit cards and the fork crown card look alike, because all three arcs go around the
-front of the bike. The centre of the crankset is a few centimetres under hub height on most bikes, which is an
+Without that line the two cockpit cards, the fork crown card and the head tube card look alike, because all four
+arcs go around the front of the bike. The head tube's card is the fork crown's card mirrored, and it differs from
+the front cockpit's card only in its caption. The cassette's card is the only close-up with a bike seen from the
+side. The centre of the crankset is a few centimetres under hub height on most bikes, which is an
 estimate, and its caption says hub height too. VoiceOver reads the same line with the step's instruction.
 
 Each first line has to fit the small card, which gives the caption 112 pt. The longest, *Phone at hub height*, is
-118 pt wide at the caption's size and is shrunk by 5% to fit. *From above, tilted down* was tried first. It is
+118 pt wide at the caption's size and is shrunk by 5% to fit. *Look along the cogs* is 118 pt wide too, and *Just
+below the bars* 115 pt. *From above, tilted down* was tried first. It is
 142 pt wide, wrapped onto a second line and cut the line about the photos. Larger text sizes are not checked.
 
 The setup drawing shows a dot walking one full circle around the bike with the caption *Full circles / Around the
-bike* (`CornerGuideView.swift:51-52`, `:259-268`). The four pass drawings are as before, and the rear pass drawing
+bike* (`CornerGuideView.swift:55-56`, `:265-274`). The four pass drawings are as before, and the rear pass drawing
 is gone.
 
 ### Loops are full circles
@@ -780,8 +826,8 @@ Otherwise feel free to remove it."
 
 **The words.** Every pass asks for full circles. Pass 1 reads *Hold the phone above your head and tilt it down.
 Walk full circles around the bike. Three loops, each a step closer.*, and passes 2 to 4 say *Full circles again.*
-(`CaptureGuide.swift:33-38`). The setup tip reads *Leave room to walk all the way round the bike. A small stand can
-hold it up. Crop the stand out after rebuilding.* (`CaptureGuide.swift:19`).
+(`CaptureGuide.swift:38-43`). The setup tip reads *Leave room to walk all the way round the bike. A small stand can
+hold it up. Crop the stand out after rebuilding.* (`CaptureGuide.swift:24`).
 
 **How a loop is counted.** `LoopCounter.swift` still uses only the camera pose of each saved photo and does not
 know where the bike is. It follows the direction the phone faces in the floor plane, with its sign, and how far the
@@ -790,9 +836,9 @@ phone has walked sideways.
 - A loop ends when the facing has turned 360° one way and the phone has walked 1.5 m sideways, around what it
   faces (`LoopCounter.swift:50-55`).
 - The hint and the voice follow ended loops. *Loop 2 of 3* and "Loop two. A step closer." come when the first
-  circle closes (`CaptureGuide.swift:96-105`, `RecordingSession.swift:425-430`).
+  circle closes (`CaptureGuide.swift:105-114`, `RecordingSession.swift:425-430`).
 - The review counts ended loops, plus the loop in progress once it has turned 300° (`LoopCounter.swift:8-9`,
-  `:51`, `CaptureGuide.swift:92-94`).
+  `:51`, `CaptureGuide.swift:101-103`).
 - Turning back no longer ends a loop. Walking back the other way takes the turn off again, so half a circle and
   back is 0°. Each loop has to be walked in one direction, and the direction can be either one.
 - Turning on the spot counts nothing. A phone held to the body walks nowhere. A phone held out at arm's length
@@ -813,7 +859,7 @@ phone has walked sideways.
 | `gap` | 100° | As in alpha.7. No walk with photos turns that far between two of them |
 | `jump` | 1 m | As in alpha.7. The middle step between two photos in the real recordings is 0.04 to 0.11 m |
 
-`suggestedLoops` 3, `enoughLoops` 2 and `voicedLoops` 4 did not change (`CaptureGuide.swift:27-29`).
+`suggestedLoops` 3, `enoughLoops` 2 and `voicedLoops` 4 did not change (`CaptureGuide.swift:32-34`).
 
 **Why the review counts from 300°.** A person closes a circle by eye and can stop a few steps early. In the
 alpha.7 recording two of the four passes were ticked within 13° of a whole circle. The hub-height pass was 1° past
@@ -853,15 +899,16 @@ its drawing. The "Passes done" clip now plays after pass 4.
 
 ### The voice clips
 
-17 clips were made with `tools/ios/make-voice-clips.sh`'s commands (Samantha, 175 words a minute). 5 are new,
-which are `partCockpitTop`, `partCockpitFront`, `takeStep`, `stepRight` and `stepLeft`. 12 were made again, which
-are `start`, `passTop`, `passHub`, `holdStill`, `allPassesDone` and the seven other part clips. `passRear` and
-`partCockpit` are deleted. The app has 34 clips, one for each line of `tools/ios/voice-phrases.tsv`.
+20 clips were made with `tools/ios/make-voice-clips.sh`'s commands (Samantha, 175 words a minute). 8 are new,
+which are `partCockpitTop`, `partCockpitFront`, `partHeadTube`, `partCassette`, `takeStep`, `stepRight`, `stepLeft`
+and `raisePhone`. 12 were made again, which are `start`, `passTop`, `passHub`, `holdStill`, `allPassesDone` and the
+seven other part clips. `passRear` and `partCockpit` are deleted. The app has 37 clips, one for each line of
+`tools/ios/voice-phrases.tsv`.
 
-Saving waits for the 4 s intro, and a step's clip can be longer. The part clips are 6.3 to 8.0 s long and the pass
+Saving waits for the 4 s intro, and a step's clip can be longer. The part clips are 6.1 to 8.8 s long and the pass
 clips 3.7 to 6.8 s. At the first close-up the "Passes done" clip and the part's clip play one after the other,
 13.0 s together. While a step's clip plays, the voice of a hint such as "Move closer" cannot start
-(`VoiceCues.swift:11-22`, `:56-59`). The hint still shows on screen, and the tick has its own player.
+(`VoiceCues.swift:11-23`, `:65-68`). The hint still shows on screen, and the tick has its own player.
 
 ### What alpha.8 checked and what it did not
 
@@ -872,25 +919,27 @@ clips 3.7 to 6.8 s. At the first close-up the "Passes done" clip and the part's 
   - `LoopCounterTests` has 7. They cover a full circle either way, the C shape counting nothing, the review
     counting from 300°, a stretch without photos, looking back, turning on the spot with the phone at the body and
     held out 0.4 m, a walk close around the bike and a photo that looks down.
-  - `CaptureGuideTests` checks the order of the four passes and nine parts with their ids, that the fourth pass
+  - `CaptureGuideTests` checks the order of the four passes and eleven parts with their ids, that the fourth pass
     leads to the close-ups, that every close-up says where to start, how far and which way, and the *Photo 2 of 5*
     line.
   - `VoiceCuesTests` checks that every step has a drawing, a caption and a clip, the first line of each close-up's
-    caption, that all 34 clips are in the app and can be decoded, that each close-up's move has a clip, and that
+    caption, that all 37 clips are in the app and can be decoded, that each close-up's move has a clip, and that
     the tick is a short sound made in code.
-- **The drawings, looked at.** All 14 were drawn to PNG files in the simulator by `testEveryGuideDraws` and looked
-  at. They are the setup, the four passes and the nine close-ups, each as the small card with its caption, as the
+- **The drawings, looked at.** All 16 were drawn to PNG files in the simulator by `testEveryGuideDraws` and looked
+  at. They are the setup, the four passes and the eleven close-ups, each as the small card with its caption, as the
   large still and at a moment in the loop. On the small cards every caption is on two lines and none is cut.
 - **The recording, measured.** The loop counter, the rear coverage, the gaps and the centre readings above were
   measured on the alpha.7 recording on the owner's Mac.
 - **Not checked on a phone.** Nobody has run alpha.8 on a phone. Unseen or unheard are the 2 s photo in a real
   hand, the cap of 3, the stronger tap, the tick and its loudness, the wording of each close-up while standing at
-  the bike, the drawings at their real size and the loop count on a walk in full circles.
+  the bike, the drawings at their real size and the loop count on a walk in full circles. Nobody has raised a phone
+  over the rear wheel for the cassette either, so whether the ring fills on the way up is not checked.
 - **Not tested by a unit test.** The 2 s rule is tested as a rule. Its place in the recording session, which
   decides when it may fire and what the hint and the voice say, has no unit test
   (`RecordingSession.swift:262-353`).
 - **Not checked on a rebuild.** Nobody has rebuilt a recording with arcs of 25° between close-up photos, with
-  photos from the 2 s rule or without a rear pass.
+  photos from the 2 s rule or without a rear pass. Whether the head tube's arc keeps its logo and the cassette's arc
+  keeps the gaps between its cogs is not checked.
 
 ## Recording the whole bike up close (app 0.1.0-alpha.8)
 
@@ -913,7 +962,7 @@ with 10 photos of the chainring and 8 of the cassette from under 0.45 m.
 
 **A test first.** Record for one minute, export the bundle and open it on the Mac before the full walk. The phone
 needs about 6 GB free, which is an estimate. The alpha.7 recording is 4.05 GB for 721 photos, which is 5.6 MB a
-photo, and the 714 to about 950 photos estimated below come to 4.0 to 5.3 GB.
+photo, and the 724 to about 950 photos estimated below come to 4.1 to 5.3 GB.
 
 **The walk.** Walk each of the four passes in three full circles before you tick it. The app asks for the three
 loops, counts them and says "Loop two. A step closer." when a circle closes
@@ -928,25 +977,26 @@ saves from under 0.4 m the app says "Move back" (`RecordingSession.swift:498-501
 | 3, hub height | wheels, hubs, brakes and drivetrain |
 | 4, low, looking up | bottom bracket, the underside and the derailleur from below |
 
-Then come the nine close-up parts as the app guides them. Stand about 2 feet (60 cm) from each part, start where
-the app says and take small steps to the right, or to the left for the cockpit from the front
+Then come the eleven close-up parts as the app guides them. Stand about 2 feet (60 cm) from each part, start
+where the app says and take small steps to the right, or to the left for the cockpit from the front and the head
+tube. For the cassette, raise the phone a little for each photo
 ([Close-ups say where to stand and which way to step](#close-ups-say-where-to-stand-and-which-way-to-step)).
 
-Expect about 715 photos or more and about 25 minutes. The numbers for the passes are measured, with alpha.7, and
+Expect about 725 photos or more and about 25 minutes. The numbers for the passes are measured, with alpha.7, and
 the rest are estimates.
 
 - **The four passes, measured.** The alpha.7 recording has 669 photos in 19 min 36 s in its four passes, walked in
   3, 4, 3 and 3 loops. That is 144 photos in 4 min 18 s in the high pass, 265 in 6 min 1 s at saddle height, 113
   in 4 min 14 s at hub height and 147 in 5 min 2 s in the low pass.
-- **The nine parts, estimate.** They add 45 photos at 5 each (`CaptureGuide.swift:41-61`). They take about 4 min
-  40 s. That is scaled from the seven parts the owner finished with alpha.7, which took 18 to 43 s each and 31 s
+- **The eleven parts, estimate.** They add 55 photos at 5 each (`CaptureGuide.swift:47-70`). They take about 5 min
+  42 s. That is scaled from the seven parts the owner finished with alpha.7, which took 18 to 43 s each and 31 s
   on average. Alpha.8's lines for the parts are longer, so this is not measured.
 - **Photos from the 2 s rule, estimate.** A phone that stays in one place now gets a photo every 2 s, up to 3
   ([A still phone always gets a photo](#a-still-phone-always-gets-a-photo)). In the passes of the alpha.7
   recording that could add between 0 and about 230 photos. The upper end assumes the phone stood still through
   every gap of 2 s or more, which is not known.
 
-That makes 669 + 45 = 714 photos and 19 min 36 s + 4 min 40 s = 24 min 16 s without the photos of the 2 s rule.
+That makes 669 + 55 = 724 photos and 19 min 36 s + 5 min 42 s = 25 min 18 s without the photos of the 2 s rule.
 The alpha.7 recording itself, with its rear pass and eight parts, has 721 photos in 24 min 45 s.
 
 **The front end rule.** Do not shoot the fork, the front wheel or the cockpit only from straight ahead or from
@@ -958,14 +1008,14 @@ drivetrain close-ups taken from the drive side at 0.44 m kept their cameras (inv
 bars did not turn during that recording. The steering angle read from the photos stays within 1.2° from start to
 end, so the solver misplaced those photos on a still bike. The investigation's reading, still untested, is that a
 photo of a thin wheel, bars and floor gives the solver too little to tie it to the rest. Alpha.8's two cockpit
-close-ups and its fork crown close-up start beside the front wheel and come around the front in small steps for
-this reason.
+close-ups, its fork crown close-up and its head tube close-up start beside the front wheel and come around the
+front in small steps for this reason.
 
 **Why the app allows it.** In a pass the app saves a photo whenever the phone is steady and has moved 4 cm or 3°
 since the last one, at most one every 0.5 s (`RecordingSession.swift:268-271`, `:297`, `FrameSelection.swift:8-13`).
 From alpha.8 it also saves one when the phone has stayed in one place for 2 s (`RecordingSession.swift:272-273`).
-A pass has no photo limit and no timer. It ends only when you tick it (`CaptureGuide.swift:123-131`), and only the
-close-up parts tick themselves, after 5 photos (`CaptureGuide.swift:140-149`). So every loop inside the same pass
+A pass has no photo limit and no timer. It ends only when you tick it (`CaptureGuide.swift:132-140`), and only the
+close-up parts tick themselves, after 5 photos (`CaptureGuide.swift:149-158`). So every loop inside the same pass
 keeps saving, and its photos carry that pass's `segment` (`RecordingSession.swift:323-324`).
 
 **What is unproven.** The alpha.7 recording of 2026-12-16 is the first with three loops in each pass. This page
@@ -996,7 +1046,7 @@ Each ships as its own alpha (`0.1.0-alpha.3`, …), so the owner can record betw
 
 ## Decisions (owner, 2026-12-14)
 
-1. **Close-up parts:** all six above, including the new `crankset` and `front-brake`. (Eight from alpha.6, nine from alpha.8.)
+1. **Close-up parts:** all six above, including the new `crankset` and `front-brake`. (Eight from alpha.6, eleven from alpha.8.)
 2. **The *Close-up* shutter goes.** Timed close-ups replace it.
 3. **Saving pauses during the 4 s intros.**
 4. **Start with 5 photos per part, a 0.6 s hold and a 0.4 m floor**, then tune them on the next recording.

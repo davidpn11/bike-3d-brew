@@ -30,20 +30,20 @@ Words used below:
 The Bike Capture app (`apps/ios`, version `0.1.0-alpha.8` in `apps/ios/project.yml:33`) records one walk around the bike on an iPhone with LiDAR. It saves a 12
 MP photo each time the phone is steady and has moved 4 cm or 3° since the last photo, with the phone's pose and LiDAR depth
 (`apps/ios/BikeCapture/Capture/FrameSelection.swift:8-24`, `RecordingSession.swift:297`, `:315`). From alpha.4 the walk has passes and then close-up
-parts of 5 photos each. Alpha.8 has four passes, walked in full circles from the high one down to the low one, and nine parts
-(`CaptureGuide.swift:33-61`). Alpha.4 to alpha.7 had five passes, with a rear pass that alpha.8 removed, and six parts until alpha.5 and eight from alpha.6.
-The app asks for three loops in each pass, each a step closer, and counts them from the camera poses of the saved photos (`CaptureGuide.swift:27-30`,
+parts of 5 photos each. Alpha.8 has four passes, walked in full circles from the high one down to the low one, and eleven parts
+(`CaptureGuide.swift:38-70`). Alpha.4 to alpha.7 had five passes, with a rear pass that alpha.8 removed, and six parts until alpha.5 and eight from alpha.6.
+The app asks for three loops in each pass, each a step closer, and counts them from the camera poses of the saved photos (`CaptureGuide.swift:32-35`,
 `LoopCounter.swift`). From alpha.8 a loop is a full circle, and a phone that stays in one place for 2 s gets a photo whatever the other rules say, at
-most 3 in one place (`CaptureGuide.swift:223-255`).
+most 3 in one place (`CaptureGuide.swift:232-264`).
 
 - **In and out.** A bike that stands still goes in. `<name>.bikecapture.zip` comes out, with the photos, depth and confidence per photo, `poses.json`, browser
   copies and a manifest with the checklist ([Architecture](ARCHITECTURE.md#bike-capture1-ios-export-zip-or-toolsreconstruct-package)).
 - **Checks.** The device log, `imageCount` and the photo count per segment in the manifest. The scorecard adds coverage per part. From alpha.7 the review on
   the phone shows the loops per pass and marks a pass with fewer than 2 in orange (`CaptureScreen.swift:223-238`). The loop count is not written to the bundle
-  (`CaptureGuide.swift:159-166`).
+  (`CaptureGuide.swift:168-175`).
 - **Limits today.**
-  - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:60`, `:142-149`), so the two
-    drivetrain parts add 10 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
+  - Nothing in the app checks how well each part was covered. A close-up part ends itself after 5 photos (`CaptureGuide.swift:69`, `:151-158`), so the three
+    drivetrain parts, which are the rear derailleur, the crankset and from alpha.8 the cassette, add 15 photos, and the alpha.2 recording already has 10 of the chainring and 8 of the cassette from under 0.45 m.
   - The photos carry no exposure or ISO tags. The first real recording with the segmented flow is the alpha.5 test of 2026-12-15 (212 photos in 7.5 minutes,
     picker v3). Its five derailleur close-ups were taken from a median 0.73 m, at the far edge of the app's 0.4 to 0.7 m band.
   - The app does not notice when ARKit's frame jumps. In that test it moved 1.11 m and 51° between two photos 2.9 s apart, with tracking reported as normal on
@@ -210,7 +210,11 @@ outside the repo.
 | Chainring a solid disc, crank fused to it, cassette and derailleur one lump | 2c | The dense model already shows it in a grey render with no texture. Its triangles are 1.8 mm across, and a cassette cog is about 2 mm thick with 2 mm gaps. |
 | Smeared, glassy texture on those same parts | 4b, because of 2c | Photos projected onto a wrong surface land in different places and the blend averages them (inferred). Where the shape is right the lettering is sharp, as on the crank arm and the rim decals. |
 | Fork, front wheel and cockpit soft or doubled up close | 2c, then 4b | The dense model has the left bar twice, two lobes a bar's width apart, and no repaint removes that. Placing the 63 moved cameras again (2b) changed 5% of the texels and little you can see. A shared focal length of 2938 px in the texture step raised the cockpit's detail number by 14 to 19% and left the fork, hubs and drivetrain within 2%. |
-| Gap and ragged edge under the rear tyre | 3, because of 1 | The stand boxes in `crop.json` cut the floor rack that touches the tyre. |
+| Ragged undersides of both tyres | 3, because of 1 | The crop removes the floor and the stand from the contact area. On v4 the 245° to 295° rear arc averages 2.8 mm off its usual section and the 255° to 295° front arc averages 3.3 mm. |
+| Ribbons outside the front brake rotor | 3 | The closed sheets on v4 lie 85 to 119 mm from the front hub axis and 10 to 17 mm off the wheel plane. |
+| Lump on the drive-side seat stay | 2c, inferred | The v4 surface measures 14.0 mm wide 20 to 70 mm below the tyre crossing and 15.8 to 16.9 mm wide 80 to 130 mm below it. |
+| Blue streak on the rear tyre | 4b, inferred | In the v4 GLB the colour differs by up to 71 chroma levels at the rear stay crossing. |
+| Head-tube logo smeared behind the cable | 4b, inferred | The logo and the flat cables are visible in the third contact sheet. The cable shape points to stage 2c, inferred. |
 | Spokes look drawn | 3 | They are added geometry. |
 | White patches in the chainring's holes | 4d | v2.4 fixed them. |
 | A layer of wax, milky tyres | 4c and 5b | v2.3 fixed it in the texture. Part of the cause is the viewer's lighting, still open as "Neutral tone mapping in the viewer". |
@@ -358,6 +362,28 @@ What has no script yet:
 - **Stage 5.** Its numbers are the download size and the GPU memory that the repack step prints, read against the size budgets.
 - **A photo-match check.** A render from each photo's camera compared with the photo would score stages 2 to 4 together and would see surfaces, not only
   outlines. It does not exist.
+
+## The bike check
+
+After stage 4, measure the GLB and inspect 3 contact sheets through the stage 5 viewer:
+
+```sh
+bun run bikecheck -- apps/web/public/scenes/bombtrack-hook-v4/bombtrack-hook.glb --out /tmp/bike-check-v4 --hints tools/bikecheck/hints/bombtrack-hook-v4.json
+```
+
+Any published-style GLB can be the input. Wheel fitting expects an upright mesh in metres, front towards +X, drive side towards +Z. The CLI uses the installed Playwright Chromium or `PW_CHROMIUM_PATH`. It writes 2 reports and a pair of views per flagged box. When Chromium is unavailable it writes the numbers and reports that the pictures are missing. The [model-review skill](../.agents/skills/model-review/SKILL.md) gives the inspection order.
+
+| Check | Starting threshold | What to compare |
+|---|---|---|
+| Tyre and rim section | 2 mm average deviation across 10° of wheel | Compare the same 5° slices. 0° is forward and 270° is the underside. |
+| Loose mesh | 0.5 cm² | The largest group of connected shown triangles supplies the reference. Check whether detached pieces are intentional. |
+| Thin sheet | Faces within 2.5 mm, with at least 1 cm² and 10 mm span | Look at the red box. Within the rotor clearance the area threshold is 0.09 cm². Real brake and drivetrain parts can trigger this check. |
+| Tyre colour | 50 chroma levels over at least 0.4 cm² | Compare the difference between the red and green channels and between the blue and green channels against the median at the same radial depth and side of the tread. This check reads a single Basis KTX2 base-colour atlas. |
+| Tube shape | 4 mm local centre deviation, diameter change above 2 mm or 12% of width, or radial spread increase above 3 mm or 10% of width | Compare against the sections 30 to 60 mm either side. Use the larger limit for width and spread. The JSON also holds the width, radial spread and centre distance from the end-to-end chord at each 10 mm station. Smooth bends can have a large chord distance. |
+
+Without `--hints`, round patches with 5 to 32 mm radius seed automatic tube candidates. Use hints when the candidate cannot be identified or where a bag, a bottle or merging surfaces make the trace ambiguous. The v4 hint file gives 11 named sections. Each entry provides a `part`, a `radius` in metres and an ordered `points` array of 2 or more approximate centres in model-root coordinates. Intermediate points follow intentional curves. Stop short of joints and welds. A station needs visible surface across at least half of its 16 angular bins. Compare the count of measured stations as well as the measurements.
+
+The check uses geometry and texture already in the GLB. Look at the cassette, brake calipers, cable shapes and lettering in the standard views. A 3 to 5 mm triangle can hide a tooth or gap. Intended taper, oval tubes, decals and accessories can look unusual to these checks.
 
 ## How to ask for an improvement
 
