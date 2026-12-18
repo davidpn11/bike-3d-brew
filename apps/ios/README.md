@@ -126,9 +126,10 @@ text, cue and threshold.
    Tap **✓ Pass … done** or check the matching row in **Checklist**. Tap a checked row to undo it.
    About a second after recording starts the app locks exposure and white balance (autofocus stays
    continuous) and releases them on Finish or Cancel. Diagnostics show "Exposure locked".
-4. The app then walks through nine close-ups, from the rear derailleur to the rear hub, with the cockpit taken from
-   above and from the front. Each says where to start, to stand about 2 feet (60 cm) away and which way to step.
-   Hold still until the ring fills and the phone taps, then take a small step. A part ticks itself after 5 photos,
+4. The app then walks through eleven close-ups, from the rear derailleur to the cassette, with the cockpit taken
+   from above and from the front. Each says where to start, to stand about 2 feet (60 cm) away and which way to move.
+   Hold still until the ring fills and the phone taps, then take a small step. For the cassette, raise the phone a
+   little for each photo. A part ticks itself after 5 photos,
    and **Next part** moves on sooner. Closer than 0.4 m (LiDAR median at the image centre) the hint says
    "Too close for focus, step back". Recorded voice clips and the tick play by default. Use the speaker icon to
    mute them.

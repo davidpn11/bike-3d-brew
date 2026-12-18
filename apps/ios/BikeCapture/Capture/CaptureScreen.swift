@@ -256,7 +256,7 @@ struct CaptureScreen: View {
         return model.guide.loops(for: item).map { "\(photos) · \($0 == 1 ? "1 loop" : "\($0) loops")" } ?? photos
     }
 
-    /// "Close-up 2 of 9 · Crankset", or the pass title.
+    /// "Close-up 2 of 11 · Crankset", or the pass title.
     private func heading(_ item: CaptureGuide.Item) -> String {
         guard let index = CaptureGuide.closeUps.firstIndex(of: item) else { return item.title }
         return "Close-up \(index + 1) of \(CaptureGuide.closeUps.count) · \(item.title)"
