@@ -10,13 +10,16 @@ partFrontHub	Front hub. Between the pedals and the front wheel, chain side, two 
 partCockpitTop	Cockpit from above. Beside the front wheel, chain side, phone high, two feet away. Five photos, stepping right.
 partCockpitFront	Cockpit from the front. Beside the front wheel, brake side, at bar height, two feet away. Five photos, stepping left.
 partForkCrown	Fork crown. Beside the front wheel, chain side, just above the tyre, two feet away. Five photos, stepping right.
+partHeadTube	Head tube. Beside the front wheel, brake side, just below the bars, two feet away. Five photos, stepping left.
 partFrontBrake	Front brake. In front of the front wheel, brake side, two feet away. Five photos, stepping right.
 partRearBrake	Rear brake. Between the pedals and the rear wheel, brake side, two feet away. Five photos, stepping right.
-partRearHub	Last one, the rear hub. Behind the rear wheel, brake side, two feet away. Five photos, stepping right.
+partRearHub	Rear hub. Behind the rear wheel, brake side, two feet away. Five photos, stepping right.
+partCassette	Last one, the cassette. Behind the rear wheel, chain side, hub height, two feet away. Five photos along the cogs, raising the phone.
 holdStill	Stop for a photo.
 takeStep	Take a step.
 stepRight	Small step to the right.
 stepLeft	Small step to the left.
+raisePhone	Raise the phone a little.
 moveCloser	Move closer.
 moveBack	Move back.
 tooCloseForFocus	Too close for focus. Step back.

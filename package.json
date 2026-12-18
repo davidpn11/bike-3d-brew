@@ -10,6 +10,7 @@
     "dev": "vite --config apps/web/vite.config.ts",
     "rebuild": "node tools/reconstruct/cli.mjs build",
     "scorecard": "${SCORECARD_PYTHON:-python3} tools/scorecard/scorecard.py",
+    "bikecheck": "node tools/bikecheck/cli.mjs",
     "ios:install": "tools/ios/install.sh",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
     "preview": "vite preview --config apps/web/vite.config.ts",

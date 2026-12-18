@@ -105,15 +105,15 @@ export function emptyScene(model: ModelRef, name = 'Untitled bike'): BikeScene {
 
 export class SceneValidationError extends Error {}
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
-const isStr = (v: unknown): v is string => typeof v === 'string';
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+export const isStr = (v: unknown): v is string => typeof v === 'string';
 
-function fail(path: string, msg: string): never {
+export function fail(path: string, msg: string): never {
   throw new SceneValidationError(`${path}: ${msg}`);
 }
 
-function parseView(v: unknown, path: string): CameraView {
+export function parseView(v: unknown, path: string): CameraView {
   if (!isObj(v)) fail(path, 'expected object');
   if (!isVec3(v.position)) fail(`${path}.position`, 'expected [x,y,z]');
   if (!isVec3(v.target)) fail(`${path}.target`, 'expected [x,y,z]');

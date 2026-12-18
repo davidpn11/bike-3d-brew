@@ -10,7 +10,8 @@ struct CornerGuide: Equatable {
         case pass(height: Double, tilt: Double, target: CGPoint)
         /// Top-down: the phone stops for each photo on an arc around the part, from one angle to the other. Degrees on screen:
         /// 0 is the chain side, 90 behind the bike, -90 in front of it. `label` is where the distance is written.
-        case arc(from: Double, to: Double, label: CGPoint)
+        /// With `side` the arc is on the side view, where 180 is behind the bike and 270 above the part.
+        case arc(from: Double, to: Double, label: CGPoint, side: Bool)
     }
 
     let move: Move
@@ -32,7 +33,8 @@ struct CornerGuide: Equatable {
 
     /// Top-down, front wheel up, chain side right. Every arc is 100° around its part, so the five photos are 25° apart, which at
     /// 60 cm is a small step of 26 cm. Stepping right, the angle goes down. `height` is the caption's first line: a view from above
-    /// can't show how high the phone is, and three of the arcs are in front of the bike.
+    /// can't show how high the phone is, and four of the arcs are in front of the bike. The cassette's arc is on the side view and
+    /// goes up: every photo on it is in line with the cogs, the only direction that shows the gaps between them.
     private static let arcs: [String: (part: CGPoint, from: Double, to: Double, label: CGPoint, height: String)] = [
         "derailleur": (CGPoint(x: 0.53, y: 0.72), 90, -10, CGPoint(x: 0.36, y: 0.92), "Phone at hub height"),
         "crankset": (CGPoint(x: 0.53, y: 0.56), 50, -50, CGPoint(x: 0.64, y: 0.84), "Phone at hub height"),
@@ -40,9 +42,11 @@ struct CornerGuide: Equatable {
         "cockpit-top": (CGPoint(x: 0.5, y: 0.34), -40, -140, CGPoint(x: 0.75, y: 0.31), "Above, tilted down"),
         "cockpit-front": (CGPoint(x: 0.5, y: 0.34), -140, -40, CGPoint(x: 0.25, y: 0.31), "Phone at bar height"),
         "fork-crown": (CGPoint(x: 0.5, y: 0.31), -40, -140, CGPoint(x: 0.75, y: 0.28), "Just above the tyre"),
+        "head-tube": (CGPoint(x: 0.5, y: 0.36), -140, -40, CGPoint(x: 0.25, y: 0.33), "Just below the bars"),
         "front-brake": (CGPoint(x: 0.47, y: 0.29), 230, 130, CGPoint(x: 0.52, y: 0.07), "Phone at hub height"),
         "rear-brake": (CGPoint(x: 0.47, y: 0.71), 230, 130, CGPoint(x: 0.23, y: 0.45), "Phone at hub height"),
         "rear-hub": (CGPoint(x: 0.5, y: 0.71), 140, 40, CGPoint(x: 0.25, y: 0.73), "Phone at hub height"),
+        "cassette": (rearHub, 180, 280, CGPoint(x: 0.1, y: 0.92), "Look along the cogs"),
     ]
 
     static func step(_ stage: CaptureGuide.Stage) -> CornerGuide? {
@@ -61,8 +65,10 @@ struct CornerGuide: Equatable {
             case "pass-low": return CornerGuide(move: .pass(height: 0.84, tilt: -25, target: bottomBracket), caption: "Knee height, tilt up\nLens-down is fine", label: label)
             default:
                 guard let arc = arcs[item.id] else { return nil }
-                return CornerGuide(move: .arc(from: arc.from, to: arc.to, label: arc.label), parts: [arc.part],
-                                   caption: "\(arc.height)\n\(CaptureGuide.closeUpPhotos) photos, step \(item.stepsLeft ? "left" : "right")",
+                let up = item.direction == .up
+                let move = up ? "move up" : "step \(item.direction.rawValue)"
+                return CornerGuide(move: .arc(from: arc.from, to: arc.to, label: arc.label, side: up), parts: [arc.part],
+                                   caption: "\(arc.height)\n\(CaptureGuide.closeUpPhotos) photos, \(move)",
                                    label: "\(label) \(arc.height). \(CaptureGuide.closeUpMethod)")
             }
         }
@@ -145,7 +151,7 @@ struct GuideDrawing {
         switch guide.move {
         case .circle: drawCircle(&context)
         case .pass(let height, let tilt, let target): drawPass(&context, height: height, tilt: tilt, target: target)
-        case .arc(let from, let to, let label): drawArc(&context, from: from, to: to, label: label)
+        case .arc(let from, let to, let label, let side): drawArc(&context, from: from, to: to, label: label, side: side)
         }
     }
 
@@ -267,8 +273,8 @@ struct GuideDrawing {
         drawWalker(&context, path: path, steps: 8)
     }
 
-    private func drawArc(_ context: inout GraphicsContext, from: Double, to: Double, label: CGPoint) {
-        drawTopBike(&context)
+    private func drawArc(_ context: inout GraphicsContext, from: Double, to: Double, label: CGPoint, side: Bool) {
+        if side { drawSideBike(&context) } else { drawTopBike(&context) }
         guard let part = guide.parts.first else { return }
         // The part also gets a thicker stroke, so it doesn't rely on colour alone.
         stroke(circle(p(part), 0.045), &context, shading: accent, width: line * 2.4)

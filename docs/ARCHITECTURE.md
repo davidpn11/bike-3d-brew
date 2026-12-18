@@ -45,7 +45,7 @@ stay readable.
 | --------------- | ------- |
 | `manifest.json` | `{ schema, name, createdAt, device, systemVersion, app?, mode: "object"\|"area"\|"recording", model, poses, images, photos?, depth?, imageCount, checklist?: [{ id, label, done, kind?, startedAt?, checkedAt?, frames? }], source?: "photos"\|"video", backend?, detail?: "custom"\|"full"\|"raw"\|"medium"\|"reduced"\|"preview" }` (`app` is the iOS app version that wrote the bundle, e.g. `"0.1.0-alpha.0"`. `checklist` is optional and written by iOS; from app 0.1.0-alpha.3 each item has `kind: "pass"\|"closeUp"`, and `startedAt`, `checkedAt` (seconds since the recording started, the clock of poses `time`) and `frames`: in alpha.3 set on ticked items, `frames` being the frames the tick claimed; from alpha.4 `startedAt` is when the segment first started, `checkedAt` its tick (omitted when unticked) and `frames` the frames saved in it. `tools/reconstruct` adds `source` and `backend`. A Mac rebuild uses `backend: "object-capture-mac"` and records the reconstruction level in `detail`.) |
 | `model.usdz`    | reconstruction, meters, +Y up (`tools/reconstruct` writes `model.glb`, or `.usdz` / `.ply`). **Absent in `mode: "recording"`** (`manifest.model: null`): the Mac rebuild makes it |
-| `poses.json`    | `{ schema: "bike-poses/1", samples: [{ sample, file, transform[16], camera?, time?, depth?, tracking?, highRes?, segment?, closeUp? }] }` (column-major camera→model; `camera: { model, width, height, fx, fy, cx, cy }` in pixels from COLMAP; `width`/`height`/`fx`/`fy` set each photo's field of view in close-up ranking, invalid values are ignored). `mode: "recording"` writes ARKit's camera→world transform (meters, +Y up = gravity, camera looks down −Z), `camera` from `ARCamera.intrinsics` at the image resolution, `time` (seconds since the recording started), `depth: { file, confidence, width, height }` and `tracking: "normal"\|"limited"`; `highRes?: true` marks a frame saved from `ARSession.captureHighResolutionFrame` (larger image, its own `camera`): every frame from app 0.1.0-alpha.2, only close-ups before; omitted when the stream frame was saved instead. A recording frame has `segment`, a checklist id, and `closeUp: true` when that item is a close-up. The ids are not a fixed list. App 0.1.0-alpha.8 writes `orbit-top`, `orbit-saddle`, `orbit-hub` and `pass-low` for its four passes and `derailleur`, `crankset`, `front-hub`, `cockpit-top`, `cockpit-front`, `fork-crown`, `front-brake`, `rear-brake` and `rear-hub` for its nine close-ups, and older bundles carry others, such as `pass-rear`, `cockpit` and `dropouts`. Nothing in `apps/web` or `tools/` reads an id by name. From app 0.1.0-alpha.4 it is the segment the frame was saved in (also in the checkpoint journal). In alpha.3 it was the id whose tick claimed the frame (a tick claimed the frames saved since the earlier ticks), omitted on frames no tick claimed |
+| `poses.json`    | `{ schema: "bike-poses/1", samples: [{ sample, file, transform[16], camera?, time?, depth?, tracking?, highRes?, segment?, closeUp? }] }` (column-major camera→model; `camera: { model, width, height, fx, fy, cx, cy }` in pixels from COLMAP; `width`/`height`/`fx`/`fy` set each photo's field of view in close-up ranking, invalid values are ignored). `mode: "recording"` writes ARKit's camera→world transform (meters, +Y up = gravity, camera looks down −Z), `camera` from `ARCamera.intrinsics` at the image resolution, `time` (seconds since the recording started), `depth: { file, confidence, width, height }` and `tracking: "normal"\|"limited"`; `highRes?: true` marks a frame saved from `ARSession.captureHighResolutionFrame` (larger image, its own `camera`): every frame from app 0.1.0-alpha.2, only close-ups before; omitted when the stream frame was saved instead. A recording frame has `segment`, a checklist id, and `closeUp: true` when that item is a close-up. The ids are not a fixed list. App 0.1.0-alpha.8 writes `orbit-top`, `orbit-saddle`, `orbit-hub` and `pass-low` for its four passes and `derailleur`, `crankset`, `front-hub`, `cockpit-top`, `cockpit-front`, `fork-crown`, `head-tube`, `front-brake`, `rear-brake`, `rear-hub` and `cassette` for its eleven close-ups, and older bundles carry others, such as `pass-rear`, `cockpit` and `dropouts`. Nothing in `apps/web` or `tools/` reads an id by name. From app 0.1.0-alpha.4 it is the segment the frame was saved in (also in the checkpoint journal). In alpha.3 it was the id whose tick claimed the frame (a tick claimed the frames saved since the earlier ticks), omitted on frames no tick claimed |
 | `images/`       | Object Capture HEIC photos (reconstruction input); `tools/reconstruct`: the JPEG frames; `mode: "recording"`: `frame_00001.jpg`… JPEGs in sensor orientation (landscape), quality ≈ 0.9, in capture order. From app 0.1.0-alpha.2 each is a full-resolution still from `ARSession.captureHighResolutionFrame` (4032×3024 in the first alpha.2 recording), and the stream frame is saved only when the still fails; before alpha.2, frames straight from the ARKit camera stream (4K when the device supports it, else 1920×1440) |
 | `depth/`        | `mode: "recording"` only, listed as `manifest.depth`: per frame `frame_00001.depth` (LiDAR `sceneDepth`, little-endian **Float32 meters**, row-major, `width`×`height` from the pose sample, typically 256×192) and `frame_00001.conf` (UInt8 per pixel, ARKit confidence 0 low, 1 medium, 2 high). Same stem as the image |
 | `photos/`       | optional: JPEG copies of `images/`, same file stems, ≤ 2048 px long edge, EXIF orientation baked into the pixels (orientation 1). Listed as `manifest.photos` |
@@ -192,6 +192,71 @@ update and so one step of the scene's undo history (`SceneStore`: every edit pus
 scene, edits with the same merge key less than a second apart share a step, `replace` is not a
 step and a new scene id clears the history; Ctrl/Cmd+Z in Edit mode). Generate tilted test bundles with
 `node tools/fixtures/make-bike-capture.mjs --rotate 70,25,-40` (ASCII USD mesh in `model.usdz`).
+
+### `bike-review/1` (review marks, `*.review.json`)
+
+A review holds the spots the owner marked on a model and what is wrong at each one, for the agent that
+rebuilds the model. See `apps/web/src/scene/review.ts`. In Review mode a tap on the model makes a mark
+the way Edit mode pins a comment, and the panel copies the review as JSON or downloads it. A review is its
+own document. Marks are never written into `bike-scene/1`, the scene export or a share package, the
+customer link does not load them, and the stage shows them only in Review mode.
+
+```json
+{
+  "schema": "bike-review/1",
+  "scene": {
+    "id": "bombtrack-hook-v4",
+    "name": "Bombtrack Hook v4 (alpha.7 recording)",
+    "model": "bombtrack-hook.glb",
+    "triangles": 300767,
+    "page": "https://davidpn11.github.io/bike-3d-brew/app/?scene=scenes/bombtrack-hook-v4/scene.bike.json"
+  },
+  "createdAt": "2026-12-17T18:40:51.785Z",
+  "marks": [
+    {
+      "id": "mark-mxrwn8y7vvihdu",
+      "position": [0.556, 0.353, -0.0331],
+      "normal": [0.0763, 0.0868, 0.9933],
+      "view": { "position": [1.2, 0.8, 0.58], "target": [0.42, 0.56, 0] },
+      "text": "Thin ribbons stick out next to the front brake rotor"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `scene.id`, `scene.name` | The scene the marks were made on. `id` is required. |
+| `scene.model` | The scene's `model.url`. |
+| `scene.triangles` | Triangles of the model the viewer had loaded. A model rebuilt under the same scene id shows as another count. Optional. |
+| `scene.page` | The address of the page the marks were made on, which tells the live site from a PR preview or a local build. Optional. |
+| `createdAt` | When this JSON was written. |
+| `marks[].id` | Unique within the review. |
+| `marks[].position` | The tapped point on the surface, in model-root space (see the model transform above), in metres. |
+| `marks[].normal` | The surface normal at the hit, in model-root space. Left out when the hit has none, as on a point cloud. |
+| `marks[].view` | The camera the owner had when tapping, `{ position, target }` in model-root space like a hotspot view. |
+| `marks[].text` | What the owner wrote. |
+
+The viewer rounds positions, normals and views to 0.1 mm. A review of three marks on the Hook v4 is 899 characters when copied.
+
+`parseReview` validates every review the viewer reads, from a file or from browser storage. It rejects another
+`schema`, a missing `scene.id`, `marks` that is not an array, a mark without an `id`, a `position` or a `view`, and
+two marks with one id. A missing name becomes the id, a missing model or text becomes empty, and a missing time
+becomes the epoch.
+
+The browser keeps one review per scene in `localStorage` under `bike-review:<scene id>`, written on every change and
+read through the same parser. When the browser cannot store it, the viewer says so and the two exports still work.
+
+Open… and a file drop take a `.json` whose `schema` is `bike-review/1`. Its marks join the ones already there, a mark
+with a known id is replaced, Review mode opens, and selecting a mark flies to its `view`. Marks from another scene id
+load with a warning that they may sit on the wrong spot. Loaded on the Hook v3.1, which is another recording, two of
+three marks made on v4 float beside the bike.
+
+`tools/review-shots.mjs` is how an agent reads a review. `node tools/review-shots.mjs --scene scenes/<id>/scene.bike.json
+--review <file> --out <dir>` opens the scene in headless Chromium, loads the review through the viewer, and writes
+`mark-<n>.png` for each mark from its saved view plus `marks.txt` with number, id, position, image and text. It warns
+when the review was made on another scene id or on a model with another triangle count. Without `--app <url>` it builds
+this checkout and serves `dist/`, as the E2E suite does.
 
 ### `bike-share/1` (share package, `*.bikeshare.zip`) and the customer link
 

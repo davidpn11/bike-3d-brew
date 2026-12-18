@@ -22,12 +22,33 @@ import {
 import { KIOSK_DEFAULTS } from '../scene/kiosk';
 import { type RankTarget, type RankedPhoto, rankPhotos } from '../scene/photos';
 import {
+  type BikeReview,
+  REVIEW_COPY_BLOCKED,
+  REVIEW_HINT,
+  REVIEW_LOAD_HINT,
+  REVIEW_MODE_TOAST,
+  REVIEW_NOT_SAVED,
+  type ReviewMark,
+  isReviewJson,
+  loadMarks,
+  markPins,
+  mergeMarks,
+  newMark,
+  parseReview,
+  reviewCopiedMessage,
+  reviewFileName,
+  reviewLoadedMessage,
+  reviewOf,
+  saveReview,
+} from '../scene/review';
+import {
   ANNOTATION_KINDS,
   type Annotation,
   type AnnotationKind,
   BACKGROUND_MODES,
   type BackgroundMode,
   type BikeScene,
+  type CameraView,
   type Hotspot,
   type ModelRef,
   type SpecRow,
@@ -38,7 +59,7 @@ import {
 } from '../scene/schema';
 import { cleanSpecs, specsForEdit } from '../scene/specs';
 import { type Published, type SharePackageInput, type ViewParams, loadPublishedScene, publishedPhotoUrls, readViewParams, shareOption, withSceneParam } from '../scene/share';
-import type { SceneStore } from '../scene/store';
+import type { KeyValueStorage, SceneStore } from '../scene/store';
 import { requestPersistence } from '../storage/backends';
 import { sourceToModelRoot } from '../viewer/captureSpace';
 import { centerOnGround, loadModel, loadWarnings } from '../viewer/loaders';
@@ -53,13 +74,15 @@ import { PresentView } from './present';
 import { dragReorder } from './reorder';
 import { ShareDialog } from './share';
 
-export type Mode = 'view' | 'edit' | 'present';
+export type Mode = 'view' | 'edit' | 'present' | 'review';
 
 interface Draft {
-  /** Set when editing an existing comment. */
+  /** Set when editing an existing comment or review mark. */
   id?: string;
   position: Vec3;
   normal?: Vec3;
+  /** The camera at the tap: a review mark keeps it. */
+  view?: CameraView;
 }
 
 const KIND_LABEL: Record<AnnotationKind, string> = { feature: 'Feature', spec: 'Spec', upgrade: 'Upgrade', note: 'Note' };
@@ -76,6 +99,10 @@ export class App {
   activeHotspot: string | null = null;
   activeAnnotation: string | null = null;
   presentStep = 0;
+  /** Review marks of the open scene (`bike-review/1`): never part of the scene, its export or a share link. */
+  marks: ReviewMark[] = [];
+  private marksScene = '';
+  activeMark: string | null = null;
   private draft: Draft | null = null;
   private draftPin: HTMLDivElement;
   private toastEl: HTMLDivElement;
@@ -116,8 +143,10 @@ export class App {
     private baseUrl: string,
     /** Null when the browser offers no usable storage; captures then need re-dropping after a reload. */
     private cache: Promise<CaptureCache | null> = Promise.resolve(null),
+    /** Where review marks are kept; null when the browser offers no local storage. */
+    private storage: KeyValueStorage | null = null,
   ) {
-    this.pins = new PinLayer(viewer, els.stage, (id) => this.focusAnnotation(id));
+    this.pins = new PinLayer(viewer, els.stage, (id) => void (this.mode === 'review' ? this.focusMark(id) : this.focusAnnotation(id)));
     this.modelTools = new ModelTools(store, viewer, (m, tone, ms) => this.toast(m, tone, ms));
     viewer.cropEditor.onCommit = (box) => this.modelTools.commitCrop(box);
     this.draftPin = h('div', { class: 'pin draft', hidden: true }, '+');
@@ -148,6 +177,13 @@ export class App {
 
   /** Loads the scene's model (if changed) and syncs everything to the store. */
   async open(scene: BikeScene, opts: { frame?: boolean } = {}): Promise<void> {
+    // Marks, and a note being written, belong to one scene. The same scene again keeps them: they may exist only in memory.
+    if (scene.id !== this.marksScene) {
+      this.marksScene = scene.id;
+      this.marks = loadMarks(this.storage, scene.id);
+      this.activeMark = null;
+      this.draft = null;
+    }
     this.store.replace(scene);
     await this.syncModel(scene.model);
     this.openNote = '';
@@ -223,6 +259,7 @@ export class App {
     if (mode === 'present') this.goToStep(0);
     else this.present.hide();
     if (mode === 'edit') this.toast('Edit mode: tap the bike to pin a comment.', 'info');
+    if (mode === 'review') this.toast(REVIEW_MODE_TOAST, 'info');
     this.render();
   }
 
@@ -230,14 +267,16 @@ export class App {
     const scene = this.store.scene;
     // Undo can remove the focused area or the comment being edited (its Save would write nowhere); a changed one re-renders from the scene.
     if (this.activeHotspot && !scene.hotspots.some((x) => x.id === this.activeHotspot)) this.activeHotspot = null;
-    if (this.draft?.id && !scene.annotations.some((a) => a.id === this.draft!.id)) this.draft = null;
+    const review = this.mode === 'review';
+    if (this.draft?.id && !(review ? this.marks : scene.annotations).some((a) => a.id === this.draft!.id)) this.draft = null;
     this.viewer.applyTransform(scene.model);
     this.viewer.setBackground(scene.background);
     this.viewer.setCrop(scene.crop);
     this.viewer.cropEditor.setVisible(this.mode === 'edit' && scene.model.format !== 'demo');
-    this.pins.setAnnotations(scene.annotations);
-    this.pins.filter(this.activeHotspot ? this.store.annotationsFor(this.activeHotspot).map((a) => a.id) : null);
-    this.pins.setActive(this.activeAnnotation);
+    // Review mode shows the marks and nothing else; every other mode shows the sales comments and no mark.
+    this.pins.setAnnotations(review ? markPins(this.marks) : scene.annotations);
+    this.pins.filter(!review && this.activeHotspot ? this.store.annotationsFor(this.activeHotspot).map((a) => a.id) : null);
+    this.pins.setActive(review ? this.activeMark : this.activeAnnotation);
     this.renderTopbar(scene);
     this.renderPanel(scene);
     if (this.mode === 'present') this.renderPresent(scene);
@@ -305,7 +344,7 @@ export class App {
     const modes = h(
       'div',
       { class: 'segmented', role: 'group', 'aria-label': 'Mode' },
-      ...(['view', 'edit', 'present'] as Mode[]).map((m) =>
+      ...(['view', 'edit', 'present', 'review'] as Mode[]).map((m) =>
         h('button', { type: 'button', class: m === this.mode ? 'on' : '', onclick: () => this.setMode(m) }, m[0].toUpperCase() + m.slice(1)),
       ),
     );
@@ -488,6 +527,7 @@ export class App {
   // ---------------------------------------------------------------- side panel
 
   private renderPanel(scene: BikeScene): void {
+    if (this.mode === 'review') return this.els.panel.replaceChildren(this.reviewPanel());
     const editing = this.mode === 'edit';
     const sections: HTMLElement[] = [];
 
@@ -867,6 +907,139 @@ export class App {
     this.store.removeAnnotation(a.id);
   }
 
+  // ---------------------------------------------------------------- review marks
+
+  /** The panel in Review mode: the marks on this model, the editor of the one being written, and the two exports. */
+  private reviewPanel(): HTMLElement {
+    const none = !this.marks.length;
+    const cards = this.marks.map((m, i) =>
+      h(
+        'li',
+        { class: `comment${m.id === this.activeMark ? ' on' : ''}`, dataset: { id: m.id }, onclick: () => void this.focusMark(m.id) },
+        h('span', { class: 'num' }, String(i + 1)),
+        h(
+          'div',
+          { class: 'body' },
+          h('p', {}, m.text),
+          h(
+            'span',
+            { class: 'row-actions' },
+            h('button', { type: 'button', onclick: (e: Event) => (e.stopPropagation(), this.editMark(m)) }, 'Edit'),
+            h('button', { type: 'button', class: 'danger', onclick: (e: Event) => (e.stopPropagation(), this.deleteMark(m)) }, 'Delete'),
+          ),
+        ),
+      ),
+    );
+    return h(
+      'section',
+      { class: 'review' },
+      h('h2', {}, 'Review marks'),
+      // The editor takes the hint's place, so on a phone it fits the bottom sheet without scrolling.
+      this.draft ? this.markEditor(this.draft) : h('p', { class: 'hint' }, REVIEW_HINT),
+      none ? h('p', { class: 'empty' }, 'No marks on this model yet.') : h('ol', { class: 'comments' }, ...cards),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { type: 'button', class: 'primary', disabled: none, onclick: () => void this.copyReview() }, 'Copy JSON'),
+        h('button', { type: 'button', disabled: none, onclick: () => download(reviewFileName(this.store.scene.name), JSON.stringify(this.review(), null, 2)) }, 'Download'),
+      ),
+      h('p', { class: 'hint' }, REVIEW_LOAD_HINT),
+    );
+  }
+
+  private markEditor(draft: Draft): HTMLElement {
+    const existing = this.marks.find((m) => m.id === draft.id);
+    const text = h('textarea', { name: 'text', rows: 2, required: true, placeholder: 'e.g. Thin ribbons stick out next to the rotor' });
+    text.value = existing?.text ?? '';
+    const form = h(
+      'form',
+      {
+        class: 'editor',
+        onsubmit: (e: Event) => {
+          e.preventDefault();
+          const value = text.value.trim();
+          if (!value) return text.focus();
+          const mark = existing ? { ...existing, text: value } : newMark(draft, draft.view ?? this.viewer.getView(), value);
+          this.draft = null;
+          this.activeMark = mark.id;
+          this.setMarks(mergeMarks(this.marks, [mark]));
+          this.panelCard(mark.id)?.scrollIntoView({ block: 'nearest' });
+        },
+      },
+      h('label', {}, 'What is wrong here?', text),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { type: 'submit', class: 'primary' }, 'Save'),
+        h(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              this.draft = null;
+              this.render();
+            },
+          },
+          'Cancel',
+        ),
+      ),
+    );
+    queueMicrotask(() => text.focus());
+    return form;
+  }
+
+  /** Selects a mark and flies to the view the owner had when marking it. */
+  async focusMark(id: string): Promise<void> {
+    const mark = this.marks.find((m) => m.id === id);
+    if (!mark) return;
+    this.activeMark = id;
+    this.render();
+    this.panelCard(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    await this.viewer.flyTo(mark.view);
+  }
+
+  private editMark(m: ReviewMark): void {
+    this.draft = { id: m.id, position: m.position, normal: m.normal };
+    this.render();
+  }
+
+  private deleteMark(m: ReviewMark): void {
+    if (!confirm('Delete this mark?')) return;
+    if (this.activeMark === m.id) this.activeMark = null;
+    this.setMarks(this.marks.filter((x) => x.id !== m.id));
+  }
+
+  private review(): BikeReview {
+    return reviewOf(this.store.scene, this.marks, { triangles: this.viewer.modelTriangles, page: location.href });
+  }
+
+  private setMarks(marks: ReviewMark[]): void {
+    this.marks = marks;
+    if (!saveReview(this.storage, this.review())) this.toast(REVIEW_NOT_SAVED, 'error', 8000);
+    this.render();
+  }
+
+  private async copyReview(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(this.review()));
+      this.toast(reviewCopiedMessage(this.marks.length), 'info');
+    } catch {
+      this.toast(REVIEW_COPY_BLOCKED, 'error', 6000);
+    }
+  }
+
+  /** A dropped or picked `bike-review/1` file: its marks join the ones here and Review mode shows them. */
+  private openReview(json: unknown): void {
+    try {
+      const review = parseReview(json);
+      this.setMode('review');
+      this.setMarks(mergeMarks(this.marks, review.marks));
+      this.toast(reviewLoadedMessage(review, this.store.scene.id), 'info', 6000);
+    } catch (err) {
+      this.toast(`Not a review file: ${err instanceof Error ? err.message : String(err)}`, 'error', 0);
+    }
+  }
+
   // ---------------------------------------------------------------- input
 
   private bindStage(): void {
@@ -888,10 +1061,10 @@ export class App {
         return;
       }
       this.lastTap = tap;
-      if (this.mode !== 'edit') return;
+      if (this.mode !== 'edit' && this.mode !== 'review') return;
       const hit = this.viewer.pick(e.clientX, e.clientY);
       if (!hit) return;
-      this.draft = { position: hit.position, normal: hit.normal };
+      this.draft = { position: hit.position, normal: hit.normal, view: this.viewer.getView() };
       this.render();
     });
 
@@ -943,7 +1116,9 @@ export class App {
     }
     if (file.name.toLowerCase().endsWith('.json')) {
       try {
-        const scene = parseScene(JSON.parse(await file.text()));
+        const json: unknown = JSON.parse(await file.text());
+        if (isReviewJson(json)) return this.openReview(json);
+        const scene = parseScene(json);
         await this.open(scene);
         this.toast(`Opened “${scene.name}”.`, 'info');
       } catch (err) {
