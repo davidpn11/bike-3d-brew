@@ -193,6 +193,71 @@ scene, edits with the same merge key less than a second apart share a step, `rep
 step and a new scene id clears the history; Ctrl/Cmd+Z in Edit mode). Generate tilted test bundles with
 `node tools/fixtures/make-bike-capture.mjs --rotate 70,25,-40` (ASCII USD mesh in `model.usdz`).
 
+### `bike-review/1` (review marks, `*.review.json`)
+
+A review holds the spots the owner marked on a model and what is wrong at each one, for the agent that
+rebuilds the model. See `apps/web/src/scene/review.ts`. In Review mode a tap on the model makes a mark
+the way Edit mode pins a comment, and the panel copies the review as JSON or downloads it. A review is its
+own document. Marks are never written into `bike-scene/1`, the scene export or a share package, the
+customer link does not load them, and the stage shows them only in Review mode.
+
+```json
+{
+  "schema": "bike-review/1",
+  "scene": {
+    "id": "bombtrack-hook-v4",
+    "name": "Bombtrack Hook v4 (alpha.7 recording)",
+    "model": "bombtrack-hook.glb",
+    "triangles": 300767,
+    "page": "https://davidpn11.github.io/bike-3d-brew/app/?scene=scenes/bombtrack-hook-v4/scene.bike.json"
+  },
+  "createdAt": "2026-12-17T18:40:51.785Z",
+  "marks": [
+    {
+      "id": "mark-mxrwn8y7vvihdu",
+      "position": [0.556, 0.353, -0.0331],
+      "normal": [0.0763, 0.0868, 0.9933],
+      "view": { "position": [1.2, 0.8, 0.58], "target": [0.42, 0.56, 0] },
+      "text": "Thin ribbons stick out next to the front brake rotor"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `scene.id`, `scene.name` | The scene the marks were made on. `id` is required. |
+| `scene.model` | The scene's `model.url`. |
+| `scene.triangles` | Triangles of the model the viewer had loaded. A model rebuilt under the same scene id shows as another count. Optional. |
+| `scene.page` | The address of the page the marks were made on, which tells the live site from a PR preview or a local build. Optional. |
+| `createdAt` | When this JSON was written. |
+| `marks[].id` | Unique within the review. |
+| `marks[].position` | The tapped point on the surface, in model-root space (see the model transform above), in metres. |
+| `marks[].normal` | The surface normal at the hit, in model-root space. Left out when the hit has none, as on a point cloud. |
+| `marks[].view` | The camera the owner had when tapping, `{ position, target }` in model-root space like a hotspot view. |
+| `marks[].text` | What the owner wrote. |
+
+The viewer rounds positions, normals and views to 0.1 mm. A review of three marks on the Hook v4 is 899 characters when copied.
+
+`parseReview` validates every review the viewer reads, from a file or from browser storage. It rejects another
+`schema`, a missing `scene.id`, `marks` that is not an array, a mark without an `id`, a `position` or a `view`, and
+two marks with one id. A missing name becomes the id, a missing model or text becomes empty, and a missing time
+becomes the epoch.
+
+The browser keeps one review per scene in `localStorage` under `bike-review:<scene id>`, written on every change and
+read through the same parser. When the browser cannot store it, the viewer says so and the two exports still work.
+
+Open… and a file drop take a `.json` whose `schema` is `bike-review/1`. Its marks join the ones already there, a mark
+with a known id is replaced, Review mode opens, and selecting a mark flies to its `view`. Marks from another scene id
+load with a warning that they may sit on the wrong spot. Loaded on the Hook v3.1, which is another recording, two of
+three marks made on v4 float beside the bike.
+
+`tools/review-shots.mjs` is how an agent reads a review. `node tools/review-shots.mjs --scene scenes/<id>/scene.bike.json
+--review <file> --out <dir>` opens the scene in headless Chromium, loads the review through the viewer, and writes
+`mark-<n>.png` for each mark from its saved view plus `marks.txt` with number, id, position, image and text. It warns
+when the review was made on another scene id or on a model with another triangle count. Without `--app <url>` it builds
+this checkout and serves `dist/`, as the E2E suite does.
+
 ### `bike-share/1` (share package, `*.bikeshare.zip`) and the customer link
 
 Share → "Export share package" turns a local capture into a self-contained zip

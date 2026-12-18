@@ -392,3 +392,24 @@ The check uses geometry and texture already in the GLB. Look at the cassette, br
 3. One stage changes. Later stages rerun unchanged on its new output.
 4. The scorecard runs before and after, and the reply compares that stage's rows with the baseline.
 5. The result ships as a new Bike picker version next to the old ones, so you can compare them on the site.
+
+### Point at the spot with review marks
+
+Review marks replace a screenshot with a red box drawn on it. You mark the spot on the model itself, and the agent gets the spot's position, your camera
+and your words. The owner's half is steps 1 to 3 and the agent's half is steps 4 to 6:
+
+1. Open the model on the site and choose **Review** in the top bar, next to View, Edit and Present. It works on a phone and on a laptop.
+2. Turn and zoom until the fault fills the view, tap it, write what is wrong and choose **Save**. A red ring with a number marks the spot and the panel
+   lists the text. **Edit** changes the text and **Delete** removes the mark.
+3. When every fault is marked, choose **Copy JSON** and paste it into the chat, or choose **Download** and send the file. The marks stay in that browser,
+   so a reload keeps them, and they never show to a customer.
+4. The agent saves the JSON as a file and runs `node tools/review-shots.mjs --scene scenes/<id>/scene.bike.json --review <file> --out <dir>`. It writes
+   one picture per mark from the view you had, and `marks.txt` with each mark's number, text and position on the model. The agent reads the pictures.
+5. The agent names the stage for each mark, and steps 2 to 5 of the list above apply to it.
+6. To see the marks in the viewer, the agent or the owner opens the same file with **Open…** or drops it on the bike, and selects a mark in the list
+   to fly to its view.
+
+The format is `bike-review/1` in [Architecture](ARCHITECTURE.md#bike-review1-review-marks-reviewjson). It names the scene and the model's triangle count, so
+the agent can tell which version was marked. It works the same for any bike, because a mark only holds a point on the model and a camera. Marks from one
+recording do not line up on another recording of the same bike. Whether they line up on a rebuild of the same recording is not tested, because no such
+pair of versions has marks yet.
