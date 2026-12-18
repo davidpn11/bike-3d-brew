@@ -63,10 +63,13 @@ Keep the bike still while you walk around it. Shade or overcast light, the bike 
 3. The app saves up to two photos per second, each with the LiDAR depth and camera pose of that moment.
    If it loses tracking, saving pauses until tracking returns. Read the reason on screen. The app
    plays recorded instructions and feedback by default. Tap the speaker icon to mute or unmute.
-4. Tap **Close-up** for an extra shot of the fork crown, dropouts, rear derailleur, or cockpit (the fork
-   needs one). Check off each part yourself. The shutter saves a photo even while you move. If the phone is
-   closer than 0.4 m it says "Too close for focus, step back" and saves nothing; step back, or tap again
-   within 5 seconds to keep the shot anyway.
+4. After the fourth pass the app guides eleven close-ups (from 0.1.0-alpha.8). They are the rear derailleur, the
+   crankset, the front hub, the cockpit from above, the cockpit from the front, the fork crown, the head tube, the
+   front brake, the rear brake, the rear hub and the cassette. Each says where to start, to stand about 2 feet
+   (60 cm) away and which way to move. Hold still until the ring fills and the phone taps, then take a small step
+   to the right. The cockpit from the front and the head tube step left, and for the cassette you raise the phone a
+   little for each photo, up and over the rear wheel. A part ticks itself after 5 photos, and **Next part** moves on
+   sooner. Closer than 0.4 m the app says "Too close for focus, step back".
 5. Tap **Finish** to save the recording. The app asks for confirmation below 20 frames. **Cancel**
    also keeps any frames already saved. The bike detail screen shows **Rebuild on the Mac**.
 

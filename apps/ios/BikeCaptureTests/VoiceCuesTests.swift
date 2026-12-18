@@ -45,15 +45,16 @@ final class VoiceCuesTests: XCTestCase {
         XCTAssertEqual(clips.count, CaptureGuide.segments.count)
         XCTAssertEqual(Set(clips).count, clips.count)
         XCTAssertEqual(CaptureGuide.passes.map(VoiceCues.Clip.step), [.passTop, .passSaddle, .passHub, .passLow], "pass one is the high pass")
-        XCTAssertEqual(CaptureGuide.closeUps.count, 9)
+        XCTAssertEqual(CaptureGuide.closeUps.count, 11)
         XCTAssertNil(VoiceCues.Clip.step(nil))
     }
 
     func testACloseUpsMoveHasItsClipAndIsAHint() {
         XCTAssertEqual(CaptureGuide.closeUps.map(VoiceCues.Clip.move),
-                       [.stepRight, .stepRight, .stepRight, .stepRight, .stepLeft, .stepRight, .stepRight, .stepRight, .stepRight])
+                       [.stepRight, .stepRight, .stepRight, .stepRight, .stepLeft, .stepRight, .stepLeft, .stepRight, .stepRight, .stepRight, .raisePhone])
         let cues = VoiceCues()
         XCTAssertFalse(cues.canPlay(.stepRight, at: 0, current: .partDerailleur), "the move waits for the part's clip")
+        XCTAssertFalse(cues.canPlay(.raisePhone, at: 0, current: .partCassette))
         XCTAssertTrue(cues.canPlay(.partDone, at: 0, current: .stepLeft))
         XCTAssertTrue(cues.canPlay(.loopTwo, at: 0, current: .takeStep), "\"Take a step\" can't swallow a loop")
     }
@@ -81,24 +82,26 @@ final class VoiceCuesTests: XCTestCase {
             XCTAssertEqual(guide.caption.split(separator: "\n").count, 2, item.id)
             XCTAssertTrue(guide.label.hasPrefix(item.title), item.id)
             XCTAssertNotNil(VoiceCues.Clip.step(item), item.id)
-            guard case .arc(let from, let to, _) = guide.move else {
+            guard case .arc(let from, let to, _, let side) = guide.move else {
                 XCTAssertTrue(CaptureGuide.passes.contains(item) && guide.parts.isEmpty, item.id)
                 continue
             }
             XCTAssertTrue(CaptureGuide.closeUps.contains(item), item.id)
             XCTAssertEqual(guide.parts.count, 1, "close-ups highlight their part: \(item.id)")
             XCTAssertEqual(abs(to - from), 100, "five photos 25° apart: \(item.id)")
-            XCTAssertEqual(to > from, item.stepsLeft, "stepping right, the angle on screen goes down: \(item.id)")
+            XCTAssertEqual(to > from, item.direction != .right, "stepping right, the angle on screen goes down: \(item.id)")
+            XCTAssertEqual(side, item.direction == .up, "only an arc that goes up is drawn on the side view: \(item.id)")
             let lines = guide.caption.components(separatedBy: "\n")
             heights[item.id] = lines[0]
-            XCTAssertEqual(lines[1], "5 photos, step \(item.stepsLeft ? "left" : "right")", item.id)
+            XCTAssertEqual(lines[1], side ? "5 photos, move up" : "5 photos, step \(item.direction.rawValue)", item.id)
             XCTAssertTrue(guide.label.contains("\(lines[0]). ") && guide.label.hasSuffix(CaptureGuide.closeUpMethod), "VoiceOver hears the height too: \(item.id)")
         }
-        // The drawing is from above, so only the caption tells the two looks at the cockpit and the fork crown apart.
+        // The drawing is from above, so only the caption tells the two looks at the cockpit, the fork crown and the head tube apart.
         XCTAssertEqual(heights, [
             "derailleur": "Phone at hub height", "crankset": "Phone at hub height", "front-hub": "Phone at hub height",
             "cockpit-top": "Above, tilted down", "cockpit-front": "Phone at bar height", "fork-crown": "Just above the tyre",
-            "front-brake": "Phone at hub height", "rear-brake": "Phone at hub height", "rear-hub": "Phone at hub height",
+            "head-tube": "Just below the bars", "front-brake": "Phone at hub height", "rear-brake": "Phone at hub height",
+            "rear-hub": "Phone at hub height", "cassette": "Look along the cogs",
         ])
         XCTAssertEqual(CornerGuide.step(.setup)?.move, .circle)
         XCTAssertNil(CornerGuide.step(.review))
@@ -108,7 +111,7 @@ final class VoiceCuesTests: XCTestCase {
 
     @MainActor
     func testEveryGuideDraws() throws {
-        XCTAssertEqual(guides.count, 14)
+        XCTAssertEqual(guides.count, 16)
         for guide in guides {
             let renderer = ImageRenderer(content: CornerGuideView(guide: guide))
             let image = try XCTUnwrap(renderer.uiImage, guide.caption)
