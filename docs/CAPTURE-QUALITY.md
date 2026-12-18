@@ -713,6 +713,180 @@ strength counts every edge, a wrong one too.
 - The crop, the wheel fit and the roll check were made by hand for this recording. The scripts ran once on the
   Mac, outside the repo, like v7 to v11. No photo left the Mac.
 
+## Web model v13: v4 repaired stage by stage (published)
+
+The same recording and the same rebuild as v12, repaired where the owner marked v4 on 2026-12-17. He liked v4's
+colour, and he marked six things: the cassette is one lump and he wants to count the cogs, the tyre undersides look
+exploded, ribbons hang beside the front rotor, a blob sits at the front hub, a seat stay has a lump and the rear
+tyre has frame blue on it, and the head tube logo is smeared behind a cable. Each repair went into the stage that
+makes the defect, and each stage was compared with v4 on its own before the stages were put together. v13 is picker
+**v4.1 (alpha.7 recording, repaired)**. v4 stays as it was.
+
+**What changed, by stage:**
+- **Stage 2c, shape.** Four part rebuilds and five other approaches were tried on the rear and front of the bike
+  (listed under "tried and not kept"). One is kept.
+  - The rear box (cassette, derailleur, rear rotor and caliper) comes from a part rebuild, `rear2`. It used 181
+    photos: the 110 that a first part rebuild placed right, 25 of them from the 132 that v4 left out, and 71 farther
+    ones. It has 79,343 triangles with a 2.20 mm median edge, and its cameras sit a median 0.7 mm from v4's. Its
+    76,663 triangles inside a 0.23 x 0.32 x 0.18 m box replace v4's 87,138 there.
+  - The cassette is still the scanned one, now from `rear2`. A built cassette with countable plates was made and
+    checked in the textured viewer, and it looked worse than the scan from the normal viewing distance (see "tried
+    and not kept").
+  - The front hub stays as v4's. Its part rebuild, `front1`, moved the overlap from 0.7947 to 0.7941.
+  - New: the merged dense model is written as USDZ. A first try wrote it as GLB, and glTF keeps one texture
+    coordinate per vertex, so the file split the mesh at every seam of RealityKit's texture atlas. Stage 3 then saw
+    each atlas island as a loose piece and its ground cleanup took the tyre bottoms (761,611 triangles kept where v4
+    kept 1,020,893, and no tyre repair ran). The USDZ keeps all 645,093 vertices joined.
+- **Stage 3, web model.** Two repairs in `tools/reconstruct/web-model/bake.py`, on for every wheel in `crop.json`.
+  - A tyre is round, so the arc the floor hid is rebuilt from a clean arc of the same tyre, turned about the tyre's
+    own axle. The axle is fitted first from the clean sectors (0.87° and 0.52° off the wheel fit's), so the copy
+    meets the tyre within 0.6 mm sideways. On the rear wheel the arc from -130° to -50° (straight down is -90°) comes
+    from the arc at 150°, and on the front wheel -120° to -50° comes from 170°. The copies keep the dense model's
+    texture coordinates.
+  - Between the two spoke cones, from 15 mm outside each flange to 0.4 times the rim radius, thin sheets go and
+    solid parts stay. A part counts as thin when the normals in an 8 mm cube cancel out, because both of its faces
+    are in the cube. On v4's dense model that removed 2,553 triangles (34 cm²), beside the old spoke cleanup.
+- **Stage 4, surface from the photos.** The colour fix of `stage4-fix`, two guards in the projection before a photo
+  may colour a texel. A photo whose texel lies more than 2 cm behind the mesh's nearest surface within 16 px gets the
+  weight of a sample beside the outline (0.15), so the seat stay that is a few millimetres thin in the mesh no longer
+  lets its blue onto the tyre. A jury of every photo that sees a 4 x 4 block of texels vetoes a sample more than 112
+  levels from their median, which catches the cable the mesh lacks in front of the head tube. Nothing in it is set by
+  hand for this bike.
+
+**Stage 3 alone against v4.** The repairs on v4's own dense model, painted with v4's unchanged stage 4:
+
+| Check | v4 | Stage 3 alone |
+|---|---|---|
+| Triangles after the crop / out | 1,020,893 / 300,767 | 1,081,727 / 300,768 |
+| Atlas used, texels | 36.3%, 24,270,057 | 39.9%, 26,719,687 |
+| Bike check, rear wheel: 5° slices over 2 mm | 11 of 72 | 1 of 72 |
+| Rear wheel 245° to 295°: mean deviation, profile missing | 2.57 mm, 23% | 0.36 mm, 1% |
+| Bike check, front wheel: 5° slices over 2 mm | 8 of 72 | 0 of 72 |
+| Front wheel 245° to 295°: mean deviation, profile missing | 2.73 mm, 21% | 0.32 mm, 1% |
+| Thin sheets near a rotor | 4, 2.6 cm² | 0 |
+| Other thin sheets | 32, 106.5 cm² | 29, 105.0 cm² |
+| Texels with 3 or more photos / with none | 96.7% / 2.1% | 95.0% / 3.8% |
+| Holes cut | 1.49% | 1.10% |
+| Download, GPU memory | 15.30 MB, 50.7 MB | 16.70 MB, 50.7 MB |
+
+The rebuilt arcs are surface no photo saw well, because the floor hid it: 19.7% of the rear arc's texels and 22.5%
+of the front arc's have no photo, against 0.7% and 0.4% on the rest of each tyre, and they take the colour of the
+nearest painted surface. The download grows by 9% because the atlas holds 10% more texels for that surface. The
+bike check lists each rebuilt arc as a loose piece (718 and 641 cm²), because the copies overlap the cut by 0.3° and
+are not welded to the tyre. No seam shows in the renders.
+
+**v4.1 against v4.** `bun run scorecard` on the dense model with the same cameras, cut-outs and part boxes as v12, and
+the bike check on the published GLBs.
+
+| Stage | Row | v4 | v4.1 |
+|---|---|---|---|
+| 2b | Outline overlap, far / close photos | 0.85 / 0.82 | 0.85 / 0.82 |
+| 2c | Chainring + crank, overlap / missing | 0.88 / 6.3% | 0.88 / 6.2% |
+| 2c | Cassette + rear derailleur | 0.7558 / 20.1% | 0.7658 / 19.1% |
+| 2c | Rear rotor + caliper | 0.7716 / 18.0% | 0.7791 / 17.2% |
+| 2c | Front hub + rotor | 0.79 / 15.5% | 0.79 / 15.5% |
+| 2c | Fork + head tube, cockpit | 0.86 / 9.1%, 0.86 / 10.2% | the same |
+| 2c | Frame, main tubes | 0.91 / 4.9% | 0.91 / 4.8% |
+| 3 | Triangles after the crop / out | 1,020,893 / 300,767 | 1,070,269 / 300,767 |
+| 3 | Median edge, atlas used | 3.4 mm, 36.3% | 3.4 mm, 42.9% |
+| 4 | Texels | 24,270,057 | 28,731,087 |
+| 4 | Texels with 3 or more photos / with none | 96.7% / 2.1% | 94.1% / 4.2% |
+| 4 | Texels no photo sees, coloured from neighbours | 4.9% | 8.0% |
+| 4 | Holes cut | 1.49% | 1.07% |
+| 5 | Download, GPU memory | 15.30 MB, 50.7 MB | 17.20 MB, 50.7 MB |
+| Check | Bike check findings | 56 | 44 |
+| Check | Rear wheel: 5° slices over 2 mm; 245° to 295° mean, missing | 11 of 72; 2.57 mm, 23% | 1 of 72; 0.36 mm, 1% |
+| Check | Front wheel: the same | 8 of 72; 2.73 mm, 21% | 0 of 72; 0.32 mm, 1% |
+| Check | Wheel sections, tyre colour | 2, 4 | 0, 0 |
+| Check | Thin sheets near a rotor / others | 4, 2.6 cm² / 32, 106.5 cm² | 0 / 26, 85.2 cm² |
+| Check | Loose pieces over 0.5 cm² | 0 | 3: the two rebuilt arcs (720 and 641 cm²) and the rear box (1,411 cm²) |
+| Check | Tube findings | 14 | 15, with a new one where the rear box's edge crosses the drive-side seat stay (centre 4.4 mm off) |
+
+The 2c rows for the cassette and the rear rotor are the four-digit values from the part rebuild's own scoring. The
+rebuilt arcs have no photo on 19.5% (rear) and 22.4% (front) of their texels, against 0.7% and 0.4% on the rest of
+each tyre, and holes on 1.3% and 1.8%. The download grows 12% because the atlas holds 18% more texels: the rebuilt
+undersides add 10% (stage 3 alone) and `rear2`'s box adds 7.5%. It stays under the 20 MB goal, and the GPU memory
+holds.
+
+The colour fix on its own, on v4's mesh (from `stage4-fix`): frame-blue texels on the rear tyre 5,199 to 38, dark
+texels on the head tube's traced set 57.0% to 39.6%, tyre-colour findings in the bike check 4 to 0, texels with 3
+or more photos 96.7% to 95.9%, holes 1.49% in both. It moved 4.97% of the texels by more than 30 levels, and the five
+largest places it changed got darker by 10 to 25 levels and look the same or better.
+
+**What you see.** Judged by eye on renders through the viewer from the same 16 cameras for both versions.
+- **Tyres from below: fixed.** Both undersides are round and whole, where v4's are torn. The rebuilt bottoms show
+  vertical streaks from below, and the front sidewall a thin dark ragged line with a few see-through specks, on the
+  surface the floor hid (stage 4). An orange streak along the front tyre's tan sidewall, in v4 too, is a little longer.
+- **Ribbons by the front rotor: better.** The strand and the flap hanging under the caliper are gone, and the rotor
+  and caliper look the same. One thin strand left of the caliper stays (stage 3).
+- **Blue on the rear tyre: fixed.** The seat stay's blue patch is gone (stage 4b).
+- **Head tube logo: better, not fixed.** It is lighter and the dark cable streak across it is fainter. It is still
+  blurred behind the cable, which is a flat ribbon in the dense model (stage 2c).
+- **Cassette: unchanged.** Still the scanned lump, with no cogs to count. The frame-blue drips on it and the spiky
+  ribbons left of the derailleur are gone.
+- **Seat stay lump and front hub blob: unchanged** (stage 2c).
+- **New, close up only.** A small step in the drive-side seat stay where the rear box's top edge crosses it (stage
+  2c, the merge), and one window of the rear rotor's spider shows background where v4 shows the cassette's dark back.
+- **Colour.** The whole bike from the drive side looks like v4.
+
+**Tried and not kept:**
+- Stage 2c, a part rebuild with every close photo of the rear, the left-out ones too (`rear1`, 145 photos). It
+  turned 26 photos over and grew membranes around the derailleur (filled 7.2% against 4.3%).
+- Stage 2c, LiDAR depth multiplied by 4 (`rear2`) and no depth (`rear3`), to make RealityKit's mesh finer. The
+  median edge stayed at 2.20 and 2.10 mm.
+- Stage 2c, a part rebuild of the front hub and rotor (`front1`, 144 photos): overlap 0.7941 against 0.7947, missing
+  14.4% against 15.5%, filled 6.2% against 5.0%.
+- Stage 2c, carving the rear rotor with the cut-outs (3 or 6 photos that see background empty a 0.6 mm voxel). The
+  overlap fell from 0.772 to 0.731 and 0.756, because it removed a quarter to a half of the solid.
+- Stage 2c, reading every cog's tooth count from a full turn of the side photo (only 15 and 17 came out clean) and
+  the cog count from the cut-outs' outline (a smooth cone).
+- Stage 2c, the cassette built, not scanned, as added geometry like the spokes. Made and checked, not published.
+  - Why: RealityKit made one smooth cone of the cassette in all four runs, with a 2.1 to 2.2 mm mesh edge whatever
+    the box, the photos or the depth, where the plates are 1.6 mm thick and 2.35 mm apart.
+  - What: three photos along the cogs' plane (0.57 to 0.59 m away) show 10 plates 3.95 mm apart, 28.5 mm from the
+    hub point to the largest. The largest has 34 teeth (tips 10.5° apart, 70 to 71 mm tip radius), the smallest 11,
+    and cogs of 15 and 17 show in a side photo. The other counts (30, 26, 23, 21, 19, 13) are Shimano's 10-speed
+    11-34 list, inferred. The chain lies on the second cog from 88° to 215°. 16,632 triangles; the scanned cone was
+    cut out first (11,687 triangles whose three corners lie inside the stack's envelope).
+  - Material: plain, because built teeth sit up to half a tooth from the photographed ones (the stack's turn is not
+    known). The colour came from the photos through v4: the 328,774 texels of v4's GLB inside the envelope have a
+    median of sRGB 51 / 43 / 30. The plates took the median of the brighter half, 70 / 61 / 49, the chain the
+    darkest quarter, 22 / 15 / 9, roughness v4's 0.71, metalness 0, and each plate face an occlusion term w / (w +
+    depth) for its depth in the 2.35 mm slot.
+  - Seen: from behind and from the rear quarter the plates step and can be counted. From the normal viewing
+    distance it reads as a flat grey-brown fan with straight-edged dark cones, where the scan reads as a dirty
+    cassette with its chain. Through the rear rotor's spider the back of the largest cog is a flat plain disc. Three
+    other looks were rendered over it (the median colour with half the occlusion, the same as steel at metalness
+    0.6 and roughness 0.45, and no received shadow); none got past the fan. A ring of the scanned cone stayed
+    outside the built teeth from the drive side.
+  - Scores with it (stage 2c, cassette and rear mech): overlap 0.7660, missing 18.99%, against 0.7658 and 19.07%
+    with the scanned `rear2` cassette. The bike check took the largest cog for the rear wheel (radius 99.9 mm, 72 of
+    72 slices flagged) and switched its colour checks off, because it skips only nodes named `spokes`.
+- Stage 2c, an 11-cog cassette 3.74 mm apart from Shimano's 11-speed list. The photos along the cogs' plane showed
+  10 cogs 3.95 mm apart, so it was rebuilt.
+- Stage 2c, the merged dense model as a GLB (see above).
+- Stage 3, removing everything between the spoke cones, not only thin sheets. It took 7,108 triangles and cut 21 cm²
+  of the front caliper's inner face.
+- Stage 3, finding the ribbons as open sheets. The cropped mesh has 1,529 open border edges in 1,532,104, so the
+  ribbons are closed and the test finds nothing.
+- Stage 4, a jury vote at 64 levels in place of 112. It cleared the tyre (blue texels 5,184 to 156) but moved more
+  than 30 levels on 4 to 6% of the texels and darkened the light "BOMBTRACK" letters on the down tube, which are
+  light in a median 16% of the photos that see them.
+- Stage 4, a hard occluder margin (no colour at all from a photo within 16 px of an occluder's outline). Texels with
+  no photo went from 0.03% to 1.20% on the wheel.
+- Stage 4, LiDAR as the occluder test, measured and not built: it would catch 61 to 100% of the tyre's wrong samples
+  and 0 to 1% of the head tube's, at 15.75 photo pixels per depth pixel.
+
+**Limits:**
+- The cassette is one lump (stage 2c). The built one is there to try again with a better look (roadmap).
+- The rear box joins v4's mesh only at the box's faces, so it is a loose piece and leaves a step where a tube
+  crosses the box's edge.
+- The rebuilt tyre arcs are not welded to the tyre, and a fifth of their texels no photo saw.
+- The front hub, the seat stay lump, the flat cables and the thin lever blades are v4's.
+- The download is 12% over v4's. The 8192² texture has not been opened on a phone.
+- `rear2` ran on a binary with an uncommitted `--depth-scale` flag (a run without depth scored the same). The part
+  rebuilds, the merge and stage 4 are one-off scripts on the Mac, outside the repo. No photo left the Mac.
+
 ## Suggested order
 
 1. **Model-side quick win (1–2 days):** `raw` / `.custom` rebuild with a normal and AO bake, a bike-only 4096

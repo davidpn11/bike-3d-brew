@@ -123,6 +123,9 @@ used `raw`.
     around the drivetrain alone left the chainring's overlap at 0.84.
   - Nobody has compared feature sensitivity, sample ordering or object masking on a real recording, and nobody has measured how much the shape changes between
     two runs with the same settings.
+  - A part rebuild of one box does not get finer. Four runs of the alpha.7 rear box made the cassette one cone with a 2.1 to 2.2 mm edge whatever the
+    photos or the depth. v4.1's rear box comes from one of them (181 photos) and moved the cassette's overlap from 0.7558 to 0.7658 and the rear rotor's
+    from 0.7716 to 0.7791. The part rebuild and the merge are one-off scripts outside the repo.
 
 ## Stage 3. Web model
 
@@ -143,6 +146,12 @@ ambient occlusion at 2048² from the dense model (`web-model.mjs:110-113`). Then
   - More triangles did not change any part's outline on v4. Scored like the dense model, the web model reads the same at 300,000 and at 600,000 triangles,
     and within 0.01 of the dense model for every part.
   - The spokes are added geometry, and the stand boxes cut the floor rack where it touches the tyre, which leaves a gap and a ragged edge under the rear tyre.
+  - Since v4.1 the bake rebuilds the tyre arc the floor hid from a clean arc of the same tyre ([Round tyres](RECONSTRUCTION.md#added-spokes)). The copies
+    are not welded to the tyre, so the bike check lists each as a loose piece, and a fifth of their texels have no photo (19.5% rear, 22.4% front), so
+    stage 4 colours them from their neighbours. From below the front sidewall shows a thin dark ragged line with a few see-through specks.
+  - Since v4.1 thin sheets between the spoke cones go. One thin strand left of v4.1's front caliper stays, and why the rule misses it is not measured.
+  - A dense model written as GLB splits at every texture seam, and the crop then drops whole atlas islands as loose pieces (on v4.1's merged model it
+    kept 761,611 triangles where v4 kept 1,020,893). Give stage 3 a USDZ.
   - When the floor is inside the rebuild's box, as on the alpha.7 recording, the ground cleanup leaves a fringe of floor under each tyre, and the rack's
     rails where the rear tyre stands on them. v4's crop removes both with 240 boxes of 4 mm that follow each tyre's outline from below, written by a one-off
     script.
@@ -159,7 +168,7 @@ This stage puts colour and materials on the web model from the photos. It runs f
 | Step | Script | What it does |
 |---|---|---|
 | 4a. Cut-outs | `mask.py` | BiRefNet marks the bike in each photo. Since v2.4. |
-| 4b. Colour | `project.py`, `blend.py` | Projects the 12 MP photos onto the web model through stage 2b's poses, keeps the 6 best views per texel and blends the views that agree. Since v2.1. |
+| 4b. Colour | `project.py`, `blend.py` | Projects the 12 MP photos onto the web model through stage 2b's poses, keeps the 6 best views per texel and blends the views that agree. Since v2.1. Since v4.1 two guards: a photo whose texel lies more than 2 cm behind the nearest surface within 16 px weighs 0.15, and a jury of every photo that sees a 4 x 4 block vetoes a sample more than 112 levels from their median. |
 | 4c. Materials | `orm.py` | Marigold, a diffusion model run on the Mac, removes the garage's shading. The script writes a roughness map and the material goes matte. v2.2 and v2.3. |
 | 4d. Holes | `alpha.py` | Cuts texels that most photos see background through. v2.4. |
 | 4e. Repack | `repack.mjs` | Writes the GLB with KTX2 textures. |
@@ -172,6 +181,8 @@ This stage puts colour and materials on the web model from the photos. It runs f
     [roadmap](../ROADMAP.md).
   - It cannot repair stage 2. Photos projected onto a wrong surface (2c) or through a misplaced camera (2b) land in different places, and the blend averages
     them.
+  - v4.1's two guards cost coverage. On v4's mesh texels with 3 or more photos went from 96.7% to 95.9%, and 4.97% of the texels moved by more than 30
+    levels, darker by 10 to 25 levels in the five largest places.
   - De-lighting (4c) can wash out dark parts. On the alpha.5 test it brightened the cassette by a median 1.85 times and the derailleur by 1.72, so v3 is painted
     without it. One strength for the whole bike is all the script has.
   - It projects with ARKit's focal length for each photo, which is about 2% short for the far photos (stage 2b's limits). `FOCAL_JSON` in the scripts'
@@ -207,14 +218,15 @@ outside the repo.
 
 | What you see | Stage | Evidence |
 |---|---|---|
-| Chainring a solid disc, crank fused to it, cassette and derailleur one lump | 2c | The dense model already shows it in a grey render with no texture. Its triangles are 1.8 mm across, and a cassette cog is about 2 mm thick with 2 mm gaps. |
+| Chainring a solid disc, crank fused to it, cassette and derailleur one lump | 2c | The dense model already shows it in a grey render with no texture. Its triangles are 1.8 mm across, and a cassette cog is about 2 mm thick with 2 mm gaps. For v4.1 a built 10-cog cassette with a plain material was tried and looked worse than the lump from normal viewing distance. |
 | Smeared, glassy texture on those same parts | 4b, because of 2c | Photos projected onto a wrong surface land in different places and the blend averages them (inferred). Where the shape is right the lettering is sharp, as on the crank arm and the rim decals. |
 | Fork, front wheel and cockpit soft or doubled up close | 2c, then 4b | The dense model has the left bar twice, two lobes a bar's width apart, and no repaint removes that. Placing the 63 moved cameras again (2b) changed 5% of the texels and little you can see. A shared focal length of 2938 px in the texture step raised the cockpit's detail number by 14 to 19% and left the fork, hubs and drivetrain within 2%. |
-| Ragged undersides of both tyres | 3, because of 1 | The crop removes the floor and the stand from the contact area. On v4 the 245° to 295° rear arc averages 2.8 mm off its usual section and the 255° to 295° front arc averages 3.3 mm. |
-| Ribbons outside the front brake rotor | 3 | The closed sheets on v4 lie 85 to 119 mm from the front hub axis and 10 to 17 mm off the wheel plane. |
-| Lump on the drive-side seat stay | 2c, inferred | The v4 surface measures 14.0 mm wide 20 to 70 mm below the tyre crossing and 15.8 to 16.9 mm wide 80 to 130 mm below it. |
-| Blue streak on the rear tyre | 4b, inferred | In the v4 GLB the colour differs by up to 71 chroma levels at the rear stay crossing. |
-| Head-tube logo smeared behind the cable | 4b, inferred | The logo and the flat cables are visible in the third contact sheet. The cable shape points to stage 2c, inferred. |
+| Ragged undersides of both tyres | 3, because of 1 | The crop removes the floor and the stand from the contact area. On v4 the 245° to 295° rear arc averages 2.8 mm off its usual section and the 255° to 295° front arc averages 3.3 mm. v4.1 rebuilds the arc in stage 3, and the bike check's 245° to 295° mean goes from 2.57 to 0.36 mm (rear) and 2.73 to 0.32 mm (front). |
+| Dark ragged line and specks along v4.1's front sidewall, from below | 4, because of 1 | A fifth of the rebuilt arc's texels have no photo, because the floor hid that surface, and take their neighbours' colour. |
+| Ribbons outside the front brake rotor | 3 | The closed sheets on v4 lie 85 to 119 mm from the front hub axis and 10 to 17 mm off the wheel plane. v4.1's thin-sheet rule removes them (thin sheets near a rotor 4 to 0) and leaves one strand left of the caliper. |
+| Lump on the drive-side seat stay | 2c, inferred | The v4 surface measures 14.0 mm wide 20 to 70 mm below the tyre crossing and 15.8 to 16.9 mm wide 80 to 130 mm below it. Unchanged in v4.1. |
+| Blue streak on the rear tyre | 4b | In the v4 GLB the colour differs by up to 71 chroma levels at the rear stay crossing. v4.1's occluder guard took the rear tyre's frame-blue texels from 5,199 to 38 on v4's mesh. |
+| Head-tube logo smeared behind the cable | 4b, and 2c for the cable | v4.1's jury took the dark share on the head tube from 57.0% to 39.6% on v4's mesh. The logo stays blurred behind the cable, which is a flat ribbon in the dense model. |
 | Spokes look drawn | 3 | They are added geometry. |
 | White patches in the chainring's holes | 4d | v2.4 fixed them. |
 | A layer of wax, milky tyres | 4c and 5b | v2.3 fixed it in the texture. Part of the cause is the viewer's lighting, still open as "Neutral tone mapping in the viewer". |
@@ -314,6 +326,7 @@ the same outline as the real parts.
 | v3 (alpha.5 test recording) | 1: a new recording, 212 photos. 2: its first 62 ARKit cameras moved into the later tracking frame. 3: a crop that follows the rear tyre. 4: one focal length of 2940 px, no de-lighting, unseen texels coloured from their neighbours | Against v2.5: chainring overlap 0.86 to 0.91, cassette and derailleur 0.75 to 0.83 with missing 17.9% to 8.3%, cockpit 0.85 to 0.76 | Chainring teeth and windows, a whole pedal, a derailleur cage; dark drivetrain parts match the photos. Cassette still a lump, cockpit worse. [Capture quality, v11](CAPTURE-QUALITY.md#web-model-v11-the-alpha5-test-recording-published) |
 | v3.1 (alpha.5 test 8K texture) | 3: 300,000 triangles and an 8192² colour atlas, v3's crop. 4: v3's settings on the new atlas | Against v3: texel 0.54 to 0.26 mm; edge strength on the chainring close-up 6.6 to 10.1, where the photo has 16.0; download 8.46 to 16.89 MB, GPU memory 18.7 to 50.7 MB | Readable print on the crank and derailleur, single chain links. Same shape. Not checked on a phone. [Capture quality, v11](CAPTURE-QUALITY.md#web-model-v11-the-alpha5-test-recording-published) |
 | v4 (alpha.7 recording) | 1: a new recording, 721 photos. 2: rebuilt without 132 photos, 130 of which RealityKit had placed upside down on the other side of the bike. 3: v3.1's settings, with a crop that follows both tyres from below and a front hub moved 29 mm onto the tyre's centre. 4: v3.1's settings | Against v3: cockpit overlap 0.76 to 0.86 with missing 18.1% to 10.2%, chainring 0.91 to 0.88, front hub missing 9.5% to 15.5%. Against v3.1: texels with 3 or more photos 95.3% to 96.7%, holes 2.19% to 1.49%, download 16.89 to 15.30 MB, GPU memory 50.7 MB in both | The first whole cockpit with straight bars; frame, rim and crank print readable; a derailleur with both pulleys. Cassette still a lump, lever blades thin. Not checked on a phone. [Capture quality, v12](CAPTURE-QUALITY.md#web-model-v12-the-alpha7-recording-published) |
+| v4.1 (alpha.7 recording, repaired) | 2c: the rear box from a part rebuild of 181 photos, merged into v4's model as USDZ; a built 10-cog cassette tried and not kept. 3: tyre undersides the floor hid rebuilt from each tyre's clean arc, thin sheets between the spoke cones removed. 4: two guards against colour from an occluder (a 16 px margin and a jury of all photos) | Against v4: cassette overlap 0.7558 to 0.7658, rear rotor 0.7716 to 0.7791, the rest within 0.01. Bike check: rear wheel slices flagged 11 to 1, front 8 to 0, thin sheets near a rotor 4 to 0, tyre colour 4 to 0, findings 56 to 44. Texels with 3 or more photos 96.7% to 94.1%, holes 1.49% to 1.07%, download 15.30 to 17.20 MB, GPU memory 50.7 MB in both | Round tyres from below, no ribbons under the front caliper, no blue on the rear tyre, a lighter head tube logo. Cassette still a lump; a step where the rear box's edge crosses the seat stay. Not checked on a phone. [Capture quality, v13](CAPTURE-QUALITY.md#web-model-v13-v4-repaired-stage-by-stage-published) |
 
 The stage 2c rows of the baseline read 0.02 to 0.07 higher through v2.5's cameras with the same shape (cockpit 0.78 to 0.85, cassette 0.69 to 0.75). Compare a
 new shape through the same cameras as the old one.

@@ -313,7 +313,7 @@ still?").
 | Blurred frames | dropped before the rebuild; then one steady photo per frame | v1.1, then v2 (alpha.2) |
 | No spokes | spokes added as geometry | v1.1 |
 
-### What are v0, v1, v1.1, v2, v2.1 to v2.5, v3, v3.1 and v4?
+### What are v0, v1, v1.1, v2, v2.1 to v2.5, v3, v3.1, v4 and v4.1?
 
 One Bike picker entry per recording, so each can be compared with the last:
 
@@ -331,6 +331,7 @@ One Bike picker entry per recording, so each can be compared with the last:
 | v3 (alpha.5 test recording) | a 7.5 minute test with app alpha.5, 212 photos | rebuilt after correcting a tracking jump, cropped around the rear tyre, painted without de-lighting | 8.5 MB | chainring teeth, a whole pedal, a derailleur cage and dark steel drivetrain parts; the cassette is still a lump and the cockpit is softer than v2.5 |
 | v3.1 (alpha.5 test 8K texture) | the same test recording | v3 with 300,768 triangles and an 8192² colour texture, a 0.26 mm texel where v3 has 0.54 mm | 16.9 MB | the print on the crank and the derailleur is readable and the chain shows single links; the shape is v3's. Not checked on a phone |
 | v4 (alpha.7 recording) | 721 photos with app 0.1.0-alpha.7, bars straight, rear wheel in the floor rack | 589 of the photos, because RealityKit placed 130 upside down on the other side of the bike; v3.1's settings, 300,767 triangles and an 8192² colour texture | 15.3 MB | the first whole cockpit with straight bars; readable print on the frame, the rims and the crank; a derailleur with both pulleys. The cassette is still a lump. Not checked on a phone |
+| v4.1 (alpha.7 recording, repaired) | the same recording | v4 repaired stage by stage: the rear from a second rebuild of 181 photos, the tyre undersides the floor hid rebuilt from each tyre's clean arc, the ribbons by the front rotor gone, and a colour fix that keeps the seat stay's blue off the tyre | 17.2 MB | round tyres from below, no ribbons under the front caliper, no frame blue on the rear tyre, a lighter head tube logo. The cassette is still a lump: a built one with 10 plates looked worse from normal distance. The seat stay lump, the front hub blob and the flat cables are still there. Not checked on a phone |
 
 Each version keeps its own folder under `apps/web/public/scenes/`, and no version replaces another.
 
@@ -338,7 +339,7 @@ Each version keeps its own folder under `apps/web/public/scenes/`, and no versio
 
 Those number the web models, not the recordings. [Capture quality](CAPTURE-QUALITY.md) counts every web model
 it built. Web v1 was the first 1.9 MB upload, web v2 is picker v0, web v3 was measured and not published, web
-v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, web v8 is picker v2.3, web v9 is picker v2.4, web v10 is picker v2.5, web v11 is picker v3 and v3.1 and web v12 is picker v4. Older CHANGELOG lines use the web numbers.
+v4 is picker v1, web v5 is picker v1.1, web v6 is picker v2 and web v7 is picker v2.1 and v2.2, web v8 is picker v2.3, web v9 is picker v2.4, web v10 is picker v2.5, web v11 is picker v3 and v3.1, web v12 is picker v4 and web v13 is picker v4.1. Older CHANGELOG lines use the web numbers.
 
 ### What still looks wrong?
 

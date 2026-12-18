@@ -385,6 +385,12 @@ stubs with real spoke geometry, one entry per wheel, in the bike frame:
   leading and trailing. Every rim hole gets exactly one spoke.
 - **Stub cleanup:** the bake first empties each wheel's spoke zone: a 4 cm slab of the wheel plane, from
   0.4 × `rim` to 15 mm inside it. Hubs, cassettes and rotors sit inside 0.4 × `rim` or outside the slab.
+  Nearer the hub, from 15 mm outside the flanges to 0.4 × `rim`, it removes only thin sheets between the two
+  spoke cones (the normals in an 8 mm cube cancel out), so a rotor or caliper outside the cones stays.
+- **Round tyres:** a tyre underside the floor or a stand hid is rebuilt from a clean arc of the same tyre, turned
+  about the tyre's own axle (fitted from the clean sectors). Only sectors within 60° of straight down that lack
+  surface or end short are replaced, and the copies keep the dense model's texture coordinates. `"roundTyres":
+  false` in `crop.json` turns it off, for a mudguard over most of a wheel.
 - **Output:** spokes are their own node, `spokes (added)`, so they can be told apart from captured geometry.
   A 32-spoke wheel adds 384 triangles.
 
