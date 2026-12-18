@@ -18,7 +18,8 @@
 //   groundCleanup                   true or {cell, band, slope, rise, up}: remove ground that isn't level (GROUND_CLEANUP)
 //   roughness                       material roughness (default 0.6; dense rebuilds carry no roughness map)
 //   spokes [{hub, axis, rim, …}, …] add spokes per wheel (bike frame; photogrammetry can't rebuild 2 mm wires): SPOKE_DEFAULTS;
-//                                   the rebuild's broken stubs in each wheel's spoke zone go
+//                                   the rebuild's broken stubs and thin sheets in each wheel's spoke zone go, and a tyre
+//                                   underside the ground hid is rebuilt from the tyre's clean arc (roundTyres false: not)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -192,8 +193,15 @@ export function bakeJob(options, params, paths) {
     roughness: num(params.roughness, 'roughness', 0, 1) ?? 0.6,
     spokes,
     // The rebuild's broken spoke stubs go where the added spokes run: a 4 cm slab of the wheel plane, clear of the hub,
-    // cassette and rotor (inside 0.4 × rim) and of the rim itself (15 mm).
-    hollow: spokes.map(({ hub, axis, rim }) => ({ hub, axis, inner: 0.4 * rim, outer: rim - 0.015, half: 0.02 })),
+    // cassette and rotor (inside 0.4 × rim) and of the rim itself (15 mm). Nearer the hub only the space between the two
+    // spoke cones goes (the rotor, caliper and cassette sit outside them), from 15 mm outside the flanges.
+    hollow: spokes.flatMap(({ hub, axis, rim, flanges, flangeRadius }) => [
+      { hub, axis, inner: 0.4 * rim, outer: rim - 0.015, half: 0.02 },
+      { hub, axis, inner: flangeRadius + 0.015, outer: 0.4 * rim, flanges, flangeRadius, rim },
+    ]),
+    // Tyres are round: an underside the ground hid is rebuilt from the same tyre's clean arc (`roundTyres: false` turns it
+    // off: a mudguard over most of a wheel would pass for the tyre).
+    tyres: params.roundTyres === false ? [] : spokes.map(({ hub, axis, rim }) => ({ hub, axis, rim })),
   };
 }
 

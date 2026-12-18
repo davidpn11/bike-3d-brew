@@ -82,7 +82,15 @@ describe('web-model bake job', () => {
     expect(bakeJob(options, { spokes: [{ ...wheel, count: 28, cross: 2, flanges: [-0.035, 0.02] }] }, { work: '/w' }).spokes[0]).toMatchObject({ count: 28, cross: 2, flanges: [-0.035, 0.02] });
     expect(bakeJob(options, {}, { work: '/w' }).spokes).toEqual([]);
     // Bake.py empties each wheel's spoke zone of the rebuild's broken stubs.
-    expect(bakeJob(options, { spokes: [wheel] }, { work: '/w' }).hollow).toEqual([{ hub: wheel.hub, axis: wheel.axis, inner: 0.12, outer: 0.285, half: 0.02 }]);
+    // …and, nearer the hub, of the thin sheets between the two spoke cones.
+    expect(bakeJob(options, { spokes: [wheel] }, { work: '/w' }).hollow).toEqual([
+      { hub: wheel.hub, axis: wheel.axis, inner: 0.12, outer: 0.285, half: 0.02 },
+      { hub: wheel.hub, axis: wheel.axis, inner: 0.04, outer: 0.12, flanges: [-0.03, 0.03], flangeRadius: 0.025, rim: 0.3 },
+    ]);
+    // A tyre's hidden underside is rebuilt for every wheel, unless switched off.
+    expect(bakeJob(options, { spokes: [wheel] }, { work: '/w' }).tyres).toEqual([wheel]);
+    expect(bakeJob(options, { spokes: [wheel], roundTyres: false }, { work: '/w' }).tyres).toEqual([]);
+    expect(bakeJob(options, {}, { work: '/w' }).tyres).toEqual([]);
     expect(Object.fromEntries(Object.entries(SPOKE_DEFAULTS).map(([k, [d]]) => [k, d]))).toEqual({ count: 32, cross: 3, flangeRadius: 0.025, thickness: 0.002, phase: 0 });
   });
 
