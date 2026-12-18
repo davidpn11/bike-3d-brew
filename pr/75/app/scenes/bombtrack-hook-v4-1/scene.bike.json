@@ -1,0 +1,114 @@
+{
+  "schema": "bike-scene/1",
+  "id": "bombtrack-hook-v4-1",
+  "name": "Bombtrack Hook v4.1 (alpha.7 recording, repaired)",
+  "model": {
+    "url": "bombtrack-hook.glb",
+    "format": "glb",
+    "rotation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "background": "studio",
+  "hotspots": [
+    {
+      "id": "area-drivetrain",
+      "name": "Drivetrain",
+      "view": {
+        "position": [
+          -0.498,
+          0.658,
+          1.104
+        ],
+        "target": [
+          -0.351,
+          0.315,
+          0.123
+        ]
+      }
+    },
+    {
+      "id": "area-cockpit",
+      "name": "Cockpit",
+      "view": {
+        "position": [
+          -0.05,
+          1.38,
+          -0.33
+        ],
+        "target": [
+          0.4,
+          0.92,
+          0.0
+        ]
+      }
+    },
+    {
+      "id": "area-fork",
+      "name": "Fork",
+      "view": {
+        "position": [
+          1.2,
+          0.8,
+          0.58
+        ],
+        "target": [
+          0.42,
+          0.56,
+          0.0
+        ]
+      }
+    },
+    {
+      "id": "area-wheels",
+      "name": "Wheels",
+      "view": {
+        "position": [
+          0.34,
+          0.63,
+          2.3
+        ],
+        "target": [
+          0.0,
+          0.36,
+          0.02
+        ]
+      }
+    },
+    {
+      "id": "area-frame",
+      "name": "Frame",
+      "view": {
+        "position": [
+          0.0,
+          0.96,
+          2.1
+        ],
+        "target": [
+          0.0,
+          0.55,
+          0.02
+        ]
+      }
+    },
+    {
+      "id": "area-saddle",
+      "name": "Saddle & seatpost",
+      "view": {
+        "position": [
+          -0.77,
+          1.35,
+          0.47
+        ],
+        "target": [
+          -0.36,
+          0.905,
+          0.02
+        ]
+      }
+    }
+  ],
+  "annotations": []
+}
